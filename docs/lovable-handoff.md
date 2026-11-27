@@ -4,7 +4,7 @@
 یک mobile-first Persian RTL web prototype با کیفیت visual بالا و interactions کامل بساز؛ نه صرفاً صفحه‌های تصویری.
 
 ## Repository context
-- Repository: lfrydwny437-pixel/didava (private)
+- Repository: lfrydwny437-pixel/ashgan-haram (private)
 - Branch for initial preparation: setup/ashgan-haram-foundation
 - Project name in UI: عاشقان حرم (provisional; branding can be revised)
 - Primary use: phone preview, then mobile Android implementation in AndroidHarness
@@ -48,3 +48,10 @@ Demo only. A request shows requester, timestamp, approximate demo location, help
 
 ## Deliverable
 Commit code to this branch, provide preview link, and summarize known limitations. Don't rename or overwrite repository files unexpectedly. Avoid committing credentials or private user data.
+
+
+## تیم پروژه
+- **علی فریدونی — مدیر کل پروژه**
+- **امیر عباس عبدی — برنامه‌نویس**
+- **امیر علی گودورزی — برنامه‌نویس**
+- **امیر علی راهنورد — دیباگ‌گیری و تست پروژه**
