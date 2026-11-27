@@ -7,6 +7,8 @@
 - Repository: lfrydwny437-pixel/ashgan-haram (private)
 - Working branch: feature/ashgan-haram
 - Project name in UI: عاشقان حرم (نام نهایی پروژه)
+- Studio / publisher brand: استودیو آسمان | ASMAN STUDIO
+- Use the studio identity as a small, consistent maker credit; do not let it compete visually with the product name.
 - Primary use: phone preview, then mobile Android implementation in AndroidHarness
 
 ## ⚙️ Build constraints
@@ -29,6 +31,13 @@
 8. Emergency: SOS flow with consent review, simulated request, simulated responder accept/decline/status, cancellation
 9. Profile/settings: text size, reduce motion, theme (dark default), offline information, saved places
 10. Bottom navigation: Home, Map, Services, Quran, Profile
+
+## ✦ Brand identity
+- Product name: عاشقان حرم | Ashgan Haram
+- Studio credit: استودیو آسمان | ASMAN STUDIO
+- Use small line-art mascots and restrained relevant emoji in the welcome/onboarding/credits sections only.
+- Keep the in-app icon system coherent and line-based; do not replace core navigation icons with emoji.
+- Use the shrine photo in the repository README as inspiration/reference only; keep actual app imagery attributable and properly licensed.
 
 ## 🎨 Visual direction
 Deep black/charcoal; restrained warm metallic gold; cream Persian typography; green for positive state; red only for emergency. Avoid neon, excessive yellow, emoji-heavy cards, generic template look, cluttered grids. Use custom coherent line icons. Cards should be distinct in hierarchy and density. Hero photography should be relevant, with readable overlay and subtle cinematic motion.
