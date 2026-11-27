@@ -1,15 +1,15 @@
-# Handoff برای Lovable — ساخت prototype در همین repository
+# 🧩 Handoff برای Lovable — ساخت prototype در همین repository
 
-## هدف
+## 🎯 هدف
 یک mobile-first Persian RTL web prototype با کیفیت visual بالا و interactions کامل بساز؛ نه صرفاً صفحه‌های تصویری.
 
-## Repository context
-- Repository: lfrydwny437-pixel/didava (private)
-- Branch for initial preparation: setup/ashgan-haram-foundation
-- Project name in UI: عاشقان حرم (provisional; branding can be revised)
+## 📦 Repository context
+- Repository: lfrydwny437-pixel/ashgan-haram (private)
+- Working branch: feature/ashgan-haram
+- Project name in UI: عاشقان حرم (نام نهایی پروژه)
 - Primary use: phone preview, then mobile Android implementation in AndroidHarness
 
-## Build constraints
+## ⚙️ Build constraints
 - Keep dependencies lean and performance-conscious.
 - No paid API keys, no required backend, no real contact/message/SOS calls.
 - Persist simple settings and favorites locally.
@@ -18,7 +18,7 @@
 - Persian RTL, mobile-first, responsive.
 - Reduce motion setting.
 
-## Screens to build
+## 📱 Screens to build
 1. Splash and optional onboarding
 2. Home: greeting, date placeholder/localized date, offline badge, high-quality shrine hero, carousel, start-ziyarat CTA, quick access tiles
 3. Map: stylized mock map, selectable pins, service categories, saved pin, route preview (clearly demo)
@@ -30,10 +30,10 @@
 9. Profile/settings: text size, reduce motion, theme (dark default), offline information, saved places
 10. Bottom navigation: Home, Map, Services, Quran, Profile
 
-## Visual direction
+## 🎨 Visual direction
 Deep black/charcoal; restrained warm metallic gold; cream Persian typography; green for positive state; red only for emergency. Avoid neon, excessive yellow, emoji-heavy cards, generic template look, cluttered grids. Use custom coherent line icons. Cards should be distinct in hierarchy and density. Hero photography should be relevant, with readable overlay and subtle cinematic motion.
 
-## Required polish
+## ✅ Required polish
 - Smooth lightweight transitions, staggered entry (not on every scroll), button feedback
 - Avoid excessive animation; support Reduce Motion
 - Real clickable navigation; no dead CTA
@@ -43,8 +43,14 @@ Deep black/charcoal; restrained warm metallic gold; cream Persian typography; gr
 - Correct RTL icon direction and Persian numerals where appropriate
 - Mobile browser status/nav safe areas
 
-## Emergency concept
+## 🆘 Emergency concept
 Demo only. A request shows requester, timestamp, approximate demo location, help type and state. Simulated responders can accept; UI shows one active responder and prevents double assignment. Never claim any real person has received an alert. Add consent confirmation and cancel action.
 
-## Deliverable
+## 📦 Deliverable
 Commit code to this branch, provide preview link, and summarize known limitations. Don't rename or overwrite repository files unexpectedly. Avoid committing credentials or private user data.
+
+## 👥 تیم پروژه
+- **علی فریدونی — مدیر کل پروژه**؛ مدیریت کل، تصمیم‌گیری، هماهنگی و هدایت پروژه
+- **امیر عباس عبدی — برنامه‌نویس**
+- **امیر علی گودورزی — برنامه‌نویس**
+- **امیر علی راهنورد — دیباگ‌گیری و تست پروژه**
