@@ -17,7 +17,16 @@
     "assets/islamic/README.md",
     "assets/islamic/THIRD_PARTY_NOTICES.md",
     "assets/maps/README.md",
-    "packages/core/README.md"
+    "packages/core/README.md",
+    "docs/lovable-github-resource-handoff.md",
+    "docs/islamic-ziyarat-source-policy.md",
+    "assets/islamic/quran/README.md",
+    "assets/islamic/quran/manifest.json",
+    "assets/islamic/prayer/README.md",
+    "assets/islamic/prayer/prayer-settings.json",
+    "assets/maps/map-packs.json",
+    "assets/data/mawkib.schema.json",
+    "assets/data/mawkib-network-edge.schema.json"
   ],
   "skills": {
     "paths": [
