@@ -29,7 +29,13 @@
     "assets/data/mawkib-network-edge.schema.json",
     "docs/offline-messaging-architecture.md",
     "docs/android-mesh-permissions.md",
-    "licenses/README.md"
+    "licenses/README.md",
+    "docs/offline-peer-messaging.md",
+    "docs/offline-transport-license-review.md",
+    "packages/core/src/messaging/README.md",
+    "packages/core/src/messaging/offline-message.ts",
+    "packages/core/src/messaging/offline-message.test.ts",
+    "assets/data/offline-message-envelope-v1.schema.json"
   ],
   "skills": {
     "paths": [
@@ -75,7 +81,7 @@
     },
     "offline-mesh-architect": {
       "description": "Designs and reviews offline peer discovery, addressed encrypted messaging, store-and-forward, and Android radio constraints.",
-      "instructions": "Read docs/offline-messaging-architecture.md, docs/android-mesh-permissions.md and licenses/README.md. Prioritize automatic peer discovery without repeated Bluetooth pairing, targeted encrypted messages, persistent queues and recipient-signed delivery receipts. Review permissions/background restrictions and low battery behavior. Do not claim delivery or security without implementation and physical multi-device tests. Treat Zemzeme as reference only and preserve MIT notices if adapting code."
+      "instructions": "Read docs/offline-messaging-architecture.md, docs/offline-peer-messaging.md, docs/offline-transport-license-review.md, docs/android-mesh-permissions.md, licenses/README.md and packages/core/src/messaging/README.md. Use Zemzeme BLE mesh only as a selectively reviewed MIT reference; do not copy internet-dependent libp2p/Nostr components or its 21 MB Go AAR. Rebuild durable persistent outbox, recipient-signed ACK and dedupe; never claim delivery from a relay or SDK enqueue. Design one-time QR trusted-circle identity and automatic discovery without repeated OS Bluetooth pairing. Review Android runtime permissions, GMS/Wi-Fi Aware fallback, foreground/background and battery constraints. No production claim until 2- and 3-device physical tests pass."
     }
   },
   "default_agent": "frontend-ux"
