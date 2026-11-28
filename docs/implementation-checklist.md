@@ -49,3 +49,18 @@
 - [ ] Import font files and license notices only after size/rendering review
 - [ ] Pin dependencies and run install/build/typecheck/test in Lovable project once app scaffold exists
 - [ ] Mesh is research-only; no fake mesh connectivity or UI status until compatible devices and protocol are tested
+
+
+## Offline Mesh Messaging
+- [ ] Review Zemzeme/Bitchat BLE mesh source and MIT notices before selective code adaptation
+- [ ] Perform separate license/SBOM audit for all transitive libraries used by copied components
+- [ ] Implement automatic BLE peer discovery after one-time opt-in; no repeated system pairing per contact
+- [ ] Implement one-time QR/fingerprint contact identity verification
+- [ ] Implement destination-addressed encrypted direct/group messages
+- [ ] Implement durable sender outbox and relay store-forward queue (survive process death/reboot)
+- [ ] Implement deduplication, TTL/hop budget, expiry, quotas, retry/backoff and conflict handling
+- [ ] Implement destination-signed delivery receipts; distinguish queued, relayed, delivered and optional read
+- [ ] Verify relays cannot read message bodies and minimize routing/location metadata
+- [ ] Add Android BLE/Nearby permissions, foreground service and transparent battery controls
+- [ ] Test two-phone direct, three-phone relay, process-kill recovery, no path, Bluetooth off, permission denial and battery saver
+- [ ] Never claim guaranteed delivery; validate on real devices and vendor Android builds
