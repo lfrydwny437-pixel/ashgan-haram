@@ -58,12 +58,15 @@ Content verification policy:
 - **Motion** — https://github.com/motiondivision/motion — MIT; restrained UI transitions. Use sparingly and respect reduced-motion.
 - **shadcn/ui** — https://github.com/shadcn-ui/ui — MIT, copy-owned components; do not wholesale import a large UI template. Check generated stack before adoption.
 
-## 5. Mesh / communication (research only, not MVP)
+## 5. Mesh / communication (Android native, research reviewed)
 
-- **Meshtastic** — https://github.com/meshtastic/meshtastic — open firmware/protocol ecosystem for LoRa mesh radios. Phone app connectivity is Bluetooth to compatible hardware; it does not make ordinary phones mesh radios by itself.
-- **Briar** — https://github.com/briarproject/briar — peer-to-peer messaging resilience project; Android/desktop architecture is complex and not a plug-in feature.
-- **Nearby Connections** — https://developers.google.com/nearby/connections/overview — Android device-to-device connection APIs; proprietary Google Play services dependency and not guaranteed on every target device.
-- Mesh/offline communication must be a separately scoped, device-compatibility-tested feature. No pretend “mesh” badge or simulated signal should be described as real connectivity.
+- **Primary BLE reference — Zemzeme Android**: https://github.com/whisperbit-labs/zemzeme-android — upstream MIT; audited snapshot and licence copy in `docs/offline-messaging-architecture.md` and `licenses/ZEMZEME-MIT.txt`. Use only its BLE discovery/relay concepts as a reference. Do not import the whole application, its Nostr/libp2p internet transports or the 21 MB Go AAR. Its current StoreForwardManager is not suitable unchanged: queues are in memory and it marks/removes before a recipient-signed receipt. Rebuild durable Room/SQLite queue and signed destination ACK.
+- **Nearby Connections** — https://developers.google.com/nearby/connections/overview — Google Play services API, not a standalone open-source SDK to vendor. Optional direct-link adapter; requires supported Play services, runtime permissions and mutual first connection acceptance. No application-level multi-hop store-forward queue.
+- **Wi-Fi Aware** — https://developer.android.com/develop/connectivity/wifi/wifi-aware — optional direct-link fallback on compatible Android 8+/API 26+ hardware; support varies by device and isAvailable must be checked. Does not provide multihop by itself.
+- **Meshtastic** — https://github.com/meshtastic/meshtastic — LoRa firmware ecosystem; requires compatible external radio hardware. A phone alone does not become a LoRa mesh radio.
+- **Briar** — https://github.com/briarproject/briar — GPL-3.0-or-later and substantial independent app; architecture reference only, not a drop-in library.
+- Other inspected prototypes and their license status are recorded in `docs/offline-transport-license-review.md`. Do not import code without an exact file/commit and transitive dependency licence/security review.
+- The app-level queue, end-to-end addressing, encryption, multi-hop forwarding, duplicate suppression and recipient receipts must be implemented and tested by Ashgan Haram. Never call a relay receipt “delivered”.
 
 ## 6. Safety and community/service data
 
