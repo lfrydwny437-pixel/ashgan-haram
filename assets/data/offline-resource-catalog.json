@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "project": "Ashgan Haram",
+  "offlineRequirement": "Core features must work without internet after required content is preloaded or locally transferred.",
+  "resources": [
+    {"id":"offline-map-renderer","category":"maps","candidate":"MapLibre GL JS","url":"https://github.com/maplibre/maplibre-gl-js","license":"BSD-3-Clause","status":"research","purpose":"Render vector map packages locally"},
+    {"id":"offline-map-archive","category":"maps","candidate":"PMTiles","url":"https://github.com/protomaps/PMTiles","license":"MIT","status":"research","purpose":"Package region tiles in a file with metadata; use lawful data and attribution"},
+    {"id":"simple-map-renderer","category":"maps","candidate":"Leaflet","url":"https://github.com/Leaflet/Leaflet","license":"BSD-2-Clause","status":"research","purpose":"Lightweight map UI for web prototype"},
+    {"id":"react-map-binding","category":"maps","candidate":"React Leaflet","url":"https://github.com/PaulLeCam/react-leaflet","license":"MIT","status":"conditional","purpose":"Only if scaffold uses React"},
+    {"id":"geo-functions","category":"geospatial","candidate":"Turf.js","url":"https://github.com/Turfjs/turf","license":"MIT","status":"research","purpose":"Distance, bearings, spatial search and region functions"},
+    {"id":"offline-browser-db","category":"storage","candidate":"Dexie","url":"https://github.com/dexie/Dexie.js","license":"Apache-2.0","status":"conditional","purpose":"IndexedDB wrapper if browser/PWA scaffold"},
+    {"id":"offline-cache","category":"pwa","candidate":"Workbox","url":"https://github.com/GoogleChrome/workbox","license":"MIT","status":"conditional","purpose":"Offline app shell and cache lifecycle"},
+    {"id":"schema-validation","category":"data","candidate":"Zod","url":"https://github.com/colinhacks/zod","license":"MIT","status":"research","purpose":"Validate imported bundles and peer data"},
+    {"id":"mesh-prototype","category":"communications","candidate":"DisasterMesh","url":"https://github.com/bangash40/disaster-mesh","license":"not verified","status":"research-only","purpose":"Study store-and-forward SOS/chat prototype; inspect license and security first"},
+    {"id":"mesh-prototype","category":"communications","candidate":"ResQMesh","url":"https://github.com/jangkayl/ResQMesh","license":"not verified in this catalog","status":"research-only","purpose":"Study BLE mesh, offline maps and incident coordination; verify upstream license"},
+    {"id":"mesh-prototype","category":"communications","candidate":"resQ-mesh","url":"https://github.com/hydra-eng/resq-mesh","license":"GPL-3.0-or-later (reported upstream)","status":"research-only","purpose":"Study signed requests and helper workflow; early prototype, not field validated"},
+    {"id":"mesh-prototype","category":"communications","candidate":"AlertNet","url":"https://github.com/rio-ARC/Alert-Net","license":"MIT (reported upstream)","status":"research-only","purpose":"Study offline P2P BLE/Wi-Fi Direct messaging; audit code/license before reuse"},
+    {"id":"mesh-prototype","category":"communications","candidate":"IgniRelay","url":"https://github.com/nj1i6t6/IgniRelay","license":"not verified in this catalog","status":"research-only","purpose":"Study offline emergency event relay and data model"},
+    {"id":"quran-text","category":"religious-content","candidate":"Tanzil","url":"https://tanzil.net","license":"edition-specific terms must be checked","status":"source-review-required","purpose":"Canonical Arabic Quran text, exact integrity validation and attribution"},
+    {"id":"quran-data","category":"religious-content","candidate":"dotquran corpus","url":"https://github.com/dotquran/corpus","license":"verify per dataset","status":"source-review-required","purpose":"Structured Quran data source candidate"},
+    {"id":"arabic-font","category":"fonts","candidate":"Amiri","url":"https://github.com/aliftype/amiri","license":"verify current font license","status":"research","purpose":"Arabic/Persian typography"},
+    {"id":"arabic-font","category":"fonts","candidate":"Noto Naskh Arabic","url":"https://github.com/notofonts/noto-naskh-arabic","license":"OFL-1.1 (verify release)","status":"research","purpose":"Arabic script and Quranic text rendering"},
+    {"id":"safety-content","category":"content","candidate":"Reviewed local help-card content","url":null,"license":"create/verify for each source","status":"content-authoring-required","purpose":"Vetted offline pilgrim help, preparedness and safety cards with source/version/date"}
+  ]
+}
