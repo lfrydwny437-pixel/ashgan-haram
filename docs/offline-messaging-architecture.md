@@ -106,3 +106,13 @@
 - Zemzeme license: https://github.com/whisperbit-labs/zemzeme-android/blob/0233c6fe7c0e371870532df87624c67b995d019e/LICENSE
 
 No third-party source code has been copied into this repository by this document.
+
+
+## کد هستهٔ پروتکل در عاشقان حرم
+
+فایل‌های اصلی جدید:
+- `packages/core/src/messaging/offline-message.ts`: اعتبارسنجی envelope، محاسبه گیرندگان باقی‌مانده، state پیام و شرایط مجاز relay.
+- `packages/core/src/messaging/offline-message.test.ts`: تست‌های پایه برای صف، رسید هر گیرنده، انقضا، hop limit و dedup.
+- `assets/data/offline-message-envelope-v1.schema.json`: قرارداد versioned پیام رمز‌شده.
+
+این کد فقط منطق دامنه است؛ رمزنگاری، تأیید امضا، SQLite/Room، BLE و Android foreground service هنوز باید در لایه Kotlin اضافه و تست شوند. برای جزئیات تجربهٔ یک‌بار ارسال و وضعیت‌ها به `docs/offline-peer-messaging.md` و برای مجوزها به `docs/offline-transport-license-review.md` مراجعه شود.
