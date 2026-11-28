@@ -53,3 +53,21 @@ Automatic nearby peer discovery and store-and-forward without repeatedly opening
 - Background service follows Android target-SDK requirements and has a user-visible notification.
 - Validate on several physical phones and vendor ROMs, including Redmi/Xiaomi power management.
 - Force-stop, process death, reboot and battery saver tests must not claim guaranteed availability.
+
+
+## Optional transport adapters
+
+### Preferred: native BLE mesh
+The primary design reference is Zemzeme's BLE advertising/scanning + GATT mesh. No system Bluetooth pairing is performed for each message. The user grants nearby permissions once when enabling the feature and adds recipients through an in-app QR/fingerprint trust flow.
+
+### Google Nearby Connections (optional)
+- Uses Bluetooth/BLE/Wi-Fi internally and can exchange data peer-to-peer without internet.
+- Requires Google Play services and the version-appropriate runtime permissions.
+- The API requires both sides to accept the first connection; the app may automatically accept only a cryptographically verified, previously trusted group member.
+- Its sendPayload success means accepted by the Nearby stack, not recipient delivery. Keep the app-level signed recipient receipt.
+- Not a multi-hop store-and-forward protocol by itself.
+
+### Wi-Fi Aware (optional)
+- Android 8/API 26+, but check FEATURE_WIFI_AWARE and isAvailable() at runtime; support varies by device/OEM.
+- Android 13+ uses NEARBY_WIFI_DEVICES as applicable. Do not assume all Redmi/low-end devices support this feature.
+- Provides direct peer connections; app-level relay remains required.
