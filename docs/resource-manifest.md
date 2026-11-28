@@ -15,7 +15,7 @@ This manifest lists research candidates; it is not an install lockfile.
 | Dexie | https://github.com/dexie/Dexie.js | Apache-2.0 | IndexedDB offline storage | Research |
 | Workbox | https://github.com/GoogleChrome/workbox | MIT | PWA cache/offline shell | Research |
 | Zemzeme Android | https://github.com/whisperbit-labs/zemzeme-android | MIT (see `licenses/ZEMZEME-MIT.txt`; dependency licenses separate) | Primary BLE mesh/store-forward reference; automatic discovery | Reviewed reference only; not copied/installed |
-| Google Nearby Connections | https://github.com/google/nearby | Apache-2.0 | Nearby transfer and device discovery | Secondary option; Google Play services and no built-in multi-hop |
+| Google Nearby Connections API | https://developers.google.com/nearby/connections/overview | Google Play services SDK/API؛ samples Apache-2.0 | Optional direct peer transport | Requires Google Play services/permissions; not a vendored open-source library and has no built-in app-level multi-hop queue |
 | Meshtastic | https://github.com/meshtastic/Meshtastic-Android | GPL-3.0 | LoRa radio mesh ecosystem | Reference only; needs compatible external radio hardware |
 | Briar | https://github.com/briar/briar | GPL-3.0-or-later | Offline Bluetooth/Wi-Fi messaging architecture | Reference only; separate large app and copyleft |
 | Nordic Android nRF Mesh Library | https://github.com/nordicsemi/Android-nRF-Mesh-Library | BSD-3-Clause | Bluetooth Mesh device provisioning/control | Not selected for smartphone messenger transport |
