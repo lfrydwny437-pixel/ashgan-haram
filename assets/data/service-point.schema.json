@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ashgan-haram.example/schemas/service-point.schema.json",
+  "title": "Ashgan Haram service point",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "categoryId", "nameFa", "sourceStatus", "verificationStatus"],
+  "properties": {
+    "id": {"type":"string","minLength":1},
+    "categoryId": {"type":"string"},
+    "nameFa": {"type":"string","minLength":1},
+    "nameAr": {"type":"string"},
+    "descriptionFa": {"type":"string"},
+    "latitude": {"type":"number","minimum":-90,"maximum":90},
+    "longitude": {"type":"number","minimum":-180,"maximum":180},
+    "areaId": {"type":"string"},
+    "meetingPoint": {"type":"string"},
+    "hours": {"type":"string"},
+    "contactPreference": {"enum":["none","in-app","consented-public-contact"]},
+    "sourceStatus": {"enum":["official","verified-community","user-submitted","demo"]},
+    "verificationStatus": {"enum":["unverified","pending-review","verified","rejected","expired"]},
+    "verifiedAt": {"type":"string","format":"date-time"},
+    "sourceUrl": {"type":"string","format":"uri"},
+    "accessibility": {"type":"array","items":{"type":"string"}},
+    "lastUpdatedAt": {"type":"string","format":"date-time"},
+    "isDemo": {"type":"boolean"}
+  }
+}
