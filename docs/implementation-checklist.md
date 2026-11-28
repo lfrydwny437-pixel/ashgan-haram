@@ -23,3 +23,15 @@
 - [ ] Mobile RTL review and reduced-motion check
 - [ ] Secrets scan and RLS/Storage policy review
 - [ ] Deployment preview reviewed; production deploy only with explicit authorization
+
+
+## Lost Pilgrim / SOS
+- [ ] Define verified helper/dispatcher roles and operating zones
+- [ ] Create SOS request lifecycle and schema migration
+- [ ] RLS for requester/helper/dispatcher; location privacy
+- [ ] Atomic accept/claim and release/reassignment
+- [ ] Cancel request with confirmation and release assigned helper
+- [ ] Found/resolved confirmation and dispatcher override with reason
+- [ ] Optional GPS and manual landmark fallback
+- [ ] Rate limiting, abuse reporting, retention, guardian/official escalation
+- [ ] Test race conditions, roles, cancellation, release, reassignment, resolution, offline and expiry
