@@ -69,3 +69,15 @@ Each content bundle should include:
 - Incoming peer data malformed, oversized, duplicated, expired and incompatible.
 - Privacy: no location/profile/medical details in logs or public defaults.
 - No route, distance, live status, map coverage, Quran text or service availability fabricated.
+
+
+## 21) پیام‌رسانی آفلاین آدرس‌دهی‌شده و Mesh
+
+- مرجع Android: Zemzeme/Bitchat BLE mesh با مجوز MIT ثبت‌شده در `licenses/ZEMZEME-MIT.txt`؛ مرجع انتخابی است و هنوز وارد کد اپ نشده.
+- کشف peer باید خودکار باشد؛ کاربر پس از فعال‌سازی اولیه و تأیید مجوزها، Bluetooth pairing تکراری برای هر مخاطب انجام ندهد.
+- مخاطب با QR/fingerprint یک‌بار اضافه و تأیید شود. پیام خصوصی به کلید مخاطب آدرس‌دهی و رمز شود؛ broadcast فقط برای اعلان عمومی که کاربر انتخاب می‌کند.
+- هر پیام شناسه یکتا، زمان ایجاد/انقضا، بودجه hop، ciphertext و امضای معتبر داشته باشد.
+- پیام‌ها و بسته‌های رله در پایگاه داده پایدار ذخیره شوند؛ process death صف را پاک نکند.
+- رسید مقصد لازم است؛ دریافت توسط واسط معادل تحویل نهایی نیست.
+- Android ممکن است برای scan/advertise/connect، مجوز Nearby devices، foreground service و اعلان فعال نیاز داشته باشد. تحویل قطعی یا «همیشه آنلاین» وعده داده نشود.
+- جزئیات در `docs/offline-messaging-architecture.md` و `docs/android-mesh-permissions.md` ثبت شده است.
