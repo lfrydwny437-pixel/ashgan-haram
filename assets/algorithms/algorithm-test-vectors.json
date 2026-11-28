@@ -1,0 +1,15 @@
+{
+  "description": "Small sanity vectors for geospatial helper implementations; tolerances are approximate and not safety-navigation validation.",
+  "distance": [
+    {"from":{"latitude":0,"longitude":0},"to":{"latitude":0,"longitude":1},"expectedMetersApprox":111195,"toleranceMeters":150},
+    {"from":{"latitude":0,"longitude":0},"to":{"latitude":0,"longitude":0},"expectedMetersApprox":0,"toleranceMeters":0.1}
+  ],
+  "bearing": [
+    {"from":{"latitude":0,"longitude":0},"to":{"latitude":1,"longitude":0},"expectedDegrees":0,"toleranceDegrees":0.01},
+    {"from":{"latitude":0,"longitude":0},"to":{"latitude":0,"longitude":1},"expectedDegrees":90,"toleranceDegrees":0.01}
+  ],
+  "searchNormalization": [
+    {"input":"كربلاء ي","expected":"کربلاء ی"},
+    {"input":"عليٌّ","expected":"علی"}
+  ]
+}
