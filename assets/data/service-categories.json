@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sourceStatus": "category-reference-only; no real service points included",
+  "categories": [
+    {"id":"water","labelFa":"آب","icon":"droplet","priority":"essential"},
+    {"id":"food","labelFa":"غذا و پذیرایی","icon":"utensils","priority":"essential"},
+    {"id":"rest","labelFa":"استراحت","icon":"bed","priority":"essential"},
+    {"id":"medical","labelFa":"درمان و امداد","icon":"medical-cross","priority":"safety"},
+    {"id":"pharmacy","labelFa":"داروخانه","icon":"pill","priority":"safety"},
+    {"id":"toilet","labelFa":"سرویس بهداشتی","icon":"toilet","priority":"essential"},
+    {"id":"charging","labelFa":"شارژ موبایل","icon":"battery-charging","priority":"utility"},
+    {"id":"accommodation","labelFa":"اسکان","icon":"house","priority":"essential"},
+    {"id":"transport","labelFa":"حمل‌ونقل","icon":"bus","priority":"utility"},
+    {"id":"lost-found","labelFa":"اشیای گمشده","icon":"search","priority":"support"},
+    {"id":"accessibility","labelFa":"خدمات سالمندان و دسترس‌پذیری","icon":"accessibility","priority":"support"},
+    {"id":"mawkib","labelFa":"موکب","icon":"tent","priority":"community"},
+    {"id":"mosque","labelFa":"مسجد و نماز","icon":"moon","priority":"religious"},
+    {"id":"ziyarat","labelFa":"مکان زیارتی","icon":"landmark","priority":"religious"}
+  ]
+}
