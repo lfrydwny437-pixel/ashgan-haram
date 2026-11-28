@@ -14,7 +14,7 @@
 ## Other references (not copied)
 | Project | Upstream license | Decision |
 |---|---|---|
-| Google Nearby Connections sample/library repository | Apache-2.0 | Reference only; Google Play services requirement and no built-in multi-hop store-forward |
+| Google Nearby Connections | SDK/API از طریق Google Play services؛ نه یک کتابخانهٔ متن‌باز قابل vendoring. نمونه‌کدهای رسمی مستندات Apache-2.0 هستند | گزینهٔ transport مکمل؛ نیازمند Play services و مجوزهای Android؛ بدون صف چندمرحله‌ای داخلی |
 | Meshtastic Android + firmware | GPL-3.0 | Reference only; designed for compatible LoRa radio hardware, not phone-only transport |
 | Briar | GPL-3.0-or-later | Reference only; substantial independent architecture and copyleft obligations |
 | Nordic Android nRF Mesh Library | BSD-3-Clause | Reference only; Bluetooth Mesh provision/configure/control for mesh devices, not a complete phone-to-phone messenger |
