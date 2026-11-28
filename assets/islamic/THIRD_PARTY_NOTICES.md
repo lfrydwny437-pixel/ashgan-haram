@@ -55,9 +55,19 @@ Source: https://github.com/my-prayers/muslim-data-flutter
 License: Apache License 2.0 (upstream LICENSE checked).  
 The dataset has 99 entries. Its `meaning` field is English. Preserve the Apache-2.0 licence text when redistributing.
 
-## 5. Not bundled
+## 5. Persian Quran translation — runtime source, not a static bundled file
 
-- No Persian Quran translation is bundled. Select an edition only after its publisher/translator's redistribution licence is checked.
+Edition: QuranEnc `persian_ih`, Persian RTL, version 1.1.3, titled "Persian Translation - Rowwad Translation Center".
+
+- Runtime CDN: https://quran-json.risanb.com/translations/persian-ih/chapters/{surah}.json
+- Original publisher/API conditions: https://quranenc.com/en/home/api
+- Browse/source: https://quranenc.com/en/browse/persian_ih/
+- Edition is not copied as one large static file into this repository. The reader downloads one chapter at a time, verifies all verse IDs and counts against the local Tanzil Arabic chapter, then caches the validated pair in IndexedDB.
+- Re-publication conditions: keep text verbatim (no additions, deletions or modifications); credit Rowwad Translation Center and QuranEnc.com; state version 1.1.3; retain source/transcript information; report source notes/corrections; keep the edition current; do not place inappropriate advertising beside the translation.
+- The reader's download/cache implementation is in `quran/quran-reader.js`; edition metadata is in `quran/manifest.json`.
+
+## 6. Not bundled
+
 - No Ziyarat Ashura, Ziyarat Arbaeen, Dua Kumayl, or other ziyarat text/translation is bundled yet. Choose a named, reliable edition and verify redistribution rights and religious accuracy before importing.
 - No tafsir, hadith collection, recitation audio, or reciter recording is bundled. Each has its own source/rights requirements.
 - No fonts are bundled in this data folder.
