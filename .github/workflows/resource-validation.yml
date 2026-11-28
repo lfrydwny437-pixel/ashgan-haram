@@ -1,0 +1,34 @@
+name: Ashgan Haram resource validation
+on:
+  push:
+    branches: [harness-infra]
+    paths:
+      - "assets/algorithms/**"
+      - "assets/islamic/quran/**"
+      - ".github/workflows/resource-validation.yml"
+  pull_request:
+    paths:
+      - "assets/algorithms/**"
+      - "assets/islamic/quran/**"
+      - ".github/workflows/resource-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  algorithm-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test geospatial and directory algorithms
+        working-directory: assets/algorithms
+        run: npm test
+      - name: Test Quran reader and dataset integrity
+        working-directory: assets/islamic/quran
+        run: npm test
+      - name: Validate JSON manifests
+        shell: bash
+        run: |
+          node -e "for (const f of ['assets/islamic/quran/manifest.json','assets/islamic/prayer/prayer-settings.json','assets/maps/map-packs.json','assets/maps/map-pack-contract.json','assets/data/service-categories.json','assets/data/service-point.schema.json','assets/data/mawkib.schema.json','assets/data/mawkib-network-edge.schema.json','assets/data/mawkib-catalog.json']) JSON.parse(require('node:fs').readFileSync(f,'utf8')); console.log('JSON manifests: OK')"
