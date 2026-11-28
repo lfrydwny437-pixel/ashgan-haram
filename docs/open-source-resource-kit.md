@@ -92,3 +92,17 @@ Before any asset/package is committed to the app runtime:
 4. Check whether the license imposes attribution, share-alike, or non-commercial restrictions.
 5. Record why the asset is needed and bundle-size/performance impact.
 6. Run build, type-check, tests and mobile preview.
+
+
+## 9) تصمیم تکمیلی: پیام‌رسان Mesh بدون Pair مکرر
+
+مرجع اصلی بررسی کد Android، [Zemzeme](https://github.com/whisperbit-labs/zemzeme-android) است؛ این پروژه از BLE advertising/scanning برای کشف خودکار peer و رلهٔ TTL-based store-and-forward استفاده می‌کند. مجوز upstream در `licenses/ZEMZEME-MIT.txt` ثبت شده است. این پروژهٔ کامل را وارد اپ نمی‌کنیم؛ transport/relay را انتخابی بازطراحی می‌کنیم.
+
+- کشف peer پس از فعال‌سازی اولیه و مجوزها خودکار است؛ Pair سیستمی مکرر با تک‌تک گوشی‌ها هدف ما نیست.
+- مخاطب با QR/fingerprint یک‌بار تأیید می‌شود؛ این کار Pair بلوتوث نیست.
+- پیام خصوصی با شناسهٔ کلید مقصد آدرس‌دهی و رمز می‌شود؛ رله‌ها متن پیام را نبینند.
+- صف پایدار و رسید مقصد لازم است؛ صف حافظه‌ای کافی نیست.
+- وضعیت تحویل: صف محلی، رله‌شده، تحویل مقصد و خوانده‌شدهٔ اختیاری؛ فقط رسید مقصد «تحویل» محسوب شود.
+- محدودیت‌های Android: Bluetooth، مجوز Nearby و foreground service ممکن است لازم شوند؛ force-stop و battery saver تحویل را متوقف می‌کنند.
+
+جزئیات و نقد StoreForwardManager upstream در `docs/offline-messaging-architecture.md` آمده است.
