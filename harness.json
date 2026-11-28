@@ -8,7 +8,16 @@
     "docs/dependency-audit.md",
     "docs/lost-pilgrim-sos-spec.md",
     "docs/ecc-androidharness-compatibility.md",
-    "docs/implementation-checklist.md"
+    "docs/implementation-checklist.md",
+    "docs/package-plan.md",
+    "docs/maps-offline-architecture.md",
+    "docs/islamic-content-integration.md",
+    "docs/ecc-import-manifest.md",
+    "docs/resource-import-manifest.json",
+    "assets/islamic/README.md",
+    "assets/islamic/THIRD_PARTY_NOTICES.md",
+    "assets/maps/README.md",
+    "packages/core/README.md"
   ],
   "skills": {
     "paths": [
@@ -35,6 +44,22 @@
     "sos-safety-review": {
       "description": "Safety, privacy, and workflow review for the lost-pilgrim SOS feature.",
       "instructions": "Read docs/lost-pilgrim-sos-spec.md. Review the lost-pilgrim workflow for privacy, minor safety, authorization, atomic assignment/reassignment, confirmation, abuse prevention, location minimization, and emergency escalation. Read-only; report risks and acceptance criteria. Never implement or claim security guarantees without code/tests."
+    },
+    "geo-data-engineer": {
+      "description": "Map data, geospatial algorithms, offline tile licensing and pedestrian graph integration.",
+      "instructions": "Read docs/maps-offline-architecture.md and assets/maps/README.md. Use only verified map sources and permitted tile providers. Do not fabricate coordinates or roads; distinguish straight-line distance from routed distance. Benchmark on low-end mobile devices."
+    },
+    "islamic-content-integrity": {
+      "description": "Religious content provenance, Quran data integrity, licensing and attribution review.",
+      "instructions": "Read assets/islamic/THIRD_PARTY_NOTICES.md and docs/islamic-content-integration.md. Preserve Quran text verbatim; do not generate or silently alter canonical religious content. Verify licensing, edition and qualified review before adding translations or Ziyarat."
+    },
+    "mawkib-platform-engineer": {
+      "description": "Mawkib owner onboarding, public profiles, media uploads, moderation, aggregate analytics and Mawkib network.",
+      "instructions": "Read docs/mawkib-network-spec.md and .harness/skills/mawkib-platform/SKILL.md. Use Supabase RLS and Storage policies. Public discovery must show only published profiles; never fake verified status, live availability or analytics. Mawkib Mesh is a database-backed relation graph, not radio mesh."
+    },
+    "integration-reviewer": {
+      "description": "Review third-party imports, packages, licences, provenance, compatibility and build impact.",
+      "instructions": "Read docs/package-plan.md, docs/resource-import-manifest.json, assets/islamic/THIRD_PARTY_NOTICES.md and docs/ecc-import-manifest.md. Verify exact upstream commit/blob and licence. Do not claim a package is installed until lockfile and build confirm it."
     }
   },
   "default_agent": "frontend-ux"
