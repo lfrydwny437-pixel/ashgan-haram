@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "project": "Ashiqan-e Haram / عاشقان حرم",
+  "importedAt": "2026-11-28",
+  "branch": "harness-infra",
+  "quranSource": {
+    "repository": "UmmahLibrary/ummah-library",
+    "commit": "2e0250d136553d0363fc00b6ef247c3cfa7e2f1a",
+    "license": "CC-BY-3.0",
+    "tanzilSource": "https://tanzil.net",
+    "files": [
+      {
+        "path": "assets/islamic/quran/arabic-uthmani.json",
+        "upstreamBlob": "1607f72b9d4cc753a1eec22c2f4659c26fbda7cb",
+        "bytes": 1511406,
+        "verseCount": 6236
+      },
+      {
+        "path": "assets/islamic/quran/surahs.json",
+        "upstreamBlob": "708e481794ddbed463a07d591b326f564da43ea0",
+        "bytes": 21448
+      },
+      {
+        "path": "assets/islamic/quran/structure.json",
+        "upstreamBlob": "78b98ea3a105a8ac15d4f1e51cf65cb1642c7d39",
+        "bytes": 23313
+      }
+    ]
+  },
+  "adhkar": {
+    "repository": "UmmahLibrary/ummah-library",
+    "commit": "2e0250d136553d0363fc00b6ef247c3cfa7e2f1a",
+    "path": "assets/islamic/adhkar/adhkar.json",
+    "upstreamBlob": "df1779eabd40e0a4351d96ce650bbd62e1ea2d1e",
+    "bytes": 83885,
+    "entries": 85,
+    "sourceLicenses": [
+      "MIT: Seen-Arabic/Morning-And-Evening-Adhkar-DB",
+      "MIT: fitrahive/dua-dhikr"
+    ],
+    "translationLanguage": "en"
+  },
+  "asma": {
+    "repository": "UmmahLibrary/ummah-library",
+    "commit": "2e0250d136553d0363fc00b6ef247c3cfa7e2f1a",
+    "path": "assets/islamic/asma/asma.json",
+    "upstreamBlob": "98dcec486f2bc93557eccd0ae7be9a83ab955fd9",
+    "bytes": 15019,
+    "entries": 99,
+    "source": "my-prayers/muslim-data-flutter",
+    "license": "Apache-2.0",
+    "meaningLanguage": "en"
+  },
+  "ecc": {
+    "repository": "affaan-m/ECC",
+    "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+    "license": "MIT",
+    "skills": [
+      "api-design",
+      "backend-patterns",
+      "security-review",
+      "e2e-testing",
+      "frontend-patterns",
+      "verification-loop"
+    ]
+  },
+  "mapCandidates": [
+    {
+      "package": "leaflet",
+      "repository": "Leaflet/Leaflet",
+      "license": "BSD-2-Clause",
+      "status": "candidate-not-installed"
+    },
+    {
+      "package": "pmtiles",
+      "repository": "protomaps/PMTiles",
+      "license": "BSD-3-Clause",
+      "status": "candidate-not-installed"
+    },
+    {
+      "package": "maplibre-gl",
+      "repository": "maplibre/maplibre-gl-js",
+      "license": "BSD-3-Clause",
+      "status": "optional-later-not-installed"
+    },
+    {
+      "package": "adhan",
+      "repository": "batoulapps/adhan-js",
+      "version": "4.4.6",
+      "license": "MIT",
+      "status": "candidate-not-installed"
+    }
+  ],
+  "notBundled": [
+    "Persian Quran translation",
+    "Persian ziyarat texts",
+    "Tafsir",
+    "Hadith collection",
+    "Quran recitation audio",
+    "Karbala offline map tiles",
+    "real Mawkib location dataset"
+  ],
+  "targetRuntime": "Lovable app remains separate from this docs and resource repository; sync/import into Lovable pending workspace credits/terminal access."
+}
