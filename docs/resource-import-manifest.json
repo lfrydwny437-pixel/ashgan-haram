@@ -25,6 +25,13 @@
         "upstreamBlob": "78b98ea3a105a8ac15d4f1e51cf65cb1642c7d39",
         "bytes": 23313
       }
+    ],
+    "readerFiles": [
+      "assets/islamic/quran/quran-reader.js",
+      "assets/islamic/quran/indexeddb-store.js",
+      "assets/islamic/quran/manifest.json",
+      "assets/islamic/quran/test/quran-reader.test.js",
+      "assets/islamic/quran/test/source-integrity.test.js"
     ]
   },
   "adhkar": {
@@ -92,13 +99,25 @@
     }
   ],
   "notBundled": [
-    "Persian Quran translation",
     "Persian ziyarat texts",
     "Tafsir",
     "Hadith collection",
     "Quran recitation audio",
     "Karbala offline map tiles",
-    "real Mawkib location dataset"
+    "real Mawkib location dataset",
+    "Persian Ziyarat texts and translations"
   ],
-  "targetRuntime": "Lovable app remains separate from this docs and resource repository; sync/import into Lovable pending workspace credits/terminal access."
+  "targetRuntime": "Lovable app remains separate from this docs and resource repository; sync/import into Lovable pending workspace credits/terminal access.",
+  "quranTranslationRuntime": {
+    "repository": "risan/quran-json",
+    "endpoint": "https://quran-json.risanb.com/translations/persian-ih/chapters/{surah}.json",
+    "translationKey": "persian_ih",
+    "publisher": "Rowwad Translation Center",
+    "version": "1.1.3",
+    "language": "fa",
+    "licenseTerms": "https://quranenc.com/en/home/api",
+    "status": "runtime-on-demand; not bundled as static full-text file",
+    "integrity": "validate all verse IDs/count against local Tanzil Arabic chapter before caching",
+    "cache": "IndexedDB per validated chapter"
+  }
 }
