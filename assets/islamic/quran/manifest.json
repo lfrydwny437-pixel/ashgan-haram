@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "arabic": {
+    "file": "arabic-uthmani.json",
+    "edition": "Tanzil Uthmani v1.1",
+    "publisher": "Tanzil Project",
+    "license": "CC BY 3.0",
+    "terms": "https://tanzil.net/docs/text_license",
+    "mustRemainVerbatim": true,
+    "surahs": 114,
+    "ayahs": 6236
+  },
+  "persianTranslation": {
+    "key": "persian_ih",
+    "cdnPath": "https://quran-json.risanb.com/translations/persian-ih/chapters/{surah}.json",
+    "edition": "1.1.3",
+    "publisher": "Rowwad Translation Center",
+    "language": "fa",
+    "direction": "rtl",
+    "redistributionTerms": "https://quranenc.com/en/home/api",
+    "conditions": [
+      "Keep translation verbatim without adding, deleting or changing content.",
+      "Credit Rowwad Translation Center and QuranEnc.com.",
+      "State edition/version 1.1.3.",
+      "Retain source/transcript notes included with the edition.",
+      "Check for updates to the source edition."
+    ],
+    "downloadMode": "per-surah-on-demand",
+    "offlineStorage": "IndexedDB after successful Arabic/Persian verse-ID validation"
+  },
+  "datasetRepository": "https://github.com/risan/quran-json",
+  "datasetRepositoryLicense": "CC BY-SA 4.0"
+}
