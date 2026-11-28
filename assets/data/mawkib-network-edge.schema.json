@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Logical Mawkib network relationship",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sourceId","targetId","relationType","generatedAt"],
+  "properties": {
+    "sourceId": {"type":"string"},
+    "targetId": {"type":"string"},
+    "relationType": {"enum":["nearby","shared-service","coordinated"]},
+    "sharedServices": {"type":"array","items":{"type":"string"}},
+    "distanceMeters": {"type":"integer","minimum":0},
+    "generatedAt": {"type":"string","format":"date-time"},
+    "source": {"const":"published-public-mawkib-records"}
+  }
+}
