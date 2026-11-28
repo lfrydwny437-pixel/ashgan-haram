@@ -52,14 +52,16 @@
 
 
 ## Offline Mesh Messaging
-- [ ] Review Zemzeme/Bitchat BLE mesh source and MIT notices before selective code adaptation
+- [x] Review pinned Zemzeme BLE mesh source, confirm repository MIT licence and add local MIT notice (reference only; no source code copied)
 - [ ] Perform separate license/SBOM audit for all transitive libraries used by copied components
-- [ ] Implement automatic BLE peer discovery after one-time opt-in; no repeated system pairing per contact
+- [x] Define automatic BLE peer discovery after one-time opt-in and trusted QR/fingerprint enrolment
+- [x] Add versioned encrypted-message envelope schema and dependency-free TypeScript queue/relay domain starter
+- [x] Add core test package, Vitest configuration, TypeScript config and GitHub Actions test workflow (CI result still pending)
 - [ ] Implement one-time QR/fingerprint contact identity verification
-- [ ] Implement destination-addressed encrypted direct/group messages
-- [ ] Implement durable sender outbox and relay store-forward queue (survive process death/reboot)
+- [ ] Implement actual Android Keystore-backed encryption/signature and destination-addressed direct/group message creation
+- [ ] Implement durable Room/SQLite sender outbox and relay store-forward queue (survive process death/reboot)
 - [ ] Implement deduplication, TTL/hop budget, expiry, quotas, retry/backoff and conflict handling
-- [ ] Implement destination-signed delivery receipts; distinguish queued, relayed, delivered and optional read
+- [ ] Implement destination-signed delivery receipts in Android runtime; distinguish queued, relayed, delivered and optional read
 - [ ] Verify relays cannot read message bodies and minimize routing/location metadata
 - [ ] Add Android BLE/Nearby permissions, foreground service and transparent battery controls
 - [ ] Test two-phone direct, three-phone relay, process-kill recovery, no path, Bluetooth off, permission denial and battery saver
