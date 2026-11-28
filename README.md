@@ -82,6 +82,9 @@
 ## 📚 دفترچهٔ پروژه
 
 - [📄 سند محصول](docs/product-brief.md)
+- [📡 معماری پیام‌رسان Mesh آفلاین](docs/offline-messaging-architecture.md)
+- [🔋 مجوزها و محدودیت پس‌زمینه اندروید](docs/android-mesh-permissions.md)
+- [⚖️ مجوزهای منابع خارجی](licenses/README.md)
 - [🧰 بسته منابع متن‌باز، الگوریتم‌ها و نقشه](docs/open-source-resource-kit.md)
 - [📦 فهرست وابستگی‌ها و منابع داده](docs/resource-manifest.md)
 - [🧭 نقشهٔ راه](docs/roadmap.md)
