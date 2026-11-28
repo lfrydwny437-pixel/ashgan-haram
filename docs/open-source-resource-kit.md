@@ -9,7 +9,7 @@
 - **React Leaflet** — https://github.com/PaulLeCam/react-leaflet — React bindings; MIT. Use only if the generated project is React.
 - **OpenStreetMap data** — https://www.openstreetmap.org — data is ODbL; credit OSM contributors. Do not use public OSM standard tile servers for bulk/offline downloads or treat their tile policy as an unrestricted production tile API.
 - **MapLibre GL JS** — https://github.com/maplibre/maplibre-gl-js — WebGL vector map renderer; BSD-3-Clause. Candidate for a richer vector-map experience if phone performance is verified.
-- **PMTiles** — https://github.com/protomaps/PMTiles — single-file tile archive; MIT. Candidate for offline/region map bundles, but map-data licensing, storage size, and hosting still need review.
+- **PMTiles** — https://github.com/protomaps/PMTiles — single-file tile archive; PMTiles specification is public domain/CC0, while the JavaScript reader implementation is BSD-3-Clause. Candidate for offline/region map bundles, but map-data licensing, storage size, and hosting still need review.
 - **OpenRouteService** — https://github.com/GIScience/openrouteservice — open routing engine; Apache-2.0. For demo prototype use local mocked route lines; production requires a service or local regional routing graph.
 - **GraphHopper** — https://github.com/graphhopper/graphhopper — routing engine; Apache-2.0. Backend/self-hosted candidate, not a mobile browser dependency.
 - **OSRM** — https://github.com/Project-OSRM/osrm-backend — routing engine; BSD-2-Clause. Candidate backend service, not a package to run in Lovable preview.
