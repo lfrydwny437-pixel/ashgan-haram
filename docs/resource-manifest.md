@@ -7,7 +7,7 @@ This manifest lists research candidates; it is not an install lockfile.
 | Leaflet | https://github.com/Leaflet/Leaflet | BSD-2-Clause | Prototype maps | Research |
 | React Leaflet | https://github.com/PaulLeCam/react-leaflet | MIT | React map wrapper | Research |
 | MapLibre GL JS | https://github.com/maplibre/maplibre-gl-js | BSD-3-Clause | Vector maps | Research |
-| PMTiles | https://github.com/protomaps/PMTiles | MIT | Region/offline map packaging | Research |
+| PMTiles | https://github.com/protomaps/PMTiles | BSD-3-Clause (JavaScript reader); specification CC0/public domain | Region/offline map packaging | Research |
 | Turf.js | https://github.com/Turfjs/turf | MIT | Geospatial algorithms | Research |
 | OpenRouteService | https://github.com/GIScience/openrouteservice | Apache-2.0 | Routing service candidate | Research |
 | GraphHopper | https://github.com/graphhopper/graphhopper | Apache-2.0 | Routing backend | Research |
