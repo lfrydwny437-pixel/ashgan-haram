@@ -76,7 +76,7 @@
       "purpose": "Validate imported bundles and peer data"
     },
     {
-      "id": "mesh-prototype",
+      "id": "mesh-disastermesh",
       "category": "communications",
       "candidate": "DisasterMesh",
       "url": "https://github.com/bangash40/disaster-mesh",
@@ -85,7 +85,7 @@
       "purpose": "Read architecture only; no code reuse until explicit licence is identified and a source/security audit is completed."
     },
     {
-      "id": "mesh-prototype",
+      "id": "mesh-resqmesh",
       "category": "communications",
       "candidate": "ResQMesh",
       "url": "https://github.com/jangkayl/ResQMesh",
@@ -94,7 +94,7 @@
       "purpose": "Read architecture only; no code reuse until explicit licence is identified and a source/security audit is completed."
     },
     {
-      "id": "mesh-prototype",
+      "id": "mesh-resq-mesh",
       "category": "communications",
       "candidate": "resQ-mesh",
       "url": "https://github.com/hydra-eng/resq-mesh",
@@ -103,7 +103,7 @@
       "purpose": "Early BLE prototype; GPL-3.0 obligations apply; not selected for import."
     },
     {
-      "id": "mesh-prototype",
+      "id": "mesh-alertnet",
       "category": "communications",
       "candidate": "AlertNet",
       "url": "https://github.com/rio-ARC/Alert-Net",
@@ -112,7 +112,7 @@
       "purpose": "MIT metadata; source/build/security audit still required before any selective reuse."
     },
     {
-      "id": "mesh-prototype",
+      "id": "mesh-ignirelay",
       "category": "communications",
       "candidate": "IgniRelay",
       "url": "https://github.com/nj1i6t6/IgniRelay",
@@ -173,6 +173,15 @@
       "license": "MIT; see licenses/ZEMZEME-MIT.txt; dependencies retain separate licences",
       "status": "audited-reference-only-no-code-copied",
       "purpose": "Primary phone-only BLE mesh architecture reference. Selectively adapt BLE discovery/relay concepts only after rebuilding durable Room/SQLite queue and recipient-signed ACK; exclude Nostr/libp2p internet transports and 21 MB Go AAR."
+    },
+    {
+      "id": "nearby-connections-transport",
+      "category": "communications",
+      "candidate": "Google Nearby Connections",
+      "url": "https://developers.google.com/nearby/connections/overview",
+      "license": "Google Play services SDK/API; official docs sample code Apache-2.0",
+      "status": "optional-direct-link-transport",
+      "purpose": "Optional peer connection adapter where Google Play services are supported; not an open-source vendored library and does not implement Ashgan Haram multi-hop durable store-and-forward."
     }
   ]
 }
