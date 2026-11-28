@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "attribution": "© OpenStreetMap contributors",
+  "dataLicense": "ODbL-1.0",
+  "packs": [
+    {
+      "id": "karbala-core",
+      "labelFa": "نقشه هسته زیارتی کربلا",
+      "region": "Karbala, Iraq",
+      "status": "not-generated",
+      "bbox": null,
+      "zoomMin": null,
+      "zoomMax": null,
+      "url": null,
+      "sizeBytes": null,
+      "sha256": null,
+      "extractDate": null,
+      "sourceProvider": null,
+      "license": null,
+      "notes": "Generate on a desktop/CI host from a permitted regional extract. Never prefetch from the public OSM raster tile server."
+    },
+    {
+      "id": "najaf-core",
+      "labelFa": "نقشه هسته زیارتی نجف",
+      "region": "Najaf, Iraq",
+      "status": "not-generated",
+      "bbox": null,
+      "zoomMin": null,
+      "zoomMax": null,
+      "url": null,
+      "sizeBytes": null,
+      "sha256": null,
+      "extractDate": null,
+      "sourceProvider": null,
+      "license": null,
+      "notes": "Generate only after selecting an offline-permitted source and measuring archive size."
+    }
+  ]
+}
