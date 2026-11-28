@@ -81,8 +81,8 @@
       "candidate": "DisasterMesh",
       "url": "https://github.com/bangash40/disaster-mesh",
       "license": "not verified",
-      "status": "research-only",
-      "purpose": "Study store-and-forward SOS/chat prototype; inspect license and security first"
+      "status": "reference-only-no-verified-repository-license",
+      "purpose": "Read architecture only; no code reuse until explicit licence is identified and a source/security audit is completed."
     },
     {
       "id": "mesh-prototype",
@@ -90,8 +90,8 @@
       "candidate": "ResQMesh",
       "url": "https://github.com/jangkayl/ResQMesh",
       "license": "not verified in this catalog",
-      "status": "research-only",
-      "purpose": "Study BLE mesh, offline maps and incident coordination; verify upstream license"
+      "status": "reference-only-no-verified-repository-license",
+      "purpose": "Read architecture only; no code reuse until explicit licence is identified and a source/security audit is completed."
     },
     {
       "id": "mesh-prototype",
@@ -99,8 +99,8 @@
       "candidate": "resQ-mesh",
       "url": "https://github.com/hydra-eng/resq-mesh",
       "license": "GPL-3.0-or-later (reported upstream)",
-      "status": "research-only",
-      "purpose": "Study signed requests and helper workflow; early prototype, not field validated"
+      "status": "reference-only-gpl-3.0",
+      "purpose": "Early BLE prototype; GPL-3.0 obligations apply; not selected for import."
     },
     {
       "id": "mesh-prototype",
@@ -108,8 +108,8 @@
       "candidate": "AlertNet",
       "url": "https://github.com/rio-ARC/Alert-Net",
       "license": "MIT (reported upstream)",
-      "status": "research-only",
-      "purpose": "Study offline P2P BLE/Wi-Fi Direct messaging; audit code/license before reuse"
+      "status": "reference-only-mit-source-audit-pending",
+      "purpose": "MIT metadata; source/build/security audit still required before any selective reuse."
     },
     {
       "id": "mesh-prototype",
@@ -117,8 +117,8 @@
       "candidate": "IgniRelay",
       "url": "https://github.com/nj1i6t6/IgniRelay",
       "license": "not verified in this catalog",
-      "status": "research-only",
-      "purpose": "Study offline emergency event relay and data model"
+      "status": "reference-only-agpl-3.0",
+      "purpose": "AGPL-3.0 prototype; not selected for import."
     },
     {
       "id": "quran-text",
@@ -164,6 +164,15 @@
       "license": "create/verify for each source",
       "status": "content-authoring-required",
       "purpose": "Vetted offline pilgrim help, preparedness and safety cards with source/version/date"
+    },
+    {
+      "id": "ble-mesh-primary-reference",
+      "category": "communications",
+      "candidate": "Zemzeme Android",
+      "url": "https://github.com/whisperbit-labs/zemzeme-android",
+      "license": "MIT; see licenses/ZEMZEME-MIT.txt; dependencies retain separate licences",
+      "status": "audited-reference-only-no-code-copied",
+      "purpose": "Primary phone-only BLE mesh architecture reference. Selectively adapt BLE discovery/relay concepts only after rebuilding durable Room/SQLite queue and recipient-signed ACK; exclude Nostr/libp2p internet transports and 21 MB Go AAR."
     }
   ]
 }
