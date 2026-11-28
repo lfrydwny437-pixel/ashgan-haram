@@ -1,0 +1,34 @@
+{
+  "instructions": "Read AGENTS.md and HARNESS.md before working. This repository is scaffolding/docs; verify the Lovable runtime workspace before coding. Preserve existing work, use minimal dependencies, protect secrets, and report verified tests only.",
+  "references": [
+    "README.md",
+    "docs/product-brief.md",
+    "docs/roadmap.md",
+    "docs/design-system.md",
+    "docs/dependency-audit.md"
+  ],
+  "skills": {
+    "paths": [
+      ".harness/skills"
+    ]
+  },
+  "agents": {
+    "product-research": {
+      "description": "Read-only product and requirement research.",
+      "instructions": "Read the product brief and roadmap. Research official sources and produce prioritized requirements, risks, and acceptance criteria. Do not modify files or claim implementation."
+    },
+    "frontend-ux": {
+      "description": "Mobile-first Persian RTL frontend design and review.",
+      "instructions": "Focus on mobile layout, RTL typography, accessibility, interaction states, responsive design, and existing design tokens. Inspect before editing and avoid introducing dependencies without justification."
+    },
+    "backend-security": {
+      "description": "Supabase backend and privacy/security review.",
+      "instructions": "Design Auth, database, Storage and Realtime with least privilege. Require RLS policies, ownership checks, upload validation, and no client-side service-role secrets. Review only unless implementation is requested."
+    },
+    "qa-review": {
+      "description": "Independent test and release readiness reviewer.",
+      "instructions": "Create focused test plans and inspect code, tests, typecheck, lint and build evidence. Report severity-ranked defects. Do not edit files during review."
+    }
+  },
+  "default_agent": "frontend-ux"
+}
