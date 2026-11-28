@@ -85,7 +85,13 @@ export function validateTranslationPair(arabic, persian, expectedAyahCount) {
  *
  * Keep this lazy: create the reader only when the user opens Quran.
  */
-export function createQuranReader({ loadArabicDataset, fetchImpl = globalThis.fetch, store, surahs = [] }) {
+export function createQuranReader({
+  loadArabicDataset,
+  fetchImpl = globalThis.fetch,
+  store,
+  surahs = [],
+  expectedAyahCount = QURAN_READER_SOURCE.expectedAyahs
+}) {
   if (typeof loadArabicDataset !== "function") throw new TypeError("Local Arabic Quran loader is required.");
   if (typeof fetchImpl !== "function") throw new TypeError("Fetch API is unavailable.");
   if (!store || typeof store.getChapter !== "function" || typeof store.putChapter !== "function") {
@@ -97,8 +103,8 @@ export function createQuranReader({ loadArabicDataset, fetchImpl = globalThis.fe
     if (!arabicPromise) {
       arabicPromise = Promise.resolve().then(loadArabicDataset).then((moduleOrData) => {
         const data = moduleOrData?.default ?? moduleOrData;
-        if (!Array.isArray(data?.verses) || data.verses.length !== QURAN_READER_SOURCE.expectedAyahs) {
-          throw new Error("Bundled Tanzil Quran integrity check failed (expected 6,236 verses).");
+        if (!Array.isArray(data?.verses) || data.verses.length !== expectedAyahCount) {
+          throw new Error(`Bundled Tanzil Quran integrity check failed (expected ${expectedAyahCount} verses).`);
         }
         return data;
       }).catch((error) => {
