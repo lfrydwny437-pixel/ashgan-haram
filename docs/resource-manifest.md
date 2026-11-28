@@ -14,6 +14,11 @@ This manifest lists research candidates; it is not an install lockfile.
 | OSRM | https://github.com/Project-OSRM/osrm-backend | BSD-2-Clause | Routing backend | Research |
 | Dexie | https://github.com/dexie/Dexie.js | Apache-2.0 | IndexedDB offline storage | Research |
 | Workbox | https://github.com/GoogleChrome/workbox | MIT | PWA cache/offline shell | Research |
+| Zemzeme Android | https://github.com/whisperbit-labs/zemzeme-android | MIT (see `licenses/ZEMZEME-MIT.txt`; dependency licenses separate) | Primary BLE mesh/store-forward reference; automatic discovery | Reviewed reference only; not copied/installed |
+| Google Nearby Connections | https://github.com/google/nearby | Apache-2.0 | Nearby transfer and device discovery | Secondary option; Google Play services and no built-in multi-hop |
+| Meshtastic | https://github.com/meshtastic/Meshtastic-Android | GPL-3.0 | LoRa radio mesh ecosystem | Reference only; needs compatible external radio hardware |
+| Briar | https://github.com/briar/briar | GPL-3.0-or-later | Offline Bluetooth/Wi-Fi messaging architecture | Reference only; separate large app and copyleft |
+| Nordic Android nRF Mesh Library | https://github.com/nordicsemi/Android-nRF-Mesh-Library | BSD-3-Clause | Bluetooth Mesh device provisioning/control | Not selected for smartphone messenger transport |
 | Zod | https://github.com/colinhacks/zod | MIT | Data validation | Research |
 | Lucide | https://github.com/lucide-icons/lucide | ISC | Icons | Research |
 | Amiri | https://github.com/aliftype/amiri | OFL | Quran Arabic typography | Research |
@@ -26,3 +31,8 @@ This manifest lists research candidates; it is not an install lockfile.
 | fawazahmed0 Hadith API | https://github.com/fawazahmed0/hadith-api | Must verify per data source | Hadith data candidate | Research |
 | Meshtastic | https://github.com/meshtastic/meshtastic | Verify upstream per component | Radio-linked mesh research | Out of MVP |
 | Briar | https://github.com/briarproject/briar | Verify upstream per component | P2P research | Out of MVP |
+
+
+## Offline messaging source review
+
+The selected reference is Zemzeme Android at audited main snapshot `0233c6fe7c0e371870532df87624c67b995d019e`; details are in `docs/offline-messaging-architecture.md`. Its MIT license and attribution notices are stored in `licenses/`. No upstream code or binary has been copied into the app.
