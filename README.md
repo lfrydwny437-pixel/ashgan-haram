@@ -116,3 +116,16 @@
 **استودیو آسمان؛ برای راهی روشن‌تر، کنار هم.** ✨
 
 </div>
+
+## 🧩 منابع آماده برای AndroidHarness و Lovable
+
+- [🗂️ راهنمای تحویل منابع از GitHub به Lovable](docs/lovable-github-resource-handoff.md)
+- [📚 فهرست منابع و مجوزهای واردشده](docs/resource-import-manifest.json)
+- [📖 قرآن کامل عربی و loader ترجمه فارسی/آفلاین](assets/islamic/quran/README.md)
+- [🕌 راهنمای اوقات شرعی و قبله](assets/islamic/prayer/README.md)
+- [🗺️ معماری نقشه و بسته‌های آفلاین](assets/maps/README.md)
+- [🤝 مشخصات شبکه موکب‌ها](docs/mawkib-network-spec.md)
+- [🆘 گردش کار زائر گمشده و کمک‌رسانی](docs/lost-pilgrim-sos-spec.md)
+- [🧠 راهنمای AndroidHarness و Skillها](docs/androidharness-workflow.md)
+
+توجه: این شاخه منابع و هسته‌های قابل‌استفاده را آماده کرده است. اتصال آن‌ها به صفحه‌های Lovable، نصب dependencyها در package root اپ، ایجاد RLS/Storage و انتشار عمومی هنوز مرحله‌های جداگانه‌اند.
