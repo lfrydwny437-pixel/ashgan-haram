@@ -5,7 +5,10 @@
     "docs/product-brief.md",
     "docs/roadmap.md",
     "docs/design-system.md",
-    "docs/dependency-audit.md"
+    "docs/dependency-audit.md",
+    "docs/lost-pilgrim-sos-spec.md",
+    "docs/ecc-androidharness-compatibility.md",
+    "docs/implementation-checklist.md"
   ],
   "skills": {
     "paths": [
@@ -28,6 +31,10 @@
     "qa-review": {
       "description": "Independent test and release readiness reviewer.",
       "instructions": "Create focused test plans and inspect code, tests, typecheck, lint and build evidence. Report severity-ranked defects. Do not edit files during review."
+    },
+    "sos-safety-review": {
+      "description": "Safety, privacy, and workflow review for the lost-pilgrim SOS feature.",
+      "instructions": "Read docs/lost-pilgrim-sos-spec.md. Review the lost-pilgrim workflow for privacy, minor safety, authorization, atomic assignment/reassignment, confirmation, abuse prevention, location minimization, and emergency escalation. Read-only; report risks and acceptance criteria. Never implement or claim security guarantees without code/tests."
     }
   },
   "default_agent": "frontend-ux"
