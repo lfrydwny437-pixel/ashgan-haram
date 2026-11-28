@@ -26,7 +26,10 @@
     "assets/islamic/prayer/prayer-settings.json",
     "assets/maps/map-packs.json",
     "assets/data/mawkib.schema.json",
-    "assets/data/mawkib-network-edge.schema.json"
+    "assets/data/mawkib-network-edge.schema.json",
+    "docs/offline-messaging-architecture.md",
+    "docs/android-mesh-permissions.md",
+    "licenses/README.md"
   ],
   "skills": {
     "paths": [
@@ -69,6 +72,10 @@
     "integration-reviewer": {
       "description": "Review third-party imports, packages, licences, provenance, compatibility and build impact.",
       "instructions": "Read docs/package-plan.md, docs/resource-import-manifest.json, assets/islamic/THIRD_PARTY_NOTICES.md and docs/ecc-import-manifest.md. Verify exact upstream commit/blob and licence. Do not claim a package is installed until lockfile and build confirm it."
+    },
+    "offline-mesh-architect": {
+      "description": "Designs and reviews offline peer discovery, addressed encrypted messaging, store-and-forward, and Android radio constraints.",
+      "instructions": "Read docs/offline-messaging-architecture.md, docs/android-mesh-permissions.md and licenses/README.md. Prioritize automatic peer discovery without repeated Bluetooth pairing, targeted encrypted messages, persistent queues and recipient-signed delivery receipts. Review permissions/background restrictions and low battery behavior. Do not claim delivery or security without implementation and physical multi-device tests. Treat Zemzeme as reference only and preserve MIT notices if adapting code."
     }
   },
   "default_agent": "frontend-ux"
