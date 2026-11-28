@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "library": {
+    "package": "adhan",
+    "version": "4.4.6",
+    "license": "MIT",
+    "upstream": "https://github.com/batoulapps/adhan-js"
+  },
+  "default": {
+    "method": null,
+    "madhab": null,
+    "timezone": null,
+    "latitude": null,
+    "longitude": null,
+    "adjustmentsMinutes": {}
+  },
+  "availableMethods": [
+    "Tehran",
+    "MuslimWorldLeague",
+    "Egyptian",
+    "Karachi",
+    "UmmAlQura",
+    "Dubai",
+    "Qatar",
+    "Kuwait",
+    "MoonsightingCommittee",
+    "Singapore",
+    "Turkey"
+  ],
+  "userMustSelect": ["method","madhab","location"],
+  "displayTimezoneRequired": true,
+  "checkPrayerTimesIsValid": true,
+  "neverAssumeLocalAuthorityMatchesMethod": true
+}
