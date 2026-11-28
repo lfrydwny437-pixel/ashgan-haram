@@ -1,0 +1,36 @@
+name: Core checks
+
+on:
+  push:
+    branches: ["harness-infra"]
+    paths:
+      - "packages/core/**"
+      - ".github/workflows/core-check.yml"
+  pull_request:
+    paths:
+      - "packages/core/**"
+      - ".github/workflows/core-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: packages/core/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check
+        run: npm run typecheck
+      - name: Run unit tests
+        run: npm test
