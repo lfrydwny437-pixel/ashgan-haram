@@ -54,7 +54,8 @@ test("reader downloads one translation chapter, validates it, and then serves it
     loadArabicDataset: async () => arabicDataset,
     fetchImpl,
     store,
-    surahs: [{number:1,ayahCount:2}]
+    surahs: [{number:1,ayahCount:2}],
+    expectedAyahCount: 3
   });
   const first = await reader.getSurah(1);
   assert.equal(first.origin, "downloaded");
@@ -71,7 +72,8 @@ test("reader never stores a Persian chapter if Arabic/Persian verse ids disagree
     loadArabicDataset: async () => arabicDataset,
     fetchImpl: async () => ({ok:true,json:async()=>({id:1,verses:[{id:"1:2",text:"ترجمه نادرست"}]})}),
     store,
-    surahs: [{number:1,ayahCount:2}]
+    surahs: [{number:1,ayahCount:2}],
+    expectedAyahCount: 3
   });
   await assert.rejects(reader.getSurah(1));
   assert.equal(saved.size, 0);
@@ -83,7 +85,8 @@ test("reader reports network failure instead of pretending a chapter is offline-
     loadArabicDataset: async () => arabicDataset,
     fetchImpl: async () => ({ok:false,status:503}),
     store,
-    surahs: [{number:1,ayahCount:2}]
+    surahs: [{number:1,ayahCount:2}],
+    expectedAyahCount: 3
   });
   await assert.rejects(reader.getSurah(1), /ترجمه فارسی دریافت نشد/);
 });
