@@ -19,14 +19,17 @@
     "direction": "rtl",
     "redistributionTerms": "https://quranenc.com/en/home/api",
     "conditions": [
-      "Keep translation verbatim without adding, deleting or changing content.",
-      "Credit Rowwad Translation Center and QuranEnc.com.",
-      "State edition/version 1.1.3.",
-      "Retain source/transcript notes included with the edition.",
-      "Check for updates to the source edition."
+      "No modification, addition, or deletion of the content.",
+      "Clearly refer to the publisher and the source (QuranEnc.com).",
+      "Mention the version number when republishing the translation.",
+      "Keep the transcript information inside the document.",
+      "Notify QuranEnc.com of any note on the translation.",
+      "Update the translation according to the latest version issued by QuranEnc.com.",
+      "Do not include inappropriate advertisements when displaying translations of the meanings of the Noble Quran."
     ],
     "downloadMode": "per-surah-on-demand",
-    "offlineStorage": "IndexedDB after successful Arabic/Persian verse-ID validation"
+    "offlineStorage": "IndexedDB after successful Arabic/Persian verse-ID validation",
+    "translationKey": "persian_ih"
   },
   "datasetRepository": "https://github.com/risan/quran-json",
   "datasetRepositoryLicense": "CC BY-SA 4.0"
