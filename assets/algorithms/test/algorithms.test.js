@@ -37,11 +37,12 @@ test("A* pedestrian route uses a real graph and reports no route when disconnect
 });
 test("Mawkib graph only contains verified published public records", () => {
   const rows=[
-    {id:"a",nameFa:"آب",status:"published",verificationStatus:"verified",latitude:32.6,longitude:44,serviceTags:["water"]},
-    {id:"b",nameFa:"آب و غذا",status:"published",verificationStatus:"verified",latitude:32.601,longitude:44,serviceTags:["water","food"]},
-    {id:"c",nameFa:"نمونه",status:"draft",verificationStatus:"unverified",latitude:32.602,longitude:44,serviceTags:["water"]}
+    {id:"a",nameFa:"آب",publicationStatus:"published",verificationStatus:"verified",latitude:32.6,longitude:44,serviceTags:["water"]},
+    {id:"b",nameFa:"آب و غذا",publicationStatus:"published",verificationStatus:"pending",latitude:32.601,longitude:44,serviceTags:["water","food"]},
+    {id:"c",nameFa:"نمونه",publicationStatus:"draft",verificationStatus:"pending",latitude:32.602,longitude:44,serviceTags:["water"]}
   ];
   const graph=buildMawkibNetwork(rows,{maxDistanceMeters:500});
   assert.deepEqual(graph.nodes.map(n=>n.id),["a","b"]);
+  assert.equal(graph.nodes.find((n)=>n.id==="b").verificationStatus,"pending");
   assert.deepEqual(connectedMawkibClusters(graph),[["a","b"]]);
 });
