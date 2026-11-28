@@ -2,11 +2,13 @@
 
 ## Decision
 
-**Preferred Android transport:** Google Nearby Connections when Google Play services is present and the device grants nearby-device permissions. It abstracts Bluetooth Classic, BLE and Wi-Fi transports, discovers nearby app instances and transfers data peer-to-peer without requiring internet. Users do not open Android Bluetooth settings and manually pair every message.
+**Primary phone-only mesh reference:** the native BLE mesh design in [Zemzeme Android](https://github.com/whisperbit-labs/zemzeme-android), audited at commit 0233c6fe7c0e371870532df87624c67b995d019e (MIT). It discovers peers through BLE advertising/scanning and relays packets through nearby phones. We will selectively adapt the transport concepts, not copy the whole application. Its current StoreForwardManager has in-memory queues and marks/removes messages before a destination-signed receipt is proven; that logic must be replaced by our durable database outbox and recipient ACK flow.
 
-**One-time trust setup:** a user scans a trusted-circle invitation QR (or uses a short invitation code) once. The app stores the group's verified public-key identity. Later, the transport can automatically accept connections only from already trusted members after cryptographic identity verification. Unknown peers remain blocked or require explicit in-app approval. This is not OS-level Bluetooth pairing.
+**No repeated Bluetooth pairing:** a user scans a trusted-circle invitation QR (or short code) once. The app stores the verified public-key identity. After the user enables Nearby Relay and grants Android's nearby-device permissions, peer discovery/connection is automatic; no Android Settings pairing for every message. Unknown peers are never auto-trusted.
 
-**Important:** Nearby Connections still needs its required runtime permissions, supported Google Play services and usable radios. Android system prompts cannot be bypassed. The API establishes nearby links; **it does not provide our multi-hop store-and-forward delivery logic**. Ashgan Haram must implement that application-level relay protocol.
+**Optional transport adapter:** Google Nearby Connections can simplify discovery/transfer on devices with Google Play services and may use Bluetooth/BLE/Wi-Fi automatically. It still requires runtime permissions and mutual connection acceptance. Its SDK is not an open-source transport implementation, and it does not provide our multi-hop store-and-forward delivery logic.
+
+**Important:** Android permission prompts and radio requirements cannot be bypassed. The app must implement the multi-hop queue, identity checks, encryption, expiry and recipient-signed delivery receipts. Wi-Fi Aware may be an optional direct-link fallback on supported devices; it is not universally available.
 
 ## User experience
 
@@ -74,12 +76,12 @@ Implement a PeerTransport interface so the protocol is independent from Android 
 
 | Adapter | Role | Compatibility and limitations |
 |---|---|---|
-| Google Nearby Connections | Preferred transport for compatible Android phones | Uses Bluetooth/BLE/Wi-Fi internally; requires Google Play services and runtime permissions. Both sides must accept a new connection. We can auto-accept only pre-trusted identities after verification. |
+| Native BLE GATT mesh (Zemzeme reference) | Primary phone-only multi-hop transport | Automatic BLE advertising/scanning and GATT links; no system Bluetooth pairing per message. Requires our own robust queue, ACK, relay, battery and background work. Upstream StoreForwardManager must not be reused unchanged. |
+| Google Nearby Connections | Optional transport adapter | Uses Bluetooth/BLE/Wi-Fi internally; requires Google Play services and runtime permissions. Both sides accept a new connection; may simplify peer links but has no application-level multi-hop queue. |
 | Android Wi-Fi Aware (NAN) | Optional direct peer link / higher-throughput fallback | Android 8/API 26+, but not all hardware/OEMs support it; check feature and current availability. It creates direct links, not app-level multi-hop by itself. |
-| Native BLE GATT | Text/control fallback for compatible phones without Nearby | Requires custom connection/relay implementation, runtime nearby-device permissions and careful background/battery work. BLE is not automatically a mesh. |
 | Meshtastic radio adapter | Optional future long-range mode | Requires external compatible LoRa radio hardware. A phone alone does not become a LoRa mesh node. Not part of the standard phone-only MVP. |
 
-The Web/Lovable preview cannot use Android's native Nearby Connections SDK directly. The actual radio adapter must be implemented in the Android application (Kotlin/AndroidHarness) or a maintained native bridge. The web prototype may show local outbox and QR invite screens, but must not claim real radio communication.
+The Web/Lovable preview cannot perform native Android BLE mesh or Nearby Connections. The real radio adapter must be implemented in the Android application (Kotlin/AndroidHarness). The web prototype may show local outbox and QR invite screens, but must not claim real radio communication.
 
 ## Background and battery
 
@@ -111,3 +113,8 @@ The Web/Lovable preview cannot use Android's native Nearby Connections SDK direc
 8. Add Wi-Fi Aware/BLE fallback only when device tests show a real coverage gap.
 
 Do not add mesh libraries or claim a finished mesh until the Android-native adapter and multi-device tests pass.
+
+
+## Existing Zemzeme reference — selective use only
+
+The upstream Zemzeme app contains additional internet-only transports (libp2p/ICE and Nostr) and a precompiled Go libp2p AAR of about 21 MB. Those are out of scope for the fully offline phone-only mode. Do not include the 21 MB Go AAR, Nostr or internet P2P in the offline build. The MIT licence applies to the repo's code, but each dependency keeps its own licence; produce a dependency SBOM/NOTICE review before copying any source. Keep only the BLE transport concepts relevant to offline operation.
