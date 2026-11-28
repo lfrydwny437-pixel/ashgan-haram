@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ashgan Haram offline map pack",
+  "type": "object",
+  "required": ["id","labelFa","region","status","attribution","dataLicense"],
+  "properties": {
+    "id": {"type":"string"},
+    "labelFa": {"type":"string"},
+    "region": {"type":"string"},
+    "status": {"enum":["not-generated","available","downloading","ready","failed","outdated"]},
+    "bbox": {"type":["array","null"],"items":{"type":"number"},"minItems":4,"maxItems":4},
+    "zoomMin": {"type":["integer","null"],"minimum":0,"maximum":22},
+    "zoomMax": {"type":["integer","null"],"minimum":0,"maximum":22},
+    "url": {"type":["string","null"],"format":"uri"},
+    "sizeBytes": {"type":["integer","null"],"minimum":1},
+    "sha256": {"type":["string","null"],"pattern":"^[a-fA-F0-9]{64}$"},
+    "extractDate": {"type":["string","null"],"format":"date"},
+    "sourceProvider": {"type":["string","null"]},
+    "attribution": {"type":"string"},
+    "dataLicense": {"type":"string"}
+  }
+}
