@@ -106,11 +106,11 @@ The Web/Lovable preview cannot perform native Android BLE mesh or Nearby Connect
 1. Local database schema for conversations, trusted members, outbox, relay cache, per-recipient receipts and tombstones.
 2. Pure protocol/domain logic + unit tests (starter in packages/core/src/messaging/).
 3. Android identity key store and invite QR, one-time trust ceremony.
-4. Nearby Connections adapter, automatic discovery and trusted-peer connection.
-5. Inventory exchange, ciphertext relay, dedupe, hop/expiry and receipt propagation.
+4. Native BLE advertising/GATT transport adapter based on selectively reviewed Zemzeme concepts; no repeated Android Settings pairing for each message.
+5. Durable Room/SQLite outbox and relay cache, inventory exchange, encrypted-ciphertext relay, dedupe, hop/expiry and destination-signed receipt propagation.
 6. Foreground relay mode, notification, battery saver and Android permission handling.
 7. Device matrix tests: two-device direct, three-device A→B→C relay, offline store-and-forward, duplicate, cancel, expiry, permission denial, process kill/restart, screen off and battery saver.
-8. Add Wi-Fi Aware/BLE fallback only when device tests show a real coverage gap.
+8. Add Nearby Connections or Wi-Fi Aware only as optional direct-link adapters if device tests show a real coverage gap.
 
 Do not add mesh libraries or claim a finished mesh until the Android-native adapter and multi-device tests pass.
 
