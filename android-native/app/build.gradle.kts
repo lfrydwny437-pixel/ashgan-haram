@@ -22,7 +22,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    // Reuse the already-reviewed repository datasets; no second Quran/adhkar copy.
+    // Reuse reviewed repository datasets; no second Quran/adhkar copy.
     sourceSets.getByName("main").assets.srcDir(file("../../assets/islamic"))
 }
 
@@ -30,13 +30,23 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.ktx)
 
+    // Persistent offline storage and scheduled retry work.
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-
     implementation(libs.androidx.work.runtime.ktx)
 
-    // Mapsforge renderer only. Actual .map data packs are separate assets.
+    // Camera and QR: CameraX + ML Kit barcode scanner.
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.google.mlkit.barcode)
+
+    // Mapsforge renderer only; actual offline map files/route graph are separate data.
     implementation(libs.mapsforge.map.android)
     implementation(libs.mapsforge.map)
+
+    // ZXing is catalogued as a fallback; do not package both QR engines by default.
+    // implementation(libs.zxing.core)
 }
