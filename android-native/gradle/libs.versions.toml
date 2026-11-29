@@ -1,0 +1,21 @@
+[versions]
+room = "2.8.5"
+work = "2.12.0"
+mapsforge = "0.31.0"
+coreKtx = "1.17.0"
+activityKtx = "1.12.3"
+
+[libraries]
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activityKtx" }
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+mapsforge-map-android = { module = "org.mapsforge:mapsforge-map-android", version.ref = "mapsforge" }
+mapsforge-map = { module = "org.mapsforge:mapsforge-map", version.ref = "mapsforge" }
+
+[plugins]
+android-application = { id = "com.android.application", version = "8.13.2" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version = "2.2.21" }
+ksp = { id = "com.google.devtools.ksp", version = "2.2.21-2.0.4" }
