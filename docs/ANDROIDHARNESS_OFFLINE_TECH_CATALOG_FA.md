@@ -99,3 +99,72 @@
 - شاخهٔ مبنا: `lovable-export-full`
 - هدف: جداسازی کامل تحقیق و توسعهٔ بومی آفلاین از نسخهٔ نمایشی Lovable.
 - در زمان ایجاد این سند، هیچ کد اجرایی اپلیکیشن تغییر نکرده است؛ فقط سند تحقیق و برنامهٔ فنی افزوده شده است.
+
+## ۶) سخت‌افزار گوشی و کتابخانه‌ها / APIهای موردنیاز
+
+### تصمیم معماری ارتباط
+**Mesh چندمرحله‌ای قابلیت الزامی محصول است، نه یک کتابخانهٔ جاهز.** هیچ منبع منفردی تمام نیازهای ما را تأمین نمی‌کند. لایهٔ رادیویی و لایهٔ پروتکل از هم جدا باشند:
+
+- **BLE بومی Android:** کشف و ارتباط کم‌مصرف؛ APIهای BluetoothLeScanner، BluetoothLeAdvertiser و BluetoothGatt.
+- **Wi‑Fi Direct بومی Android:** انتقال پرحجم‌تر با WifiP2pManager و socket؛ مستقل از اینترنت و روتر، در دستگاه‌های سازگار.
+- **Google Nearby Connections (اختیاری):** اتصال سطح‌بالا و انتقال bytes/files/streams با BLE و Wi‑Fi؛ مستندات رسمی: https://developers.google.com/nearby/connections/overview . به Google Play services وابسته است و جایگزین موتور رلهٔ چندمرحله‌ای نیست.
+- **Mesh Relay اختصاصی:** کد بومی Kotlin پروژه؛ انتخاب next-hop، store-and-forward پایدار، TTL، hop limit، deduplication، retry/backoff، رسید رمزنگاری‌شدهٔ مقصد، سهمیهٔ cache و اولویت SOS.
+- **Zemzeme Android (MIT):** مرجع مطالعهٔ BLE mesh/Noise/identity/sync؛ فقط بخش‌های منتخب پس از audit و بازطراحی. صف آن بدون اصلاح، تضمین تحویل پایدار ما نیست.
+- **Wi‑Fi Aware:** گزینهٔ مکمل برای دستگاه‌های پشتیبانی‌کننده؛ اولویت پایین‌تر از BLE + Wi‑Fi Direct.
+- **Meshtastic:** خارج از هستهٔ گوشی‌محور؛ فقط در صورت تهیهٔ سخت‌افزار رادیویی سازگار.
+
+### حسگرها و سخت‌افزارهای بومی
+| قابلیت | API/کتابخانه | نقش | وضعیت |
+|---|---|---|---|
+| GPS/GNSS | Android Location APIs (LocationManager, LocationListener) | مختصات و آخرین موقعیت؛ بدون SDK آنلاین | API بومی؛ ضروری |
+| جهت/قطب‌نما | Android Sensor APIs (SensorManager, TYPE_MAGNETIC_FIELD, TYPE_ACCELEROMETER) | جهت شمال و جهت‌یابی | API بومی؛ اختیاری بر اساس سخت‌افزار |
+| حرکت/چرخش | SensorManager, TYPE_ACCELEROMETER, TYPE_GYROSCOPE | حرکت و جهت گوشی؛ نه تشخیص قطعی حادثه | API بومی؛ اختیاری |
+| دوربین و QR | CameraX + ML Kit Barcode Scanning | اسکن QR کاروان/موکب/شناسه | کتابخانهٔ قابل افزودن؛ بررسی حجم و پشتیبانی دستگاه |
+| NFC | Android NFC APIs (NfcAdapter) | خواندن/نوشتن tag در صورت پشتیبانی | API بومی؛ اختیاری |
+| BLE | Android Bluetooth LE APIs | کشف peer و ارتباط کم‌حجم | API بومی؛ مسیر اصلی Mesh |
+| Wi‑Fi Direct | WifiP2pManager + Java/Kotlin sockets | انتقال محلی پرسرعت | API بومی؛ مسیر مکمل |
+| ذخیره‌سازی | AndroidX Room + SQLite | پیام، صف رله، موکب، کاروان و SOS | وابستگی اصلی |
+| کار پس‌زمینه | AndroidX WorkManager + Foreground Service در موارد مجاز | retry و کارهای قابل‌تعویق؛ سرویس Mesh فعال با اعلان شفاف | وابستگی اصلی/محدودیت سیستم‌عامل |
+| رمزنگاری | Android Keystore + libsodium (در صورت نیاز) | کلید و رمزنگاری استاندارد | Keystore بومی؛ libsodium نیازمند بررسی ABI |
+| نقشه | Mapsforge | نمایش فایل نقشهٔ برداری آفلاین | پایهٔ پیشنهادی؛ دادهٔ نقشه جدا تهیه شود |
+| QR جایگزین | ZXing Android Embedded | گزینهٔ جایگزین اسکن QR | فقط اگر CameraX/ML Kit نامناسب شد |
+
+### فهرست کوتاه مواردی که جداگانه باید تهیه شوند
+- **دادهٔ نقشهٔ آفلاین ایران و عراق** (با مجوز بازتوزیع)
+- **گراف مسیر پیادهٔ نجف–کربلا و محدوده‌های زیارتی**
+- **بستهٔ نقشهٔ PMTiles/Mapsforge منطقه‌ای** (پس از انتخاب قالب)
+- **ترجمهٔ کامل فارسی قرآنِ دارای مجوز** (فایل کامل فعلاً در مخزن تأیید نشده)
+- **متن دعا و زیارت معتبر با مجوز روشن**
+- **سخت‌افزار Meshtastic/LoRa** (فقط اگر بعداً ارتباط رادیویی مستقل از گوشی بخواهیم)
+
+### کتابخانه‌ها و منابعی که به فهرست توسعه اضافه می‌شوند
+- AndroidX Room — ذخیره‌سازی محلی و صف پایدار
+- AndroidX WorkManager — کارهای پس‌زمینهٔ قابل‌تعویق
+- Mapsforge — نقشهٔ برداری آفلاین
+- Google Nearby Connections — انتقال نزدیک اختیاری
+- CameraX — دوربین و اسکن QR
+- ML Kit Barcode Scanning — تشخیص QR/بارکد؛ وابستگی و حجم باید بررسی شود
+- ZXing Android Embedded — جایگزین احتمالی QR
+- Android Keystore — مدیریت کلید بومی، بدون dependency جدا
+- Android BLE / Wi‑Fi Direct / Sensor / Location / NFC APIs — APIهای سیستم، بدون کتابخانهٔ خارجی
+- libsodium — فقط در صورت نیاز رمزنگاری و پس از بررسی ABI و مجوز
+
+### مجوزها و محدودیت‌های Android
+- Android 12+ برای BLE از مجوزهای Nearby Devices متناسب با API استفاده می‌کند؛ نسخه‌های قدیمی‌تر ممکن است مجوز Location بخواهند.
+- Android 13+ برای Wi‑Fi Direct discovery/connect به NEARBY_WIFI_DEVICES نیاز دارد؛ برخی عملیات کشف همچنین به فعال بودن Location Mode وابسته‌اند.
+- سرویس Mesh پس‌زمینه باید محدودیت‌های اجرای پس‌زمینه، foreground service، اعلان دائمی و Battery Optimization را رعایت کند.
+- در هر دستگاه، PackageManager و SensorManager برای تشخیص قابلیت واقعی استفاده شوند؛ هیچ حسگری فرض نشود.
+- مستندات رسمی: https://developer.android.com/develop/connectivity/wifi/wifip2p
+- مستندات ارتباط نزدیک: https://developers.google.com/nearby/connections/overview
+
+### ترتیب پیشنهادی کدنویسی
+1. مدل داده و Room برای پیام، peer، هویت، صف relay و رسیدها.
+2. تولید/نگهداری هویت و کلید در Android Keystore؛ QR برای تبادل fingerprint.
+3. BLE discovery و اتصال خودکار peerهای سازگار.
+4. انتقال بسته با Wi‑Fi Direct یا Nearby Connections به‌عنوان مسیر مکمل.
+5. پیاده‌سازی پروتکل Mesh مستقل از رادیو: TTL، hop limit، dedup، store-and-forward و رسید مقصد.
+6. اتصال پیام‌رسان، کاروان، موکب و SOS به صف مشترک.
+7. افزودن GPS/قطب‌نما/نقشهٔ محلی و اسکن QR.
+8. افزودن NFC و حسگرهای اختیاری فقط در صورت ارزش محصول.
+
+**نکته:** ثبت این موارد به معنی نصب، build یا تست نیست. هیچ تستی در این تغییر اجرا نمی‌شود؛ پیاده‌سازی و دیباگ دستگاهی به مرحلهٔ AndroidHarness واگذار می‌شود.
