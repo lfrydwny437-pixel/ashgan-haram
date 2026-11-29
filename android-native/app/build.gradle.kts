@@ -21,6 +21,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    // Reuse the already-reviewed repository datasets; no second Quran/adhkar copy.
+    sourceSets.getByName("main").assets.srcDir(file("../../assets/islamic"))
 }
 
 dependencies {
