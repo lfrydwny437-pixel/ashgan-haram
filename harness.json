@@ -1,5 +1,7 @@
 {
-  "instructions": "Read AGENTS.md and HARNESS.md before working. This repository is scaffolding/docs; verify the Lovable runtime workspace before coding. Preserve existing work, use minimal dependencies, protect secrets, and report verified tests only.",
+  "instructions": [
+    "Read AGENTS.md and HARNESS.md before working. This repository is scaffolding/docs; verify the Lovable runtime workspace before coding. Preserve existing work, use minimal dependencies, protect secrets, and report verified tests only."
+  ],
   "references": [
     "README.md",
     "docs/product-brief.md",
