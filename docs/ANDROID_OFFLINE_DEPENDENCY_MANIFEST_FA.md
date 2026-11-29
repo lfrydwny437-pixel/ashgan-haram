@@ -26,3 +26,30 @@
 2. ABI واقعی دستگاه‌های هدف (arm64-v8a و در صورت نیاز armeabi-v7a) بررسی شود.
 3. مجوزها، حجم APK، وابستگی native و نگهداری پروژه بررسی شوند.
 4. build و آزمون آفلاین در CI یا محیط build قابل‌اعتماد اجرا شود.
+
+## افزودنی‌های سخت‌افزار و Mesh
+
+| ماژول | وابستگی/منبع | وضعیت تصمیم |
+|---|---|---|
+| BLE discovery | Android Bluetooth LE APIs | API بومی؛ مسیر اصلی کشف peer |
+| BLE GATT | Android BluetoothGatt | API بومی؛ انتقال و کنترل ارتباط |
+| Wi‑Fi Direct | Android WifiP2pManager + sockets | API بومی؛ انتقال پرحجم مکمل |
+| اتصال نزدیک | Google Nearby Connections | اختیاری؛ وابسته به Google Play services؛ جایگزین Mesh relay نیست |
+| Mesh relay | کد اختصاصی Kotlin + Room queue | باید در پروژه نوشته شود؛ کتابخانهٔ آمادهٔ کامل انتخاب نشده |
+| مرجع Mesh | Zemzeme Android (MIT) | مرجع معماری؛ نه ادغام مستقیم |
+| GPS/GNSS | Android LocationManager | API بومی؛ بدون dependency آنلاین |
+| قطب‌نما/حرکت | Android SensorManager | API بومی؛ در صورت وجود حسگر |
+| دوربین/QR | CameraX + ML Kit Barcode Scanning | dependency پیشنهادی؛ نسخه/حجم نیازمند تعیین |
+| جایگزین QR | ZXing Android Embedded | گزینهٔ جایگزین، نه هم‌زمان با ML Kit مگر نیاز ثابت شود |
+| NFC | Android NfcAdapter | API بومی؛ اختیاری |
+| کار پس‌زمینه | WorkManager + Foreground Service | WorkManager برای کار قابل‌تعویق؛ Mesh فعال تابع محدودیت Android |
+| کلیدها | Android Keystore | API بومی |
+| رمزنگاری کمکی | libsodium | اختیاری؛ ABI و اندازه باید بررسی شود |
+| نقشه | Mapsforge | dependency پیشنهادی؛ دادهٔ نقشه جداست |
+
+### مواردی که باید جداگانه تهیه شوند
+- دادهٔ نقشهٔ مجاز ایران و عراق.
+- گراف مسیر پیادهٔ نجف، کربلا و مسیرهای زیارتی.
+- ترجمهٔ کامل فارسی قرآن با منبع و مجوز معتبر.
+- دعا و زیارت‌نامهٔ معتبر با مجوز روشن.
+- سخت‌افزار رادیویی Meshtastic/LoRa فقط برای فاز اختیاری آینده.
