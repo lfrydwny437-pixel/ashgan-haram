@@ -1,21 +1,3 @@
 {
-  "instructions": [
-    "../AGENTS.md",
-    "../HARNESS.md",
-    "../docs/product-brief.md",
-    "../docs/roadmap.md",
-    "../docs/implementation-checklist.md"
-  ],
-  "references": [
-    "../docs/PRODUCT_REQUIREMENTS_FA.md",
-    "../docs/ANDROIDHARNESS_OFFLINE_TECH_CATALOG_FA.md",
-    "../docs/ANDROID_OFFLINE_DEPENDENCY_MANIFEST_FA.md",
-    "../docs/offline-messaging-architecture.md",
-    "../docs/maps-offline-architecture.md"
-  ],
-  "skills": {
-    "paths": [
-      "../.harness/skills"
-    ]
-  }
+  "instructions": []
 }
