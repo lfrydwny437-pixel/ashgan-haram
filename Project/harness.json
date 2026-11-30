@@ -1,3 +1,5 @@
 {
-  "instructions": []
+  "instructions": [
+    "Follow the repository instructions. Preserve existing files and do not claim tests or builds unless they were actually run."
+  ]
 }
