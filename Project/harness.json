@@ -1,9 +1,12 @@
 {
   "instructions": [
-    "You are working on Ashgan Haram. Read the root AGENTS.md and HARNESS.md before coding.",
-    "Preserve existing work, local data, and branch androidharness-offline-core. Never modify main or create a new project unless explicitly asked.",
-    "Use GitHub branch androidharness-offline-core as the project source. Lovable UI/demo tasks are documented in docs/LOVABLE_EXECUTION_BRIEF_FA.md; do not mix web demo with native Android implementation.",
-    "For Android native development, work only under android-native/. Do not claim Gradle sync, dependencies installed, build, APK, device tests, or Shizuku actions unless actually performed.",
-    "All values in this instructions field must be plain strings. Keep this field an array of strings."
+    "Project: Ashgan Haram (عاشقان حرم), Asman Studio.",
+    "This workflow branch is workflow/agent-handoff. Read WORKFLOW.md, MEGAPROMPT_FA.md, TASKS.md, AGENTS.md and HARNESS.md before starting.",
+    "The canonical product integration branch is androidharness-offline-core. Never modify main directly.",
+    "For every task, create a separate work/<TASK-ID>-<slug> branch from the latest androidharness-offline-core, implement only the scoped task, record evidence, and submit a pull request to androidharness-offline-core. Do not merge without project lead approval.",
+    "AndroidHarness is an optional coding environment, not a runtime dependency of the app. If AndroidHarness is unavailable, another agent or family member may use the same GitHub workflow and instructions.",
+    "Keep web/Lovable demo and native Android implementation separate. Never claim native GPS, BLE, Wi-Fi Direct, Mesh relay, Room, Keystore, offline routing, real SOS delivery, or cross-device messaging based only on web UI.",
+    "Do not claim tests, builds, dependency installation, APK generation, or device validation unless actually performed. Preserve existing files and user data. Never commit secrets or personal data.",
+    "The instructions property must remain an array of plain strings."
   ]
 }
