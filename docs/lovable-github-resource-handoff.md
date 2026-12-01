@@ -35,3 +35,18 @@ Install only in the actual Lovable package root, preserving `bun.lock`:
 - `@supabase/ssr` only if SSR cookie/session flow needs it.
 
 No runtime npm dependency has been installed by the GitHub resource import. The Lovable workspace previously returned `out_of_credits`; the AndroidHarness terminal bridge previously reported a stale tunnel. Do not state features are live until imported, coded, built and tested.
+
+
+---
+
+## Current execution override — 2026-12-01
+
+For the current Lovable work, follow `docs/LOVABLE_EXECUTION_BRIEF_FA.md` and the current project instructions before following older recommendations in this historical handoff.
+
+- The existing Lovable project is a local-only web/PWA prototype. Do not enable Supabase, Auth, cloud DB, Storage or remote publishing as part of the current UI task. The older Supabase/SSR integration sequence above is historical integration guidance, not approval to add a backend now.
+- The current exact blocker is that `src/routes/profile.tsx` shows a fixed SVG avatar and still uses the legacy `useProfile()`; it does not offer a photo file picker. `src/lib/profile.ts` and `src/lib/images.ts` already contain the richer profile model and local image helpers, but they are not yet wired to that screen.
+- P0: connect local photo selection, validation, resize, preview, persistence, replacement and removal; preserve `ah.profile` legacy fields.
+- Next: complete profile UI, Mawkib UI/map/services integration, local-only caravan and SOS/notification flows, addressed local chat UX, browser geolocation consent flow, Quran/ziyarat integrity and mobile QA.
+- Web prototype must never claim native BLE Mesh, native background delivery, signed destination receipts, Android Keystore encryption, real SOS delivery or offline navigation are working. Those belong to AndroidHarness/native implementation and physical-device tests.
+- Latest Lovable project audit at this update: commit `9f0e6377c61bb09c189ece83b0f60527d3910209`; project is unpublished and Lovable returned `needs_attention / out_of_credits`. UI changes after that commit were blocked; 11 prior tests were reported passing on the previous partial work, but the latest set was not rerun.
+
