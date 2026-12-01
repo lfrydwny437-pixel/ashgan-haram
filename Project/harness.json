@@ -1,5 +1,9 @@
 {
   "instructions": [
-    "Follow the repository instructions. Preserve existing files and do not claim tests or builds unless they were actually run."
+    "You are working on Ashgan Haram. Read the root AGENTS.md and HARNESS.md before coding.",
+    "Preserve existing work, local data, and branch androidharness-offline-core. Never modify main or create a new project unless explicitly asked.",
+    "Use GitHub branch androidharness-offline-core as the project source. Lovable UI/demo tasks are documented in docs/LOVABLE_EXECUTION_BRIEF_FA.md; do not mix web demo with native Android implementation.",
+    "For Android native development, work only under android-native/. Do not claim Gradle sync, dependencies installed, build, APK, device tests, or Shizuku actions unless actually performed.",
+    "All values in this instructions field must be plain strings. Keep this field an array of strings."
   ]
 }
