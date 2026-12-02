@@ -147,3 +147,14 @@
 - لوگو و تصاویر فعلی حفظ شوند؛ تصویر جدید تولید نشود.
 - deploy/publish نکن.
 - در هر مرحله تغییرات را commit و تست کن؛ اگر اعتبار تمام شد آخرین مرحله را دقیقاً گزارش کن.
+
+
+## واردسازی واقعی سورس Lovable به GitHub — 2026-12-02
+
+- سورس پروژهٔ Lovable `3df686ec-5c7e-46b1-b205-d0580c8cb6aa` از snapshot commit `d902d823978833494233e4fe5f3c3dfa0a48660f` خوانده و به شاخهٔ مستقل `lovable-source-import` در همان مخزن GitHub وارد شد.
+- مسیر تمام سورس وب در GitHub: `lovable-web/`.
+- 112 فایل متنی سورس وارد شدند؛ همچنین دفترچهٔ اجرای Lovable، نیازمندی‌های محصول و فایل توضیحات واردسازی در زیرپوشهٔ lovable-web ثبت شدند.
+- مقایسهٔ GitHub با `androidharness-offline-core` تأیید کرد شاخهٔ واردسازی 121 commit جلوتر است و 115 فایل تغییر دارد؛ فایل‌های کلیدی `package.json`, `src/routes/profile.tsx`, `src/routes/home.tsx`, `src/styles.css` و سند import دوباره fetch شدند.
+- موارد عمداً حذف‌شده: فایل حساس `.env` و 5 دارایی باینری شامل `public/favicon.ico` و چهار تصویر `src/assets/shrine-1.jpg` تا `shrine-4.jpg`. جزئیات در `lovable-web/IMPORT_NOTES_FA.md` آمده است.
+- این انتقال فقط snapshot سورس است؛ هنوز dependency نصب، build، تست یا deploy انجام نشده و Git sync دوطرفهٔ Lovable نیز فعال نشده است.
+- لینک شاخه: https://github.com/lfrydwny437-pixel/ashgan-haram/tree/lovable-source-import
