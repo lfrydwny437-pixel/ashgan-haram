@@ -158,3 +158,17 @@
 - موارد عمداً حذف‌شده: فایل حساس `.env` و 5 دارایی باینری شامل `public/favicon.ico` و چهار تصویر `src/assets/shrine-1.jpg` تا `shrine-4.jpg`. جزئیات در `lovable-web/IMPORT_NOTES_FA.md` آمده است.
 - این انتقال فقط snapshot سورس است؛ هنوز dependency نصب، build، تست یا deploy انجام نشده و Git sync دوطرفهٔ Lovable نیز فعال نشده است.
 - لینک شاخه: https://github.com/lfrydwny437-pixel/ashgan-haram/tree/lovable-source-import
+
+
+## انتقال کامل سورس متنی Lovable به GitHub — 2026-12-02
+
+- شاخهٔ مستقل انتقال: lovable-source-import.
+- snapshot مبدا: Lovable project 3df686ec-5c7e-46b1-b205-d0580c8cb6aa, commit d902d823978833494233e4fe5f3c3dfa0a48660f.
+- مقایسهٔ فهرست source با GitHub tree انجام شد: ۱۱۲ فایل متنی از ۱۱۲ فایل قابل انتقال موجود است؛ missing text files = صفر.
+- فایل‌های routes, components, libs, Supabase integration stubs, tests, lockfile, config و اسناد منتقل شده‌اند.
+- src/App.tsx و src/main.tsx در source وجود ندارند، چون معماری پروژه TanStack Start است؛ این‌ها فایل جاافتاده نیستند.
+- فایل .env عمداً منتقل نشد؛ lovable-web/.env.example فقط نام متغیرها و placeholderهای امن دارد.
+- پنج فایل باینری باقی هستند: public/favicon.ico و src/assets/shrine-1.jpg تا shrine-4.jpg. ابزار Lovable بایت‌های این‌ها را به متن UTF-8 مخدوش می‌کند و شاخه‌های قدیمی GitHub نیز نسخهٔ سالمشان را نداشتند؛ نیاز به ZIP/export باینری یا GitHub sync رسمی دارد.
+- گزارش وضعیت در LOVABLE_SOURCE_IMPORT_STATUS_FA.md در شاخهٔ lovable-source-import ثبت شده است.
+- آخرین HEAD بررسی‌شدهٔ شاخهٔ انتقال: fe5a24841cfa87eef68bad37b26c4769e95eb96c.
+- dependency install، typecheck، lint، tests، build و deploy اجرا نشده‌اند؛ پروژه هنوز runnable/validated اعلام نمی‌شود.
