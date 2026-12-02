@@ -26,3 +26,5 @@
 - «BLOCKED» باید علت، صاحب اقدام بعدی و شرط رفع مانع داشته باشد.
 - بعد از merge شدن PR، وضعیت به REVIEW/ACCEPTED فقط با شواهد و بازبینی تغییر کند.
 - برای جزئیات هر کار، گزارش در `handoffs/<TASK-ID>/REPORT_FA.md` نگهداری شود.
+
+| AH-015 | انتقال کامل سورس Lovable به GitHub | P0 | PARTIAL / BLOCKED | lovable-source-import | ۱۱۲/۱۱۲ فایل متنی منتقل شد؛ ۵ فایل باینری برای ZIP/export رسمی باقی است |
