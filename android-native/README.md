@@ -1,26 +1,36 @@
-# Android native implementation workspace
+# عاشقان حرم — اپ اندروید بومی (Compose v1، مرحلهٔ ۱)
 
-This directory is the native Android implementation track. It is intentionally separate from `lovable-app/` (the web/PWA demo).
+Kotlin + Jetpack Compose (Material 3), package `ir.ashganharam.app`, minSdk 24, compileSdk 36, targetSdk 35.
+Fully offline: no backend, no login, no API keys, no paid services. Branch: `app/compose-v1`.
 
-## Current status
-- Kotlin/Gradle source scaffold and dependency catalog are prepared here.
-- This is not yet a verified Android build: the AndroidHarness workspace must open this directory with Android SDK + Gradle available.
-- Do not copy web dependencies from `lovable-app/package.json` into Gradle.
-- Keep the existing Lovable UI, assets, README and web source unchanged.
+## Build
+```
+cd android-native
+./gradlew assembleDebug        # JDK 17 + Android SDK (platform 36)
+```
+CI: `.github/workflows/android-apk.yml` builds on every push to `app/compose-v1` (and manual dispatch), uploads the
+artifact `ashgan-haram-debug-apk`, and refreshes the prerelease `v1-preview` with `ashgan-haram-debug.apk`.
+The debug key `app/debug-shared.keystore` is a public, non-secret debug key (password `android`) so each preview
+installs over the previous one. Never use it for a store release.
 
-## First AndroidHarness action
-Open/import this directory as a Gradle project. Set `ANDROID_HOME` / SDK path in the IDE if requested, install the SDK platform matching `compileSdk`, then sync Gradle. Do not change minSdk until ABI/device support is confirmed.
+## What is in stage 1
+| Area | State |
+|---|---|
+| Loading screen | Real progress: copies the 15 MB map to internal storage (byte progress), writes the style, parses services, verifies the Quran (6,236 verses vs Tanzil structure), opens the mesh DB. Auto-enters when done. No login, no timer. |
+| Home | Shrine photo carousel (auto-advance, off with reduce-motion), «السلام علیک یا اباعبدالله الحسین», «شروع زیارت» (shared-element hero), 10 tiles with Fluent 3D icons + موکب‌ها / پیام آفلاین, mesh status and nearby-SOS banner, bottom nav (خانه، نقشه، خدمات، قرآن، پروفایل). |
+| Map | MapLibre Native 11.13.5, local MBTiles + VersaTiles eclipse style, local glyphs/sprites, no network. Shrine pins, 4,691 OSM service points (labelled «OSM، تأییدنشده»), category filters, tap for details + save, my-location (permission on tap). See `MAP_DATA.md`. |
+| Services | Categories from `assets/data/service-categories.json` with real OSM counts; lists sorted by distance when a location is known. |
+| Mawkibs | Honest empty state — `mawkib-catalog.json` has no verified records. |
+| Quran | All 114 surahs, Tanzil Uthmani text verbatim, search, attribution. No Persian translation bundled yet. |
+| Ziyarat-nameh | Not bundled (no licensed edition yet) — said plainly. Adhkar (Arabic + English, MIT) and 99 Names (Apache-2.0) are shown. |
+| Routes | Straight-line distance/bearing only (no walking graph yet), clearly labelled. |
+| Gallery / Saved / Essentials | Credited Commons photos; saved places and an editable checklist stored on the device. |
+| Settings / About | Text size, reduce motion, ASMAN STUDIO team, licences. |
+| Offline mesh | Google Nearby Connections, `Strategy.P2P_CLUSTER`, auto-connect (no pairing), signed envelopes (EC P-256 in Android Keystore) following `assets/data/offline-message-envelope-v1.schema.json`, Room store-and-forward queue, message-ID de-dup + seen table, TTL (chat 6 h, SOS 2 h), hop limit (chat 4, SOS 8), quota 500, sync of the queue to every newly connected phone, relay to other neighbours. Statuses: «در صف» vs «تحویل به N گوشی» (counted from Nearby transfer SUCCESS); never «رسید/دیده شد». |
+| SOS | Consent screen (unencrypted broadcast warning, location toggle, landmark), broadcast over the mesh, cancel, received-SOS list with map link, Iraq emergency numbers (911 / 122 / 104 / 115, dial pad only), banner that it does not replace emergency services. |
 
-## Planned modules
-- `:app`: Android application shell, permissions and lifecycle.
-- `:core`: platform-independent domain contracts (pilgrim, caravan, mawkib, SOS, message envelope).
-- `:data`: Room entities/DAOs and offline repositories.
-- `:maps`: Mapsforge renderer adapter; map files are separate licensed data packs.
-- `:transport`: Android BLE and Wi-Fi Direct adapters. These use Android framework APIs, not a third-party mesh SDK.
-
-## Integration order
-1. Confirm AndroidHarness can sync/build a blank app on the target device/emulator.
-2. Connect existing Quran/adhkar/asma JSON assets using Android assets + Room/SQLite; do not duplicate content.
-3. Add prayer calculations with the existing approved Adhan JS dependency in the web target; native target selection is a separate decision.
-4. Implement offline message persistence and recipient ACK semantics before adding radio transports.
-5. Add a legally sourced regional map pack only after renderer smoke test.
+## Known limits (not done in stage 1)
+- Mesh has **not been tested on real devices**; it needs a 2-phone (direct) and 3-phone (relay) test.
+- Mesh runs only while the app is open (no foreground service yet); needs Google Play services.
+- Public channel is unencrypted by design and the UI says so; private E2E messages to verified contacts are a later stage.
+- No walking-route graph, no Persian Quran translation, no ziyarat texts, no verified mawkib data.

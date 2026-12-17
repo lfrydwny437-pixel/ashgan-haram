@@ -18,6 +18,8 @@ android {
         versionCode = 1
         versionName = "1.0.0-preview"
         vectorDrawables { useSupportLibrary = true }
+        // Real phones only (keeps the APK ~27 MB smaller; x86 emulators are not packaged).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {

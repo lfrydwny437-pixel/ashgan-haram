@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -91,7 +92,7 @@ fun AppRoot(app: AshganApplication) {
     LaunchedEffect(error) {
         if (ready || error != null) return@LaunchedEffect
         runCatching {
-            Bootstrap(context.applicationContext, app.content) { app.mesh.housekeeping() }.run { p ->
+            Bootstrap(context.applicationContext, app.content) { app.mesh.housekeeping(); ir.ashganharam.app.mesh.MeshIdentity.fingerprint }.run { p ->
                 progress = p.fraction; label = p.label
             }
         }.onSuccess { ready = true }.onFailure { error = it.message ?: it.javaClass.simpleName }
@@ -132,8 +133,8 @@ private fun MainShell(app: AshganApplication) {
                 label = "nav",
             ) { route ->
                 CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalAnimScope provides this) {
-                    val bottomPad = if (route.isTab()) 84.dp else 0.dp
-                    Box(Modifier.fillMaxSize().padding(bottom = bottomPad)) {
+                    val padMod = if (route.isTab()) Modifier.navigationBarsPadding().padding(bottom = 76.dp) else Modifier
+                    Box(Modifier.fillMaxSize().then(padMod)) {
                         RouteContent(route, app, nav)
                     }
                 }

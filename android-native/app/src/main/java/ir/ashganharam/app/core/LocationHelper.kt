@@ -46,8 +46,6 @@ object LocationHelper {
                         lm.removeUpdates(this)
                         if (cont.isActive) cont.resume(location)
                     }
-                    @Deprecated("Deprecated in Java")
-                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
                     override fun onProviderEnabled(provider: String) {}
                     override fun onProviderDisabled(provider: String) {}
                 }
