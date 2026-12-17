@@ -10,32 +10,79 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** Durable store-and-forward queue. Survives process death; expired rows are pruned. */
+/**
+ * Durable store-and-forward queue. Survives process death; expired rows are pruned.
+ * kind: chat | sos | sos-claim | sos-release | sos-found | sos-cancel | mawkib | caravan-msg | caravan-join | caravan-key | caravan-remove
+ */
 @Entity(tableName = "mesh_messages")
 data class MeshMessageEntity(
     @PrimaryKey val messageId: String,
-    val kind: String,              // chat | sos | sos-cancel
+    val kind: String,
     val senderKeyId: String,
-    val senderLabel: String,
-    val body: String,
+    val senderLabel: String,        // short fingerprint label ("زائر 1A2B") — always shown next to self-declared names
+    val senderName: String,         // self-declared display name ("" when none)
+    val senderAvatar: String?,      // small base64 WebP thumbnail, self-declared
+    val body: String,               // readable text (chat/SOS note, or decrypted caravan text); "" for ciphertext we cannot read
     val lat: Double?,
     val lon: Double?,
     val landmark: String?,
+    val refId: String?,             // sosId for sos-*, mawkib id, caravan group id
+    val extra: String?,             // small JSON with kind-specific fields
     val createdAtMs: Long,
     val expiresAtMs: Long,
     val maxHops: Int,
-    val hopCount: Int,             // hops travelled before it reached this device (0 = sent by a direct neighbour)
-    val envelopeJson: String,      // exact envelope as received (or as created when mine)
+    val hopCount: Int,              // hops travelled before it reached this device (0 = from a direct neighbour)
+    val envelopeJson: String,       // exact envelope as received (or as created when mine)
     val isMine: Boolean,
     val receivedAtMs: Long,
-    val handedToPeers: Int,        // completed Nearby transfers from this device to neighbours
+    val handedToPeers: Int,         // completed Nearby transfers from this device to neighbours
 )
 
 /** Message IDs already seen, kept beyond message expiry/eviction to stop loops and replays. */
 @Entity(tableName = "mesh_seen")
 data class SeenIdEntity(@PrimaryKey val messageId: String, val seenAtMs: Long)
+
+/** A mawkib registered by its owner (mine) or received over the mesh (cached, unverified). */
+@Entity(tableName = "mawkibs")
+data class MawkibEntity(
+    @PrimaryKey val id: String,
+    val ownerKeyId: String,
+    val ownerName: String,
+    val name: String,
+    val services: String,           // comma-separated service ids
+    val capacity: Int?,
+    val hours: String,
+    val contact: String,
+    val photoB64: String?,          // small shared photo (WebP, base64)
+    val lat: Double,
+    val lon: Double,
+    val updatedAtMs: Long,
+    val deleted: Boolean,
+    val isMine: Boolean,
+    val lastSeenMs: Long,
+    val lastAnnouncedMs: Long,
+)
+
+/** A caravan (group). Keys and the join code are sealed with an Android Keystore key (LocalVault). */
+@Entity(tableName = "caravans")
+data class CaravanEntity(
+    @PrimaryKey val groupId: String,
+    val name: String,
+    val photoB64: String?,
+    val isLeader: Boolean,
+    val leaderKeyId: String,
+    val epoch: Int,
+    val keysSealed: String,         // vault-sealed JSON {"epoch": "base64 key"}; "" while pending
+    val joinCodeSealed: String?,    // leader only
+    val codeTag: String,
+    val membersJson: String,        // [{"k": signKeyId, "n": name, "x": x25519 pub b64, "r": removed}]
+    val status: String,             // pending | active | removed
+    val createdAtMs: Long,
+    val updatedAtMs: Long,
+)
 
 @Dao
 interface MeshDao {
@@ -51,10 +98,25 @@ interface MeshDao {
     @Query("SELECT * FROM mesh_messages WHERE kind = 'chat' ORDER BY createdAtMs ASC")
     fun chat(): Flow<List<MeshMessageEntity>>
 
-    @Query("SELECT * FROM mesh_messages WHERE kind IN ('sos','sos-cancel') ORDER BY createdAtMs DESC")
+    @Query("SELECT * FROM mesh_messages WHERE kind LIKE 'sos%' ORDER BY createdAtMs ASC")
     fun sos(): Flow<List<MeshMessageEntity>>
 
-    @Query("SELECT * FROM mesh_messages WHERE expiresAtMs > :now ORDER BY createdAtMs DESC LIMIT 200")
+    @Query("SELECT * FROM mesh_messages WHERE kind LIKE 'sos%'")
+    suspend fun sosNow(): List<MeshMessageEntity>
+
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'caravan-msg' AND refId = :gid ORDER BY createdAtMs ASC")
+    fun caravanRows(gid: String): Flow<List<MeshMessageEntity>>
+
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'caravan-msg' AND refId = :gid")
+    suspend fun caravanRowsNow(gid: String): List<MeshMessageEntity>
+
+    @Query("SELECT * FROM mesh_messages WHERE kind = :kind AND refId = :ref ORDER BY createdAtMs DESC LIMIT 1")
+    suspend fun latest(kind: String, ref: String): MeshMessageEntity?
+
+    @Query("UPDATE mesh_messages SET body = :body, senderName = :name, senderAvatar = :avatar, extra = :extra WHERE messageId = :id")
+    suspend fun setDecrypted(id: String, body: String, name: String, avatar: String?, extra: String)
+
+    @Query("SELECT * FROM mesh_messages WHERE expiresAtMs > :now ORDER BY (kind LIKE 'sos%') DESC, createdAtMs DESC LIMIT 300")
     suspend fun forwardable(now: Long): List<MeshMessageEntity>
 
     @Query("UPDATE mesh_messages SET handedToPeers = handedToPeers + 1 WHERE messageId = :id")
@@ -69,16 +131,57 @@ interface MeshDao {
     @Query("SELECT COUNT(*) FROM mesh_messages WHERE isMine = 0")
     suspend fun foreignCount(): Int
 
-    @Query("DELETE FROM mesh_messages WHERE messageId IN (SELECT messageId FROM mesh_messages WHERE isMine = 0 ORDER BY receivedAtMs ASC LIMIT :n)")
+    @Query("DELETE FROM mesh_messages WHERE messageId IN (SELECT messageId FROM mesh_messages WHERE isMine = 0 AND kind NOT LIKE 'sos%' ORDER BY receivedAtMs ASC LIMIT :n)")
     suspend fun evictOldestForeign(n: Int)
+
+    // ---- mawkibs
+    @Query("SELECT * FROM mawkibs WHERE deleted = 0 ORDER BY isMine DESC, updatedAtMs DESC")
+    fun mawkibs(): Flow<List<MawkibEntity>>
+
+    @Query("SELECT * FROM mawkibs WHERE id = :id")
+    suspend fun mawkib(id: String): MawkibEntity?
+
+    @Query("SELECT * FROM mawkibs WHERE isMine = 1")
+    suspend fun myMawkibs(): List<MawkibEntity>
+
+    @Upsert
+    suspend fun upsertMawkib(m: MawkibEntity)
+
+    @Query("UPDATE mawkibs SET lastSeenMs = :t WHERE id = :id")
+    suspend fun touchMawkib(id: String, t: Long)
+
+    @Query("DELETE FROM mawkibs WHERE isMine = 0 AND lastSeenMs < :before")
+    suspend fun pruneMawkibs(before: Long)
+
+    // ---- caravans
+    @Query("SELECT * FROM caravans ORDER BY updatedAtMs DESC")
+    fun caravans(): Flow<List<CaravanEntity>>
+
+    @Query("SELECT * FROM caravans")
+    suspend fun caravansNow(): List<CaravanEntity>
+
+    @Query("SELECT * FROM caravans WHERE groupId = :gid")
+    suspend fun caravan(gid: String): CaravanEntity?
+
+    @Upsert
+    suspend fun upsertCaravan(c: CaravanEntity)
+
+    @Query("DELETE FROM caravans WHERE groupId = :gid")
+    suspend fun deleteCaravan(gid: String)
 }
 
-@Database(entities = [MeshMessageEntity::class, SeenIdEntity::class], version = 1, exportSchema = false)
+@Database(entities = [MeshMessageEntity::class, SeenIdEntity::class, MawkibEntity::class, CaravanEntity::class], version = 2, exportSchema = false)
 abstract class MeshDatabase : RoomDatabase() {
     abstract fun dao(): MeshDao
 
     companion object {
+        /**
+         * v1 → v2 changes the message table. v1 only held short-lived public chat/SOS rows (≤ 6 h TTL),
+         * so the old queue is dropped instead of migrated.
+         */
         fun create(context: Context): MeshDatabase =
-            Room.databaseBuilder(context.applicationContext, MeshDatabase::class.java, "mesh.db").build()
+            Room.databaseBuilder(context.applicationContext, MeshDatabase::class.java, "mesh.db")
+                .fallbackToDestructiveMigrationFrom(true, 1)
+                .build()
     }
 }

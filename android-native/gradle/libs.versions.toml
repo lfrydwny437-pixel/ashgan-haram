@@ -10,6 +10,11 @@ room = "2.8.4"
 coroutines = "1.10.2"
 maplibre = "11.13.5"
 playServicesNearby = "19.3.0"
+tink = "1.24.0"
+zxing = "3.5.4"
+profileinstaller = "1.4.1"
+junit = "4.13.2"
+work = "2.10.5"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -30,6 +35,11 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 play-services-nearby = { module = "com.google.android.gms:play-services-nearby", version.ref = "playServicesNearby" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
+junit = { module = "junit:junit", version.ref = "junit" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

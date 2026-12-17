@@ -59,34 +59,47 @@ import ir.ashganharam.app.ui.theme.Ash
 import ir.ashganharam.app.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
 
+/** Night photos of Karbala (Wikimedia Commons, credited in the gallery and licences screen). */
 val heroPhotos = listOf(
-    R.drawable.photo_shrine_husayn_1,
-    R.drawable.photo_shrine_husayn_dome,
-    R.drawable.photo_shrine_ali_najaf,
-    R.drawable.photo_shrine_husayn_2,
+    R.drawable.hero_husayn_night,
+    R.drawable.hero_abbas_night,
+    R.drawable.hero_bayn_dusk,
+    R.drawable.hero_husayn_facade_night,
+    R.drawable.hero_abbas_bluehour,
 )
+
+/** Hero photo decoded once at the right size off the main thread (no full-size decode per page). */
+@androidx.compose.runtime.Composable
+fun rememberHeroBitmap(res: Int): androidx.compose.ui.graphics.ImageBitmap? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val max = ir.ashganharam.app.core.LocalPerf.current.photoMaxPx
+    val state = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, res, max) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ir.ashganharam.app.core.ImageUtils.resource(context, res, max) }
+    }
+    return state.value
+}
 
 private data class HomeTile(val label: String, val icon: Int, val route: Route)
 
 @Composable
 fun HomeScreen(app: AshganApplication, nav: Navigator) {
     val reduce = LocalReduceMotion.current
-    val pager = rememberPagerState(initialPage = nav.heroIndex) { heroPhotos.size }
-    LaunchedEffect(pager.currentPage) { nav.heroIndex = pager.currentPage }
+    val pager = rememberPagerState(initialPage = nav.heroIndex.coerceIn(0, heroPhotos.size - 1)) { heroPhotos.size }
+    LaunchedEffect(pager) { androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { nav.heroIndex = it } }
     LaunchedEffect(reduce) {
         if (reduce) return@LaunchedEffect
         while (true) {
-            delay(5500)
-            pager.animateScrollToPage((pager.currentPage + 1) % heroPhotos.size)
+            delay(6000)
+            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % heroPhotos.size, animationSpec = androidx.compose.animation.core.tween(700))
         }
     }
     val mesh by app.mesh.state.collectAsState()
-    val sosList by app.mesh.sos.collectAsState(initial = emptyList())
-    val now = System.currentTimeMillis()
-    val cancelled = sosList.filter { it.kind == "sos-cancel" }.map { it.senderKeyId to it.createdAtMs }
-    val activeSos = sosList.filter { s ->
-        s.kind == "sos" && !s.isMine && s.expiresAtMs > now &&
-            cancelled.none { (k, t) -> k == s.senderKeyId && t > s.createdAtMs }
+    val (sosCards, sosNow) = rememberSosCards(app)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activeSos = remember(sosCards, sosNow) {
+        val me = ir.ashganharam.app.core.LocationHelper.lastKnown(context)
+        sosCards.filter { !it.view.isClosed && it.view.requesterKey != ir.ashganharam.app.mesh.MeshIdentity.senderKeyId }
+            .let { open -> open to open.count { ir.ashganharam.app.core.sos.SosTargeting.shouldAlert(it.view, ir.ashganharam.app.mesh.MeshIdentity.senderKeyId, me?.latitude, me?.longitude, sosNow) } }
     }
 
     val tiles = remember {
@@ -112,11 +125,12 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
                 .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp, topStart = 28.dp, topEnd = 28.dp))
                 .border(1.dp, Ash.Border, RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp, topStart = 28.dp, topEnd = 28.dp))
         ) {
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                Image(
-                    painterResource(heroPhotos[page]), contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().then(if (page == pager.currentPage) Modifier.sharedHero("hero-$page") else Modifier),
-                )
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { heroPhotos[it] }) { page ->
+                val bmp = rememberHeroBitmap(heroPhotos[page])
+                if (bmp != null) Image(
+                    bmp, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().sharedHero("hero-$page"),
+                ) else Box(Modifier.fillMaxSize().background(Ash.Surface))
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.15f), 0.45f to Color.Transparent, 1f to Ash.Bg.copy(alpha = 0.92f))))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -126,12 +140,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
                 Spacer(Modifier.height(14.dp))
                 GoldButton("شروع زیارت", { nav.go(Route.Pilgrimage) }, Modifier.width(210.dp))
                 Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(heroPhotos.size) { i ->
-                        val w by animateDpAsState(if (i == pager.currentPage) 22.dp else 8.dp, label = "dot")
-                        Box(Modifier.size(w, 8.dp).clip(CircleShape).background(if (i == pager.currentPage) Ash.GoldLight else Ash.Muted.copy(alpha = 0.6f)))
-                    }
-                }
+                PagerDots(pager)
             }
         }
 
@@ -152,7 +161,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             Text(statusText, color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Box(Modifier.size(10.dp).clip(CircleShape).background(if (mesh.running && mesh.connectedCount > 0) Ash.Green else if (mesh.running) Ash.Gold else Ash.Muted))
         }
-        AnimatedVisibility(activeSos.isNotEmpty(), enter = fadeIn() + expandVertically()) {
+        AnimatedVisibility(activeSos.first.isNotEmpty(), enter = fadeIn() + expandVertically()) {
             Row(
                 Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Red.copy(alpha = 0.16f))
                     .border(1.dp, Ash.Red, RoundedCornerShape(18.dp)).pressable({ nav.go(Route.Emergency) }, RoundedCornerShape(18.dp)).padding(14.dp),
@@ -160,7 +169,8 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             ) {
                 Icon3D(R.drawable.ic3d_police_car_light, 30.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(Geo.faDigits("${activeSos.size}") + " درخواست کمک از زائران نزدیک دریافت شد — مشاهده", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+                Text(Geo.faDigits("${activeSos.first.size}") + " درخواست کمک باز" + (if (activeSos.second > 0) " (" + Geo.faDigits("${activeSos.second}") + " نزدیک شما)" else "") +
+                    " — مشاهده و کمک", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
             }
         }
 
@@ -185,9 +195,21 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WideTile("موکب‌ها", R.drawable.ic3d_tent, Modifier.weight(1f).enterStagger(10)) { nav.go(Route.Mawkibs) }
-            WideTile("پیام آفلاین", R.drawable.ic3d_speech_balloon, Modifier.weight(1f).enterStagger(11)) { nav.go(Route.Chat) }
+            WideTile("پیام و کاروان", R.drawable.ic3d_speech_balloon, Modifier.weight(1f).enterStagger(11)) { nav.go(Route.Chat) }
         }
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/** Page dots read the pager state here, so a page change only recomposes the dots, not the whole home screen. */
+@Composable
+private fun PagerDots(pager: androidx.compose.foundation.pager.PagerState) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(heroPhotos.size) { i ->
+            val selected = pager.currentPage == i
+            val w by animateDpAsState(if (selected) 22.dp else 8.dp, label = "dot")
+            Box(Modifier.size(w, 8.dp).clip(CircleShape).background(if (selected) Ash.GoldLight else Ash.Muted.copy(alpha = 0.6f)))
+        }
     }
 }
 

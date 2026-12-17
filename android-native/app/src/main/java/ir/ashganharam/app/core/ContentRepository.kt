@@ -20,10 +20,10 @@ data class NameOfAllah(val number: Int, val arabic: String, val transliteration:
 
 class ContentRepository(private val context: Context) {
     val holyPlaces: List<HolyPlace> = listOf(
-        HolyPlace("holy-husayn", "حرم امام حسین (ع)", "کربلا", 32.6164, 44.0324, ir.ashganharam.app.R.drawable.photo_shrine_husayn_1),
-        HolyPlace("holy-abbas", "حرم حضرت عباس (ع)", "کربلا", 32.6172, 44.0358, ir.ashganharam.app.R.drawable.photo_shrine_husayn_dome),
+        HolyPlace("holy-husayn", "حرم امام حسین (ع)", "کربلا", 32.6164, 44.0324, ir.ashganharam.app.R.drawable.hero_husayn_night),
+        HolyPlace("holy-abbas", "حرم حضرت عباس (ع)", "کربلا", 32.6172, 44.0358, ir.ashganharam.app.R.drawable.hero_abbas_night),
         // Midpoint between the two shrines (the Bayn al-Haramayn esplanade).
-        HolyPlace("holy-bayn", "بین‌الحرمین", "کربلا", 32.6168, 44.0341, ir.ashganharam.app.R.drawable.photo_shrine_husayn_2),
+        HolyPlace("holy-bayn", "بین‌الحرمین", "کربلا", 32.6168, 44.0341, ir.ashganharam.app.R.drawable.hero_bayn_dusk),
         HolyPlace("holy-ali", "حرم امیرالمؤمنین (ع)", "نجف", 31.9958, 44.3146, ir.ashganharam.app.R.drawable.photo_shrine_ali_najaf),
     )
 

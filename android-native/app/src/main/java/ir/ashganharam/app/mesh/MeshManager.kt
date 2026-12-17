@@ -1,13 +1,20 @@
 package ir.ashganharam.app.mesh
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -22,45 +29,75 @@ import com.google.android.gms.nearby.connection.Payload
 import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
+import com.google.android.gms.tasks.Task
+import ir.ashganharam.app.core.ProfileStore
+import ir.ashganharam.app.core.mawkib.MawkibMerge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.resume
 
 data class MeshPeer(val endpointId: String, val name: String, val connected: Boolean)
 
+enum class MeshPhase { OFF, CHECKING, STARTING, ACTIVE, PARTIAL, WAITING_RADIO, FAILED }
+
 data class MeshState(
-    val running: Boolean = false,
+    val phase: MeshPhase = MeshPhase.OFF,
     val peers: List<MeshPeer> = emptyList(),
     val lastError: String? = null,
+    val errorCode: Int? = null,
+    val attempt: Int = 0,
     val playServicesOk: Boolean = true,
-) { val connectedCount get() = peers.count { it.connected } }
+    val radio: RadioStatus? = null,
+) {
+    val connectedCount get() = peers.count { it.connected }
+    /** The user wants the network on (the switch). */
+    val running get() = phase != MeshPhase.OFF
+    val working get() = phase == MeshPhase.ACTIVE || phase == MeshPhase.PARTIAL
+}
+
+sealed interface MeshEvent {
+    data class SosChanged(val sosId: String, val kind: String, val fromOther: Boolean) : MeshEvent
+}
 
 /**
  * Offline nearby network over Google Nearby Connections (Strategy.P2P_CLUSTER: Bluetooth, BLE and Wi-Fi,
  * no internet). Every device both advertises and discovers, connects automatically without pairing,
  * and relays signed envelopes (store-and-forward) with message-ID de-duplication and a hop limit.
  *
- * Limits (stated in the UI too): works only while the app is open; delivery is never guaranteed;
- * public channel messages are readable by anyone nearby running the app.
+ * Start-up is staged and self-healing: radios are checked first; advertising starts, then discovery
+ * ~0.6 s later (starting both at once on a cold Bluetooth stack is a common cause of STATUS_RADIO_ERROR
+ * 8007); failures are retried with exponential back-off (low-power advertising from the 3rd try); when only
+ * discovery works the network runs in a "partial" mode; Bluetooth/Wi-Fi/location changes restart it.
  */
-class MeshManager(private val context: Context, private val db: MeshDatabase) {
+class MeshManager(private val context: Context, private val db: MeshDatabase, private val profile: ProfileStore) {
     companion object {
         const val SERVICE_ID = "ir.ashganharam.mesh.v1"
         private const val TAG = "AshganMesh"
-        const val MAX_STORED_FOREIGN = 500
+        const val MAX_STORED_FOREIGN = 600
         const val CHAT_TTL_MS = 6L * 60 * 60 * 1000
         const val SOS_TTL_MS = 2L * 60 * 60 * 1000
+        const val MAWKIB_TTL_MS = 23L * 60 * 60 * 1000
         const val CHAT_MAX_HOPS = 4
         const val SOS_MAX_HOPS = 8
+        const val MAWKIB_MAX_HOPS = 6
+        private const val MAX_ATTEMPTS = 6
+        val SOS_KINDS = setOf("sos", "sos-claim", "sos-release", "sos-found", "sos-cancel")
+        val CARAVAN_KINDS = setOf("caravan-msg", "caravan-join", "caravan-key", "caravan-remove")
 
         fun requiredPermissions(): Array<String> = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -75,10 +112,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val dao = db.dao()
+    val dao = db.dao()
     private val writeLock = Mutex()
     private val _state = MutableStateFlow(MeshState())
     val state: StateFlow<MeshState> = _state
+    private val _events = MutableSharedFlow<MeshEvent>(extraBufferCapacity = 32)
+    val events: SharedFlow<MeshEvent> = _events
 
     private val client: ConnectionsClient by lazy { Nearby.getConnectionsClient(context) }
     private val localName: String by lazy { "AH1-" + MeshIdentity.fingerprint }
@@ -86,19 +125,32 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
     private val connected = ConcurrentHashMap<String, String>()  // endpointId -> name
     private val pending = ConcurrentHashMap.newKeySet<String>()
     private val outgoing = ConcurrentHashMap<Long, String>()     // payloadId -> messageId
+    private var startJob: Job? = null
+    private var receiverRegistered = false
+
+    /** Set by the app; receives every verified caravan envelope after it is stored. */
+    var caravanHandler: (suspend (MeshMessageEntity, JSONObject) -> Unit)? = null
 
     // Single Flow instances so Compose collectors are not restarted on every recomposition.
     val chat by lazy { dao.chat() }
     val sos by lazy { dao.sos() }
+    val mawkibs by lazy { dao.mawkibs() }
 
     fun hasPermissions(): Boolean = requiredPermissions().all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun missingPermissions(): List<String> = requiredPermissions().filter {
+        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+    }
+
+    fun radioStatus() = RadioCheck.status(context).also { r -> _state.update { it.copy(radio = r) } }
+
     suspend fun housekeeping() {
         val now = System.currentTimeMillis()
         dao.pruneExpired(now)
         dao.pruneSeen(now - 48L * 60 * 60 * 1000)
+        dao.pruneMawkibs(now - 10L * 24 * 60 * 60 * 1000)
     }
 
     private fun publishPeers() {
@@ -108,38 +160,122 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
         _state.update { it.copy(peers = list) }
     }
 
+    // ------------------------------------------------------------------ start / stop
+
     fun start() {
-        if (_state.value.running) return
-        val gms = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
-        if (gms != ConnectionResult.SUCCESS) {
-            _state.update { it.copy(playServicesOk = false, lastError = "سرویس‌های Google Play روی این گوشی در دسترس نیست؛ شبکهٔ آفلاین به آن نیاز دارد.") }
-            return
-        }
-        if (!hasPermissions()) {
-            _state.update { it.copy(lastError = "مجوزهای لازم داده نشده است.") }
-            return
-        }
-        _state.update { it.copy(running = true, lastError = null, playServicesOk = true) }
-        val strategy = Strategy.P2P_CLUSTER
-        client.startAdvertising(localName, SERVICE_ID, lifecycle, AdvertisingOptions.Builder().setStrategy(strategy).build())
-            .addOnFailureListener { e -> onError("تبلیغ حضور ناموفق بود", e) }
-        client.startDiscovery(SERVICE_ID, discovery, DiscoveryOptions.Builder().setStrategy(strategy).build())
-            .addOnFailureListener { e -> onError("جست‌وجوی دستگاه‌ها ناموفق بود", e) }
-        scope.launch { housekeeping() }
+        registerRadioReceiver()
+        startJob?.cancel()
+        startJob = scope.launch { startSequence() }
     }
 
     fun stop() {
-        runCatching {
-            client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints()
-        }
+        startJob?.cancel(); startJob = null
+        stopRadios()
         found.clear(); connected.clear(); pending.clear()
-        _state.update { MeshState(running = false, playServicesOk = it.playServicesOk) }
+        _state.update { MeshState(phase = MeshPhase.OFF, playServicesOk = it.playServicesOk, radio = it.radio) }
     }
 
-    private fun onError(what: String, e: Exception) {
-        Log.w(TAG, what, e)
-        _state.update { it.copy(lastError = "$what: ${e.message ?: e.javaClass.simpleName}") }
+    private fun stopRadios() {
+        runCatching { client.stopAdvertising() }
+        runCatching { client.stopDiscovery() }
+        runCatching { client.stopAllEndpoints() }
     }
+
+    private suspend fun <T> Task<T>.awaitCode(): Int? = suspendCancellableCoroutine { cont ->
+        addOnSuccessListener { if (cont.isActive) cont.resume(null) }
+        addOnFailureListener { e -> if (cont.isActive) cont.resume((e as? ApiException)?.statusCode ?: ConnectionsStatusCodes.STATUS_ERROR) }
+        addOnCanceledListener { if (cont.isActive) cont.resume(ConnectionsStatusCodes.STATUS_ERROR) }
+    }
+
+    private suspend fun startSequence() {
+        _state.update { it.copy(phase = MeshPhase.CHECKING, lastError = null, errorCode = null, attempt = 0) }
+        val gms = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+        if (gms != ConnectionResult.SUCCESS) {
+            _state.update { it.copy(phase = MeshPhase.FAILED, playServicesOk = false,
+                lastError = "سرویس‌های Google Play روی این گوشی در دسترس نیست یا قدیمی است؛ شبکهٔ آفلاین به آن نیاز دارد.") }
+            return
+        }
+        if (!hasPermissions()) {
+            _state.update { it.copy(phase = MeshPhase.FAILED, lastError = "مجوزهای «دستگاه‌های نزدیک» و «موقعیت» داده نشده است.") }
+            return
+        }
+        scope.launch { housekeeping(); reannounceMawkibs(force = false) }
+        var attempt = 0
+        var lastCode: Int? = null
+        while (scope.isActive) {
+            val radio = radioStatus()
+            if (radio.blocking) {
+                _state.update { it.copy(phase = MeshPhase.WAITING_RADIO, lastError = waitingText(radio)) }
+                return  // the radio receiver restarts us when the user turns it on
+            }
+            attempt++
+            _state.update { it.copy(phase = MeshPhase.STARTING, attempt = attempt) }
+            stopRadios()
+            delay(if (attempt == 1) 250 else 600)
+            val lowPower = attempt >= 3
+            val strategy = Strategy.P2P_CLUSTER
+            val adv = client.startAdvertising(localName, SERVICE_ID, lifecycle,
+                AdvertisingOptions.Builder().setStrategy(strategy).setLowPower(lowPower).build()).awaitCode()
+            val advOk = adv == null || adv == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING
+            delay(600)
+            val disc = client.startDiscovery(SERVICE_ID, discovery, DiscoveryOptions.Builder().setStrategy(strategy).build()).awaitCode()
+            val discOk = disc == null || disc == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING
+            Log.i(TAG, "start attempt $attempt adv=$adv disc=$disc lowPower=$lowPower")
+            if (advOk && discOk) {
+                _state.update { it.copy(phase = MeshPhase.ACTIVE, lastError = null, errorCode = null) }
+                return
+            }
+            lastCode = if (!advOk) adv else disc
+            if (discOk && attempt >= 3) {
+                // Others cannot find us, but we can still find and connect to them.
+                _state.update { it.copy(phase = MeshPhase.PARTIAL, errorCode = adv,
+                    lastError = "فقط جست‌وجو فعال است: گوشی شما گوشی‌های نزدیک را پیدا می‌کند ولی خودش دیده نمی‌شود. برنامه هر دقیقه دوباره امتحان می‌کند.") }
+                delay(60_000)
+                continue
+            }
+            if (!RadioCheck.retryable(lastCode) || attempt >= MAX_ATTEMPTS) break
+            _state.update { it.copy(errorCode = lastCode, lastError = RadioCheck.friendly(lastCode) + " (تلاش " + faNum(attempt) + " از " + faNum(MAX_ATTEMPTS) + ")") }
+            delay((1500L shl (attempt - 1)).coerceAtMost(30_000))
+        }
+        stopRadios()
+        _state.update { it.copy(phase = MeshPhase.FAILED, errorCode = lastCode, lastError = RadioCheck.friendly(lastCode)) }
+        // Keep trying slowly in the background while the switch is on.
+        delay(90_000)
+        if (_state.value.phase == MeshPhase.FAILED) start()
+    }
+
+    private fun faNum(n: Int) = n.toString().map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+
+    private fun waitingText(r: RadioStatus) = buildString {
+        if (!r.bluetoothOn) append("بلوتوث خاموش است. برای پیدا کردن گوشی‌های نزدیک، بلوتوث را روشن کنید (اینترنت لازم نیست).")
+        if (r.locationRequired && !r.locationOn) { if (isNotEmpty()) append(" "); append("موقعیت مکانی (Location) گوشی خاموش است؛ اندروید این نسخه برای جست‌وجوی دستگاه‌ها به آن نیاز دارد.") }
+    }
+
+    private val radioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val st = _state.value
+            if (st.phase == MeshPhase.OFF) return
+            val r = radioStatus()
+            if (r.blocking && st.phase != MeshPhase.WAITING_RADIO) {
+                startJob?.cancel(); stopRadios(); found.clear(); connected.clear(); publishPeers()
+                _state.update { it.copy(phase = MeshPhase.WAITING_RADIO, lastError = waitingText(r)) }
+            } else if (!r.blocking && (st.phase == MeshPhase.WAITING_RADIO || st.phase == MeshPhase.FAILED)) {
+                start()
+            }
+        }
+    }
+
+    private fun registerRadioReceiver() {
+        if (receiverRegistered) return
+        val f = IntentFilter().apply {
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+        }
+        runCatching { ContextCompat.registerReceiver(context.applicationContext, radioReceiver, f, ContextCompat.RECEIVER_EXPORTED); receiverRegistered = true }
+    }
+
+    // ------------------------------------------------------------------ connections
 
     private val discovery = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
@@ -147,7 +283,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
             found[endpointId] = info.endpointName
             publishPeers()
             // Tie-break so that only one side initiates; the other side retries later if needed.
-            if (localName > info.endpointName) requestConnection(endpointId)
+            if (localName > info.endpointName || _state.value.phase == MeshPhase.PARTIAL) requestConnection(endpointId)
             else scope.launch {
                 delay(8000)
                 if (found.containsKey(endpointId) && !connected.containsKey(endpointId)) requestConnection(endpointId)
@@ -159,12 +295,17 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
         }
     }
 
-    private fun requestConnection(endpointId: String) {
+    private fun requestConnection(endpointId: String, tries: Int = 0) {
         if (connected.containsKey(endpointId) || !pending.add(endpointId)) return
         client.requestConnection(localName, endpointId, lifecycle)
             .addOnFailureListener { e ->
                 pending.remove(endpointId)
-                Log.d(TAG, "requestConnection failed $endpointId: ${e.message}")
+                val code = (e as? ApiException)?.statusCode
+                Log.d(TAG, "requestConnection failed $endpointId: $code")
+                if (code != ConnectionsStatusCodes.STATUS_ALREADY_CONNECTED_TO_ENDPOINT && tries < 3) scope.launch {
+                    delay(2000L * (tries + 1) + (0..1500).random())
+                    if (found.containsKey(endpointId)) requestConnection(endpointId, tries + 1)
+                }
             }
     }
 
@@ -195,7 +336,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
     private val payloads = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
             val bytes = payload.asBytes() ?: return
-            scope.launch { handleIncoming(String(bytes, Charsets.UTF_8), endpointId) }
+            scope.launch { runCatching { handleIncoming(String(bytes, Charsets.UTF_8), endpointId) }.onFailure { Log.w(TAG, "incoming", it) } }
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
@@ -208,10 +349,21 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
         }
     }
 
-    /** Store-and-forward: a new neighbour receives everything still alive in our queue. */
+    // ------------------------------------------------------------------ store and forward
+
+    /** Store-and-forward: a new neighbour receives everything still alive in our queue (minus closed SOS traffic). */
     private suspend fun syncTo(endpointId: String) {
         housekeeping()
-        dao.forwardable(System.currentTimeMillis()).forEach { transmit(it, listOf(endpointId)) }
+        reannounceMawkibs(force = false)
+        val now = System.currentTimeMillis()
+        val closed = SosRepo.closedIds(dao.sosNow(), now)
+        dao.forwardable(now).forEach { m ->
+            if (m.kind in SOS_KINDS && !SosRepo.isTerminal(m.kind)) {
+                val sid = if (m.kind == "sos") m.messageId else m.refId
+                if (sid in closed) return@forEach
+            }
+            transmit(m, listOf(endpointId))
+        }
     }
 
     private fun transmit(m: MeshMessageEntity, targets: List<String>) {
@@ -226,44 +378,103 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
         }
     }
 
+    private fun cleanAvatar(s: String?) = s?.takeIf { it.length in 16..4000 && it.matches(Regex("^[A-Za-z0-9+/=]+$")) }
+    private fun cleanName(s: String?) = s.orEmpty().replace(Regex("[\\p{Cntrl}]"), "").trim().take(40)
+
     private suspend fun handleIncoming(json: String, fromEndpoint: String) {
         val env = Envelope.parseAndVerify(json) ?: run { Log.d(TAG, "dropped invalid envelope"); return }
-        if (Envelope.PUBLIC_CHANNEL !in env.recipientKeyIds) return
         if (env.senderKeyId == MeshIdentity.senderKeyId) return // our own message echoed back
         val payload = runCatching { JSONObject(String(env.payloadBytes(), Charsets.UTF_8)) }.getOrNull() ?: return
         val kind = payload.optString("kind")
-        if (kind !in setOf("chat", "sos", "sos-cancel")) return
+        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS
+        if (!known) return
+        val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
+        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib") && !isPublic) return
+        val now = System.currentTimeMillis()
+        val refId = when {
+            kind == "sos" -> env.messageId
+            kind in SOS_KINDS -> payload.optString("sid").takeIf { it.length in 16..128 } ?: return
+            kind == "mawkib" -> payload.optString("id").takeIf { it.length in 8..64 } ?: return
+            kind in CARAVAN_KINDS -> payload.optString("gid").takeIf { it.length in 8..64 } ?: payload.optString("tag")
+            else -> null
+        }
+        val isCaravan = kind in CARAVAN_KINDS
         val entity = writeLock.withLock {
             if (dao.seenCount(env.messageId) > 0) return
-            dao.markSeen(SeenIdEntity(env.messageId, System.currentTimeMillis()))
+            dao.markSeen(SeenIdEntity(env.messageId, now))
             val e = MeshMessageEntity(
                 messageId = env.messageId, kind = kind, senderKeyId = env.senderKeyId,
                 senderLabel = "زائر " + MeshIdentity.fingerprintOf(env.senderKeyId).take(4),
-                body = payload.optString("text").take(1000),
-                lat = if (payload.has("lat")) payload.optDouble("lat") else null,
-                lon = if (payload.has("lon")) payload.optDouble("lon") else null,
-                landmark = payload.optString("landmark").takeIf { it.isNotBlank() }?.take(200),
+                senderName = if (isCaravan) "" else cleanName(payload.optString("n")),
+                senderAvatar = if (isCaravan) null else cleanAvatar(payload.optString("a")),
+                body = if (isCaravan) "" else payload.optString("text").take(1000),
+                lat = if (!isCaravan && payload.has("lat")) payload.optDouble("lat").takeIf { it in -90.0..90.0 } else null,
+                lon = if (!isCaravan && payload.has("lon")) payload.optDouble("lon").takeIf { it in -180.0..180.0 } else null,
+                landmark = payload.optString("landmark").takeIf { it.isNotBlank() && !isCaravan }?.take(200),
+                refId = refId, extra = null,
                 createdAtMs = env.createdAtMs, expiresAtMs = env.expiresAtMs, maxHops = env.maxHops, hopCount = env.hopCount,
-                envelopeJson = json, isMine = false, receivedAtMs = System.currentTimeMillis(), handedToPeers = 0,
+                envelopeJson = json, isMine = false, receivedAtMs = now, handedToPeers = 0,
             )
             if (dao.insert(e) == -1L) return
             val over = dao.foreignCount() - MAX_STORED_FOREIGN
             if (over > 0) dao.evictOldestForeign(over)
             e
         }
-        // Relay to every other neighbour.
-        transmit(entity, connected.keys.filter { it != fromEndpoint })
+        when {
+            kind == "mawkib" -> applyMawkib(env.senderKeyId, payload, now)
+            isCaravan -> runCatching { caravanHandler?.invoke(entity, payload) }.onFailure { Log.w(TAG, "caravan", it) }
+        }
+        var relay = true
+        if (kind in SOS_KINDS) {
+            _events.tryEmit(MeshEvent.SosChanged(refId!!, kind, true))
+            if (!SosRepo.isTerminal(kind) && refId in SosRepo.closedIds(dao.sosNow(), now)) relay = false  // stop relaying closed SOS
+        }
+        if (relay) transmit(entity, connected.keys.filter { it != fromEndpoint })
     }
 
-    /** Creates, stores and broadcasts a message. Returns the number of neighbours it was handed to right now. */
-    suspend fun send(kind: String, text: String, lat: Double? = null, lon: Double? = null, landmark: String? = null): Int {
-        val payload = JSONObject().put("v", 1).put("kind", kind).put("text", text.take(1000))
-        if (lat != null && lon != null) { payload.put("lat", lat); payload.put("lon", lon) }
-        if (!landmark.isNullOrBlank()) payload.put("landmark", landmark.take(200))
-        val isSos = kind != "chat"
-        val env = Envelope.create(payload, if (isSos) SOS_TTL_MS else CHAT_TTL_MS, if (isSos) SOS_MAX_HOPS else CHAT_MAX_HOPS)
+    private suspend fun applyMawkib(signer: String, p: JSONObject, now: Long) {
+        val id = p.optString("id")
+        val updated = p.optLong("u", 0)
+        if (updated <= 0 || updated > now + 10 * 60_000) return
+        val existing = dao.mawkib(id)
+        when (MawkibMerge.decide(existing?.ownerKeyId, existing?.updatedAtMs, signer, updated)) {
+            MawkibMerge.Decision.REJECT_NOT_OWNER -> return
+            MawkibMerge.Decision.IGNORE_OLD -> { dao.touchMawkib(id, now); return }
+            else -> {}
+        }
+        val deleted = p.optBoolean("del", false)
+        val name = p.optString("name").trim().take(80)
+        if (!deleted && !MawkibMerge.validName(name)) return
+        val lat = p.optDouble("lat", Double.NaN); val lon = p.optDouble("lon", Double.NaN)
+        if (!deleted && (lat !in 29.0..37.5 || lon !in 38.5..49.6)) return
+        dao.upsertMawkib(MawkibEntity(
+            id = id, ownerKeyId = signer, ownerName = cleanName(p.optString("n")), name = name,
+            services = p.optString("svc").split(',').map { it.trim() }.filter { it.matches(Regex("^[a-z]{2,16}$")) }.take(16).joinToString(","),
+            capacity = p.optInt("cap", -1).takeIf { it in 0..100000 }, hours = p.optString("hours").take(80),
+            contact = p.optString("contact").take(200), photoB64 = cleanPhoto(p.optString("photo")),
+            lat = if (lat.isNaN()) 0.0 else lat, lon = if (lon.isNaN()) 0.0 else lon,
+            updatedAtMs = updated, deleted = deleted, isMine = false, lastSeenMs = now, lastAnnouncedMs = 0,
+        ))
+    }
+
+    private fun cleanPhoto(s: String?) = s?.takeIf { it.length in 16..16000 && it.matches(Regex("^[A-Za-z0-9+/=]+$")) }
+
+    /**
+     * Creates, stores and broadcasts one signed envelope. The row goes into the durable queue first, so a
+     * message that finds no neighbour now is sent automatically to every phone that connects later.
+     * Returns the stored row and the number of neighbours it was handed to right now.
+     */
+    suspend fun publish(
+        kind: String, payload: JSONObject, ttlMs: Long, maxHops: Int,
+        recipients: List<String> = listOf(Envelope.PUBLIC_CHANNEL), refId: String? = null,
+        body: String = "", lat: Double? = null, lon: Double? = null, landmark: String? = null,
+        extra: String? = null, id: String = Envelope.newId(), localName: String? = null, localAvatar: String? = null,
+    ): Pair<MeshMessageEntity, Int> {
+        payload.put("v", 1).put("kind", kind)
+        val env = Envelope.create(payload, ttlMs, maxHops, id, recipients)
         val e = MeshMessageEntity(
-            env.messageId, kind, env.senderKeyId, "من", text.take(1000), lat, lon, landmark,
+            env.messageId, kind, env.senderKeyId, "من", localName ?: profile.name, localAvatar ?: profile.thumbB64,
+            body, lat, lon, landmark, refId ?: if (kind == "sos") env.messageId else null, extra,
             env.createdAtMs, env.expiresAtMs, env.maxHops, 0, env.toJson(), true, env.createdAtMs, 0,
         )
         writeLock.withLock {
@@ -272,6 +483,56 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
         }
         val targets = connected.keys.toList()
         transmit(e, targets)
-        return targets.size
+        return e to targets.size
+    }
+
+    private fun identity(p: JSONObject): JSONObject {
+        if (profile.name.isNotBlank()) p.put("n", profile.name)
+        profile.thumbB64?.let { p.put("a", it) }
+        return p
+    }
+
+    /** Public chat or SOS-family message. */
+    suspend fun send(kind: String, text: String, lat: Double? = null, lon: Double? = null, landmark: String? = null, sosId: String? = null): Int {
+        val payload = identity(JSONObject().put("text", text.take(1000)))
+        if (lat != null && lon != null) { payload.put("lat", lat); payload.put("lon", lon) }
+        if (!landmark.isNullOrBlank()) payload.put("landmark", landmark.take(200))
+        if (sosId != null) payload.put("sid", sosId)
+        val isSos = kind in SOS_KINDS
+        val (row, n) = publish(kind, payload, if (isSos) SOS_TTL_MS else CHAT_TTL_MS, if (isSos) SOS_MAX_HOPS else CHAT_MAX_HOPS,
+            refId = sosId, body = text.take(1000), lat = lat, lon = lon, landmark = landmark)
+        if (isSos) {
+            // SOS follow-ups expire with the request itself.
+            _events.tryEmit(MeshEvent.SosChanged(row.refId ?: row.messageId, kind, false))
+        }
+        return n
+    }
+
+    // ------------------------------------------------------------------ mawkibs
+
+    suspend fun saveMyMawkib(m: MawkibEntity) {
+        dao.upsertMawkib(m)
+        announceMawkib(m)
+    }
+
+    private suspend fun announceMawkib(m: MawkibEntity) {
+        val p = JSONObject().put("id", m.id).put("u", m.updatedAtMs).put("del", m.deleted)
+        if (!m.deleted) {
+            p.put("name", m.name).put("svc", m.services).put("hours", m.hours).put("contact", m.contact)
+                .put("lat", m.lat).put("lon", m.lon)
+            m.capacity?.let { p.put("cap", it) }
+            m.photoB64?.let { p.put("photo", it) }
+        }
+        if (profile.name.isNotBlank()) p.put("n", profile.name)
+        publish("mawkib", p, MAWKIB_TTL_MS, MAWKIB_MAX_HOPS, refId = m.id, body = m.name)
+        dao.upsertMawkib(m.copy(lastAnnouncedMs = System.currentTimeMillis()))
+    }
+
+    /** Owners re-sign their records twice a day so the record keeps travelling after the 24 h envelope limit. */
+    private suspend fun reannounceMawkibs(force: Boolean) {
+        val now = System.currentTimeMillis()
+        dao.myMawkibs().forEach { m ->
+            if (force || now - m.lastAnnouncedMs > 12L * 60 * 60 * 1000) announceMawkib(m)
+        }
     }
 }

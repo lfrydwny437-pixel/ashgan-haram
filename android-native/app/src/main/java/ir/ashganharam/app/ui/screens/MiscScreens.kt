@@ -85,6 +85,11 @@ import ir.ashganharam.app.ui.theme.Ash
 data class PhotoCredit(val res: Int, val title: String, val author: String, val license: String, val url: String)
 
 val photoCredits = listOf(
+    PhotoCredit(R.drawable.hero_husayn_night, "حرم امام حسین (ع) در شب", "Wadaa alaumry", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:2E1A7056-01.jpg"),
+    PhotoCredit(R.drawable.hero_abbas_night, "حرم حضرت عباس (ع) در شب", "Younis ziyad", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:العتبة_العباسية_1.jpg"),
+    PhotoCredit(R.drawable.hero_bayn_dusk, "بین‌الحرمین هنگام غروب", "ازهر حميد (Azhar Hameed)", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:صورة_من_بين_الحرمين_في_كربلاء.jpg"),
+    PhotoCredit(R.drawable.hero_husayn_facade_night, "صحن و ایوان حرم امام حسین (ع) در شب", "Sameralhusseini1987", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:العتبة_الحسينية_المقدسة.jpg"),
+    PhotoCredit(R.drawable.hero_abbas_bluehour, "حرم حضرت عباس (ع) در ساعت آبی", "علي محمد الخفاجي (Ali Mohammed al-Khafaji)", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:Sg111111.jpg"),
     PhotoCredit(R.drawable.photo_shrine_husayn_1, "حرم امام حسین (ع)", "Amir Hesaminejad (Tasnim News)", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_by_Tasnimnews_01.jpg"),
     PhotoCredit(R.drawable.photo_shrine_husayn_dome, "گنبد حرم امام حسین (ع)", "Amir Hesaminejad (Tasnim News)", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_by_Tasnimnews_04.jpg"),
     PhotoCredit(R.drawable.photo_shrine_ali_najaf, "حرم امیرالمؤمنین (ع)، نجف", "Goudarz.memar", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:Shrine_of_Imam_Ali_Najaf_August_2023.jpg"),
@@ -98,7 +103,7 @@ fun PilgrimageScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
     val idx = nav.heroIndex.coerceIn(0, heroPhotos.size - 1)
     Column(Modifier.fillMaxSize().background(Ash.Bg).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.1f)) {
-            Image(painterResource(heroPhotos[idx]), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().sharedHero("hero-$idx"))
+            rememberHeroBitmap(heroPhotos[idx])?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().sharedHero("hero-$idx")) }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.5f to Color.Transparent, 1f to Ash.Bg)))
             Box(Modifier.systemBarsPadding().padding(8.dp).size(44.dp).clip(CircleShape).background(Ash.Bg.copy(alpha = 0.6f)).pressable(onBack, CircleShape), contentAlignment = Alignment.Center) {
                 Text("→", color = Ash.Cream, fontSize = 22.sp)
@@ -115,7 +120,8 @@ fun PilgrimageScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
                         .pressable({ nav.go(Route.MapR(focusId = p.id)) }, RoundedCornerShape(22.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (p.photoRes != null) Image(painterResource(p.photoRes), null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
+                    val thumb = remember(p.photoRes) { p.photoRes?.let { ir.ashganharam.app.core.ImageUtils.resource(context, it, 192) } }
+                    if (thumb != null) Image(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.nameFa, color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
@@ -141,7 +147,7 @@ fun RoutesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val nk = Geo.distanceM(najaf.lat, najaf.lon, husayn.lat, husayn.lon)
     ScreenScaffold("مسیرها", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoBanner("مسیریابی پیاده (گراف خیابان‌ها) هنوز ساخته نشده است. اعداد زیر فاصلهٔ مستقیم و جهت جغرافیایی‌اند، نه طول مسیر پیاده.")
+            InfoBanner("مسیریابی پیاده آفلاین است و از راه‌های OpenStreetMap ساخته شده (روی زمین تأیید نشده). اعداد زیر فاصلهٔ مستقیم‌اند؛ برای طول و زمان پیاده‌روی «مسیر پیاده» را بزنید.")
             AshCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon3D(R.drawable.ic3d_compass, 40.dp); Spacer(Modifier.width(10.dp))
@@ -150,6 +156,10 @@ fun RoutesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                         Text("فاصلهٔ مستقیم: " + Geo.formatDistance(nk) + " به سمت " + Geo.compassFa(Geo.bearingDeg(najaf.lat, najaf.lon, husayn.lat, husayn.lon)), color = Ash.Muted)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                GoldButton("مسیر پیادهٔ نجف تا کربلا (طریق یا حسین)", {
+                    nav.go(Route.MapR(lat = husayn.lat, lon = husayn.lon, routeTo = true, label = husayn.nameFa, fromLat = najaf.lat, fromLon = najaf.lon))
+                }, Modifier.fillMaxWidth())
             }
             if (me == null) {
                 GoldButton("استفاده از موقعیت من", {
@@ -167,7 +177,10 @@ fun RoutesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                         Text("از شما: " + Geo.formatDistance(d) + " به سمت " + Geo.compassFa(Geo.bearingDeg(m.latitude, m.longitude, p.lat, p.lon)), color = Ash.GoldLight)
                     }
                     Spacer(Modifier.height(6.dp))
-                    GoldButton("نمایش روی نقشه", { nav.go(Route.MapR(focusId = p.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GoldButton("مسیر پیاده", { nav.go(Route.MapR(lat = p.lat, lon = p.lon, routeTo = true, label = p.nameFa)) })
+                        GoldButton("نمایش روی نقشه", { nav.go(Route.MapR(focusId = p.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
+                    }
                 }
             }
         }
@@ -180,9 +193,11 @@ fun GalleryScreen(app: AshganApplication, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         ScreenScaffold("گالری", onBack) {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(photoCredits) { p ->
+                items(photoCredits, key = { it.res }) { p ->
+                    val ctx = LocalContext.current
+                    val img = remember(p.res) { ir.ashganharam.app.core.ImageUtils.resource(ctx, p.res, 720) }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(24.dp)).pressable({ open = p }, RoundedCornerShape(24.dp))) {
-                        Image(painterResource(p.res), p.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.5f))
+                        if (img != null) Image(img, p.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.5f))
                         Column(Modifier.padding(12.dp)) {
                             Text(p.title, color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
                             Text("عکس: " + p.author + " • " + p.license, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
@@ -266,16 +281,7 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
     val reduce by app.settings.reduceMotion.collectAsState()
     ScreenScaffold("پروفایل و تنظیمات", null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AshCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon3D(R.drawable.ic3d_bust_in_silhouette, 48.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("زائر " + MeshIdentity.fingerprint.take(4), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                        Text("بدون ثبت‌نام و بدون حساب کاربری. همه‌چیز روی همین گوشی می‌ماند.", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
+            ProfileHeaderCard(app) { nav.go(Route.ProfileEdit) }
             AshCard(Modifier.fillMaxWidth()) {
                 Text("اندازهٔ متن", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
                 Text("نمونه: السلام علیک یا اباعبدالله", color = Ash.Muted)
@@ -293,7 +299,10 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 }
             }
             MeshControlCard(app)
+            UpdateCard()
             listOf(
+                Triple("موکب‌ها (ثبت موکب من)", R.drawable.ic3d_tent, Route.Mawkibs),
+                Triple("کاروان‌ها", R.drawable.ic3d_busts_in_silhouette, Route.Caravans),
                 Triple("ذخیره‌ها", R.drawable.ic3d_star, Route.Saved),
                 Triple("ضروریات سفر", R.drawable.ic3d_backpack, Route.Essentials),
                 Triple("دربارهٔ ما", R.drawable.ic3d_information, Route.About),
@@ -320,8 +329,8 @@ fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
     )
     ScreenScaffold("دربارهٔ ما", onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.brand_logo), null, modifier = Modifier.size(140.dp).clip(RoundedCornerShape(32.dp)))
-            Text("عاشقان حرم", color = Ash.GoldLight, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Image(painterResource(R.drawable.brand_logo), "عاشقان حرم", contentScale = ContentScale.Fit,
+                modifier = Modifier.size(168.dp).clip(RoundedCornerShape(36.dp)).border(1.dp, Ash.Border, RoundedCornerShape(36.dp)))
             Text("همراه آفلاین زائران کربلا و نجف", color = Ash.Muted)
             AshCard(Modifier.fillMaxWidth()) {
                 Text("ASMAN STUDIO", color = Ash.Gold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
@@ -337,7 +346,7 @@ fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
                     }
                 }
             }
-            InfoBanner("نسخهٔ پیش‌نمایش مرحلهٔ ۱. بدون سرور، بدون ثبت‌نام و بدون اینترنت کار می‌کند. برخی بخش‌ها هنوز داده ندارند و این صادقانه در برنامه گفته شده است.")
+            InfoBanner("نسخهٔ پیش‌نمایش. بدون سرور، بدون ثبت‌نام و بدون اینترنت کار می‌کند. برخی بخش‌ها هنوز داده ندارند و این صادقانه در برنامه گفته شده است.")
             GoldButton("مجوزها و منابع", { nav.go(Route.Licenses) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
         }
     }
@@ -354,6 +363,8 @@ fun LicensesScreen(onBack: () -> Unit) {
         "قلم برنامه" to "Vazirmatn از صابر راستی‌کردار (SIL Open Font License 1.1).",
         "عکس‌ها" to photoCredits.joinToString("\n") { "• " + it.title + ": " + it.author + " (" + it.license + ")، Wikimedia Commons" },
         "شبکهٔ آفلاین" to "Google Nearby Connections (Google Play services). پیام‌ها با کلید EC P-256 در Android Keystore امضا می‌شوند.",
+        "کاروان‌ها" to "رمزنگاری: Google Tink (X25519, HKDF؛ Apache-2.0) و AES-256-GCM اندروید. QR: ZXing core (Apache-2.0).",
+        "مسیریابی پیاده" to "گراف پیاده از راه‌های OpenStreetMap (ODbL 1.0، © OpenStreetMap contributors)، استخراج‌شده از فایل Geofabrik عراق ۲۰۲۶-۱۲-۰۱.",
     )
     ScreenScaffold("مجوزها و منابع", onBack) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

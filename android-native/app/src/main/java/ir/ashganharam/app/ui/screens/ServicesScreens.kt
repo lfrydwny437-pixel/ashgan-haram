@@ -123,18 +123,3 @@ fun ServiceListScreen(app: AshganApplication, categoryId: String, nav: Navigator
     }
 }
 
-@Composable
-fun MawkibsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
-    ScreenScaffold("موکب‌ها", onBack) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (app.content.mawkibCount == 0) {
-                EmptyState(R.drawable.ic3d_tent, "هنوز موکب تأییدشده‌ای ثبت نشده", "موکب‌ها فصلی‌اند و فقط با منبع معتبر و سال مشخص ثبت می‌شوند. هیچ موکب ساختگی نمایش داده نمی‌شود.")
-                InfoBanner("وضعیت منبع: " + app.content.mawkibSourceStatus)
-                InfoBanner("تا آن زمان می‌توانید نقاط غذا، آب و استراحت واقعیِ OSM را در بخش خدمات ببینید.")
-                ir.ashganharam.app.ui.components.GoldButton("رفتن به خدمات", { nav.tab(Route.Services) }, Modifier.fillMaxWidth())
-            } else {
-                Text(Geo.faDigits("${app.content.mawkibCount}") + " موکب ثبت‌شده", color = Ash.Cream)
-            }
-        }
-    }
-}

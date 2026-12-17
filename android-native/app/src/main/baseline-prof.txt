@@ -1,0 +1,16 @@
+# Hand-written baseline profile (startup + home + map + mesh paths). Compose, Room and other AndroidX
+# libraries ship their own profiles; profileinstaller installs them for sideloaded APKs too.
+HSPLir/ashganharam/app/AshganApplication;->**(**)**
+HSPLir/ashganharam/app/MainActivity;->**(**)**
+HSPLir/ashganharam/app/ui/AppRootKt**->**(**)**
+HSPLir/ashganharam/app/ui/Navigator;->**(**)**
+HSPLir/ashganharam/app/ui/screens/HomeScreenKt**->**(**)**
+HSPLir/ashganharam/app/ui/screens/LoadingScreenKt**->**(**)**
+HSPLir/ashganharam/app/ui/screens/BottomBarKt**->**(**)**
+HSPLir/ashganharam/app/ui/screens/MapScreenKt**->**(**)**
+HSPLir/ashganharam/app/ui/components/**->**(**)**
+HSPLir/ashganharam/app/ui/theme/**->**(**)**
+HSPLir/ashganharam/app/core/**->**(**)**
+HSPLir/ashganharam/app/mesh/MeshManager**->**(**)**
+HSPLir/ashganharam/app/mesh/Envelope**->**(**)**
+Lir/ashganharam/app/**;

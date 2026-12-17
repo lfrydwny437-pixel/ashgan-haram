@@ -50,6 +50,9 @@ import ir.ashganharam.app.R
 import ir.ashganharam.app.core.Geo
 import ir.ashganharam.app.mesh.MeshIdentity
 import ir.ashganharam.app.mesh.MeshManager
+import ir.ashganharam.app.mesh.MeshPhase
+import ir.ashganharam.app.mesh.RadioCheck
+import ir.ashganharam.app.ui.components.Avatar
 import ir.ashganharam.app.mesh.MeshMessageEntity
 import ir.ashganharam.app.ui.Navigator
 import ir.ashganharam.app.ui.Route
@@ -68,15 +71,24 @@ import java.util.Locale
 
 fun timeFa(ms: Long): String = Geo.faDigits(SimpleDateFormat("HH:mm", Locale.US).format(Date(ms)))
 
-/** Explains, asks for permissions and switches the offline network on/off. */
+/** Explains, asks for permissions, checks Bluetooth/Wi-Fi/location and switches the offline network on/off. */
 @Composable
 fun MeshControlCard(app: AshganApplication) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val state by app.mesh.state.collectAsState()
     var explain by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (app.mesh.hasPermissions()) { denied = false; app.mesh.start() } else denied = true
+    var radio by remember { mutableStateOf(app.mesh.radioStatus()) }
+    fun tryStart() {
+        radio = app.mesh.radioStatus()
+        app.mesh.start()
     }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (app.mesh.hasPermissions()) { denied = false; explain = false; tryStart() } else denied = true
+    }
+    val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { radio = app.mesh.radioStatus() }
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { radio = app.mesh.radioStatus() }
+    LaunchedEffect(state.phase) { radio = app.mesh.radioStatus() }
     AshCard(Modifier.fillMaxWidth().animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon3D(R.drawable.ic3d_satellite_antenna, 40.dp)
@@ -84,19 +96,24 @@ fun MeshControlCard(app: AshganApplication) {
             Column(Modifier.weight(1f)) {
                 Text("شبکهٔ آفلاین (بدون اینترنت)", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    when {
-                        !state.running -> "خاموش"
-                        state.connectedCount == 0 -> "روشن — در حال جست‌وجو..."
-                        else -> "روشن — " + Geo.faDigits("${state.connectedCount}") + " گوشی متصل"
+                    when (state.phase) {
+                        MeshPhase.OFF -> "خاموش"
+                        MeshPhase.CHECKING -> "در حال بررسی بلوتوث و مجوزها..."
+                        MeshPhase.STARTING -> "در حال راه‌اندازی" + (if (state.attempt > 1) " (تلاش " + Geo.faDigits("${state.attempt}") + ")" else "") + "..."
+                        MeshPhase.WAITING_RADIO -> "منتظر روشن شدن بلوتوث / موقعیت"
+                        MeshPhase.FAILED -> "راه نیفتاد — دوباره تلاش می‌شود"
+                        MeshPhase.PARTIAL -> "روشن (فقط جست‌وجو) — " + Geo.faDigits("${state.connectedCount}") + " گوشی متصل"
+                        MeshPhase.ACTIVE -> if (state.connectedCount == 0) "روشن — در حال جست‌وجو..." else "روشن — " + Geo.faDigits("${state.connectedCount}") + " گوشی متصل"
                     },
-                    color = if (state.running) Ash.Green else Ash.Muted, style = MaterialTheme.typography.labelLarge,
+                    color = when (state.phase) { MeshPhase.ACTIVE -> Ash.Green; MeshPhase.OFF -> Ash.Muted; MeshPhase.FAILED -> Ash.Red; else -> Ash.Gold },
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
             Switch(
                 checked = state.running,
                 onCheckedChange = { on ->
                     if (!on) app.mesh.stop()
-                    else if (app.mesh.hasPermissions()) app.mesh.start()
+                    else if (app.mesh.hasPermissions()) tryStart()
                     else explain = true
                 },
                 colors = SwitchDefaults.colors(checkedThumbColor = Ash.Bg, checkedTrackColor = Ash.Gold),
@@ -114,9 +131,50 @@ fun MeshControlCard(app: AshganApplication) {
         }
         if (denied) {
             Spacer(Modifier.height(8.dp))
-            InfoBanner("بدون این مجوزها شبکهٔ آفلاین کار نمی‌کند. می‌توانید از تنظیمات اندروید ← برنامه‌ها ← عاشقان حرم ← مجوزها آن‌ها را فعال کنید.", Ash.Red)
+            InfoBanner("بدون این مجوزها شبکهٔ آفلاین کار نمی‌کند. از تنظیمات اندروید ← برنامه‌ها ← عاشقان حرم ← مجوزها، «دستگاه‌های نزدیک» و «موقعیت» را روشن کنید.", Ash.Red)
+            Spacer(Modifier.height(6.dp))
+            GoldButton("باز کردن تنظیمات برنامه", {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName))) }
+            }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
         }
-        state.lastError?.let { Spacer(Modifier.height(8.dp)); InfoBanner(it, Ash.Red) }
+        // Radio checklist (shown while the switch is on or when something blocks it)
+        if (state.running || explain) {
+            val r = radio
+            Spacer(Modifier.height(10.dp))
+            RadioRow("بلوتوث", r.bluetoothOn, if (r.bluetoothOn) "روشن" else "خاموش — لازم است",
+                if (!r.bluetoothOn) "روشن کردن" else null) {
+                runCatching { btLauncher.launch(RadioCheck.bluetoothEnableIntent()) }
+                    .onFailure { runCatching { settingsLauncher.launch(RadioCheck.bluetoothSettingsIntent()) } }
+            }
+            RadioRow("Wi‑Fi", r.wifiOn, if (r.wifiOn) "روشن (اتصال به اینترنت لازم نیست)" else "خاموش — پیشنهاد می‌شود؛ سرعت و برد بیشتر",
+                if (!r.wifiOn) "روشن کردن" else null) { runCatching { settingsLauncher.launch(RadioCheck.wifiIntent()) } }
+            RadioRow("موقعیت مکانی (Location)", r.locationOn,
+                if (r.locationOn) "روشن" else if (r.locationRequired) "خاموش — در این نسخهٔ اندروید لازم است" else "خاموش — برای SOS و فاصله‌ها پیشنهاد می‌شود",
+                if (!r.locationOn) "روشن کردن" else null) { runCatching { settingsLauncher.launch(RadioCheck.locationIntent()) } }
+        }
+        state.lastError?.let {
+            Spacer(Modifier.height(8.dp))
+            InfoBanner(it, if (state.phase == MeshPhase.PARTIAL || state.phase == MeshPhase.STARTING) Ash.Gold else Ash.Red)
+            state.errorCode?.let { c -> Text("کد فنی برای پشتیبانی: " + c, color = Ash.Muted, style = MaterialTheme.typography.labelSmall) }
+            if (state.phase == MeshPhase.FAILED || state.phase == MeshPhase.WAITING_RADIO) {
+                Spacer(Modifier.height(6.dp))
+                GoldButton("تلاش دوباره", { tryStart() }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioRow(title: String, ok: Boolean, detail: String, action: String?, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(if (ok) Ash.Green else Ash.Red))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+            Text(detail, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+        }
+        if (action != null) Text(action, color = Ash.GoldLight, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable(onAction, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
 
@@ -150,7 +208,7 @@ fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
 }
 
 @Composable
-fun ChatScreen(app: AshganApplication, onBack: () -> Unit) {
+fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Unit = {}) {
     val state by app.mesh.state.collectAsState()
     val messages by app.mesh.chat.collectAsState(initial = emptyList())
     var text by remember { mutableStateOf("") }
@@ -162,6 +220,19 @@ fun ChatScreen(app: AshganApplication, onBack: () -> Unit) {
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 MeshControlCard(app)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Gold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                        .pressable(onCaravans, RoundedCornerShape(18.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon3D(R.drawable.ic3d_busts_in_silhouette, 32.dp); Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("کاروان‌ها (گروه خصوصی رمزنگاری‌شده)", color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                        Text("ساخت کاروان یا پیوستن با کد", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("‹", color = Ash.Muted)
+                }
                 Spacer(Modifier.height(8.dp))
                 InfoBanner("کانال عمومی نزدیک: پیام‌ها رمزنگاری نشده‌اند و هر کسی در نزدیکی که برنامه را دارد می‌تواند آن‌ها را ببیند. اطلاعات خصوصی ننویسید. پیام‌ها ۶ ساعت نگه داشته و حداکثر ۴ بار دست‌به‌دست می‌شوند.")
             }
@@ -207,7 +278,11 @@ private fun ChatBubble(m: MeshMessageEntity) {
             Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(if (m.isMine) Ash.Elevated else Ash.Surface)
                 .border(1.dp, if (m.isMine) Ash.Gold.copy(alpha = 0.5f) else Ash.Border, RoundedCornerShape(20.dp)).padding(12.dp)
         ) {
-            Text(if (m.isMine) "من" else m.senderLabel, color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!m.isMine) { Avatar(m.senderAvatar, m.senderName.ifBlank { "ز" }, 24.dp); Spacer(Modifier.width(6.dp)) }
+                Text(if (m.isMine) "من" else (if (m.senderName.isNotBlank()) m.senderName + " • " + m.senderLabel.removePrefix("زائر ") else m.senderLabel),
+                    color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
+            }
             Text(m.body, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
             val status = if (m.isMine) {
                 if (m.handedToPeers == 0) "در صف — هنوز به هیچ گوشی تحویل نشده" else "تحویل به " + Geo.faDigits("${m.handedToPeers}") + " گوشی نزدیک (تأیید خواندن ندارد)"

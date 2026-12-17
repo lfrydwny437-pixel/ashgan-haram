@@ -41,7 +41,19 @@ import ir.ashganharam.app.ui.theme.LocalReduceMotion
 
 sealed interface Route {
     data object Home : Route
-    data class MapR(val focusId: String? = null, val lat: Double? = null, val lon: Double? = null, val category: String? = null) : Route
+    data class MapR(
+        val focusId: String? = null, val lat: Double? = null, val lon: Double? = null, val category: String? = null,
+        /** Draw a walking route to (lat, lon) as soon as the map opens. */
+        val routeTo: Boolean = false, val label: String? = null,
+        /** Optional fixed start for the route (otherwise: my location, or a long-press on the map). */
+        val fromLat: Double? = null, val fromLon: Double? = null,
+    ) : Route
+    data object MapPick : Route
+    data object ProfileEdit : Route
+    data class MawkibEdit(val id: String? = null) : Route
+    data class MawkibDetail(val id: String) : Route
+    data object Caravans : Route
+    data class CaravanChat(val groupId: String) : Route
     data object Services : Route
     data class ServiceList(val categoryId: String) : Route
     data object Quran : Route
@@ -64,8 +76,14 @@ sealed interface Route {
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
 fun Route.isTab() = this == Route.Home || this is Route.MapR && this == Route.MapR() || this == Route.Services || this == Route.Quran || this == Route.Profile
 
+/** A location chosen on the map picker, handed back to the screen that opened it. */
+data class PickedPoint(val lat: Double, val lon: Double)
+
 class Navigator(initial: Route) {
     val stack = mutableStateListOf(initial)
+    var picked by mutableStateOf<PickedPoint?>(null)
+    /** Keeps the mawkib form while the user picks a point on the map. */
+    var mawkibDraft by mutableStateOf<MawkibDraft?>(null)
     var forward by mutableStateOf(true)
     var heroIndex by mutableStateOf(0)
     val current get() = stack.last()
@@ -92,7 +110,10 @@ fun AppRoot(app: AshganApplication) {
     LaunchedEffect(error) {
         if (ready || error != null) return@LaunchedEffect
         runCatching {
-            Bootstrap(context.applicationContext, app.content) { app.mesh.housekeeping(); ir.ashganharam.app.mesh.MeshIdentity.fingerprint }.run { p ->
+            Bootstrap(context.applicationContext, app.content) {
+                app.mesh.housekeeping(); ir.ashganharam.app.mesh.MeshIdentity.fingerprint
+                app.caravan // registers the caravan handler before any mesh traffic
+            }.run { p ->
                 progress = p.fraction; label = p.label
             }
         }.onSuccess { ready = true }.onFailure { error = it.message ?: it.javaClass.simpleName }
@@ -114,7 +135,9 @@ private fun MainShell(app: AshganApplication) {
     val nav = remember { Navigator(Route.Home) }
     val activity = LocalContext.current as? Activity
     val reduce = LocalReduceMotion.current
+    val lite = ir.ashganharam.app.core.LocalPerf.current.lite
     BackHandler { if (!nav.back()) activity?.finish() }
+    SosAlertEffect(app, nav)
 
     Box(Modifier.fillMaxSize().background(Ash.Bg)) {
         SharedTransitionLayout {
@@ -122,6 +145,7 @@ private fun MainShell(app: AshganApplication) {
                 targetState = nav.current,
                 transitionSpec = {
                     if (reduce) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    else if (lite) fadeIn(tween(160)) togetherWith fadeOut(tween(120))
                     else {
                         // RTL: forward navigation slides in from the left.
                         val dir = if (nav.forward) -1 else 1
@@ -159,7 +183,7 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Profile -> ProfileScreen(app, nav)
         Route.Emergency -> EmergencyScreen(app, nav, back)
         Route.Companions -> CompanionsScreen(app, nav, back)
-        Route.Chat -> ChatScreen(app, back)
+        Route.Chat -> ChatScreen(app, back) { nav.go(Route.Caravans) }
         Route.Pilgrimage -> PilgrimageScreen(app, nav, back)
         Route.ZiyaratTexts -> ZiyaratTextsScreen(app, back)
         Route.Routes -> RoutesScreen(app, nav, back)
@@ -168,6 +192,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Essentials -> EssentialsScreen(app, back)
         Route.Mawkibs -> MawkibsScreen(app, nav, back)
         Route.About -> AboutScreen(back, nav)
+        Route.MapPick -> MapPickScreen(app, nav, back)
+        Route.ProfileEdit -> ProfileEditScreen(app, back)
+        is Route.MawkibEdit -> MawkibEditScreen(app, route.id, nav, back)
+        is Route.MawkibDetail -> MawkibDetailScreen(app, route.id, nav, back)
+        Route.Caravans -> CaravansScreen(app, nav, back)
+        is Route.CaravanChat -> CaravanChatScreen(app, route.groupId, nav, back)
         Route.Licenses -> LicensesScreen(back)
     }
 }

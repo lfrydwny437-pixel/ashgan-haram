@@ -17,8 +17,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val scale by app.settings.textScale.collectAsStateWithLifecycle()
             val reduce by app.settings.reduceMotion.collectAsStateWithLifecycle()
-            AshganTheme(textScale = scale, reduceMotion = reduce) {
-                AppRoot(app)
+            androidx.compose.runtime.CompositionLocalProvider(ir.ashganharam.app.core.LocalPerf provides app.perf) {
+                AshganTheme(textScale = scale, reduceMotion = reduce) {
+                    AppRoot(app)
+                }
             }
         }
     }

@@ -39,20 +39,22 @@ data class Envelope(
 
     companion object {
         const val PUBLIC_CHANNEL = "public-broadcast-channel-v1"
-        const val MAX_PAYLOAD_BYTES = 8 * 1024
+        /** Keeps the whole envelope (base64 payload + signature) well under Nearby's BYTES payload limit. */
+        const val MAX_PAYLOAD_BYTES = 24 * 1024
         private const val MAX_LIFETIME_MS = 24L * 60 * 60 * 1000
         private const val CLOCK_SKEW_MS = 10L * 60 * 1000
 
         fun signedBytes(id: String, sender: String, rcpt: List<String>, created: Long, expires: Long, maxHops: Int, sha: String) =
             "ashgan-mesh-v1|$id|$sender|${rcpt.joinToString(",")}|$created|$expires|$maxHops|$sha".toByteArray(Charsets.UTF_8)
 
-        fun create(payload: JSONObject, ttlMs: Long, maxHops: Int): Envelope {
+        fun newId(): String = UUID.randomUUID().toString().replace("-", "")
+
+        fun create(payload: JSONObject, ttlMs: Long, maxHops: Int, id: String = newId(), recipients: List<String> = listOf(PUBLIC_CHANNEL)): Envelope {
             val bytes = payload.toString().toByteArray(Charsets.UTF_8)
             require(bytes.size <= MAX_PAYLOAD_BYTES) { "payload too large" }
-            val id = UUID.randomUUID().toString().replace("-", "")
             val now = System.currentTimeMillis()
             val sha = MeshIdentity.sha256Hex(bytes)
-            val rcpt = listOf(PUBLIC_CHANNEL)
+            val rcpt = recipients
             val sender = MeshIdentity.senderKeyId
             val sig = MeshIdentity.sign(signedBytes(id, sender, rcpt, now, now + ttlMs, maxHops, sha))
             return Envelope(1, id, sender, rcpt, now, now + ttlMs, maxHops, 0,

@@ -1,5 +1,5 @@
 package ir.ashganharam.app
 
 object BuildConfigInfo {
-    const val VERSION = "1.0.0-preview (مرحلهٔ ۱)"
+    val VERSION: String get() = BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"
 }

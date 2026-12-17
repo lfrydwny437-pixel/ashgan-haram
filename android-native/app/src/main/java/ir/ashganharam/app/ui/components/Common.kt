@@ -89,11 +89,10 @@ fun Modifier.pressable(onClick: () -> Unit, shape: androidx.compose.ui.graphics.
 /** Fade + rise on first appearance, staggered by index. */
 @Composable
 fun Modifier.enterStagger(index: Int): Modifier {
-    val reduce = LocalReduceMotion.current
-    val a = remember { Animatable(if (reduce) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!reduce) { delay(40L * index); a.animateTo(1f, tween(380)) }
-    }
+    val reduce = LocalReduceMotion.current || ir.ashganharam.app.core.LocalPerf.current.lite
+    if (reduce) return this
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(40L * index); a.animateTo(1f, tween(380)) }
     return graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 36f }
 }
 

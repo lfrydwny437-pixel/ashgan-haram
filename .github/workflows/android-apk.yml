@@ -15,10 +15,15 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: android-native
+    env:
+      # Every push is a strictly newer version, so phones can update in place.
+      VERSION_CODE: ${{ github.run_number }}00
+      # Public, unauthenticated URL of update.json (repository variable). Empty = auto-update off in the app.
+      UPDATE_MANIFEST_URL: ${{ vars.UPDATE_MANIFEST_URL }}
     steps:
       - name: Checkout (no LFS needed; the map subset is a normal file)
         uses: actions/checkout@v4
@@ -31,58 +36,95 @@ jobs:
 
       - name: Android SDK (preinstalled on the runner image)
         run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-unset} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "sdk.dir=$SDK" > local.properties
+          echo "ANDROID_SDK=$SDK" >> "$GITHUB_ENV"
           SDKM=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1 || true)
-          echo "sdkmanager: $SDKM"
           if [ -n "$SDKM" ]; then
             yes | "$SDKM" --licenses > /dev/null 2>&1 || true
             "$SDKM" "platforms;android-36" "build-tools;35.0.0" > /dev/null 2>&1 || echo "sdkmanager install skipped; AGP will try"
           fi
-          ls "$SDK/platforms" "$SDK/build-tools" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      - name: Unit tests (routing, SOS state machine, caravan crypto + dedupe, mawkib merge, update manifest)
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace --no-daemon
+          ./gradlew testDebugUnitTest --stacktrace --no-daemon
 
-      - name: Collect APK
+      - name: Build preview APK (R8 + resource shrinking, not debuggable) and debug APK
+        run: ./gradlew assemblePreview assembleDebug --stacktrace --no-daemon
+
+      - name: Collect APKs and write update.json
         id: apk
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ashgan-haram-debug.apk
+          cp app/build/outputs/apk/preview/app-preview.apk ashgan-haram-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ashgan-haram-debug-unminified.apk
           SIZE=$(stat -c%s ashgan-haram-debug.apk)
-          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          SHA=$(sha256sum ashgan-haram-debug.apk | cut -d' ' -f1)
           sha256sum ashgan-haram-debug.apk | tee ashgan-haram-debug.apk.sha256
-          echo "APK size: $SIZE bytes" >> "$GITHUB_STEP_SUMMARY"
+          APKSIGNER=$(ls -d "$ANDROID_SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          SIGNER=$("$APKSIGNER" verify --print-certs ashgan-haram-debug.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          VN="1.1.${VERSION_CODE}-preview"
+          echo "vn=$VN" >> "$GITHUB_OUTPUT"
+          PUBLIC_REPO="${{ vars.RELEASES_REPO }}"
+          if [ -n "$PUBLIC_REPO" ]; then
+            APK_URL="https://github.com/${PUBLIC_REPO}/releases/download/v${VERSION_CODE}/ashgan-haram-${VERSION_CODE}.apk"
+          else
+            APK_URL="https://example.invalid/configure-RELEASES_REPO/ashgan-haram-${VERSION_CODE}.apk"
+          fi
+          CHANGELOG=$(git log -1 --pretty=%s | head -c 300)
+          python3 - "$VERSION_CODE" "$VN" "$APK_URL" "$SHA" "$SIZE" "$SIGNER" "$CHANGELOG" > update.json <<'PY'
+          import json, sys
+          vc, vn, url, sha, size, signer, log = sys.argv[1:8]
+          print(json.dumps({"packageName": "ir.ashganharam.app", "versionCode": int(vc), "versionName": vn,
+                            "apkUrl": url, "sha256": sha, "sizeBytes": int(size), "signerSha256": signer.lower(),
+                            "changelogFa": "نسخهٔ جدید پیش‌نمایش. " + log, "minSdk": 24}, ensure_ascii=False, indent=1))
+          PY
+          cat update.json
+          echo "APK size: $SIZE bytes, versionCode $VERSION_CODE, signer $SIGNER" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ashgan-haram-debug-apk
+          name: ashgan-haram-apk
           path: |
             android-native/ashgan-haram-debug.apk
+            android-native/ashgan-haram-debug-unminified.apk
             android-native/ashgan-haram-debug.apk.sha256
+            android-native/update.json
           if-no-files-found: error
 
-      - name: Create or refresh prerelease v1-preview
+      - name: Create or refresh prerelease v1-preview (private repo; reachable only when signed in)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Ashgan Haram — stage 1 preview (debug build).
+          NOTES="Ashgan Haram — preview ${{ steps.apk.outputs.vn }} (release-like build: R8, not debuggable, shared debug key).
           Commit: ${GITHUB_SHA}
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-          APK size: ${{ steps.apk.outputs.size }} bytes
+          APK size: ${{ steps.apk.outputs.size }} bytes — SHA-256 ${{ steps.apk.outputs.sha }}
 
-          Debug-signed preview for testing only. Install on Android 7.0+ after allowing installs from this source.
-          The offline mesh (Nearby Connections) needs testing on two or more real phones."
+          ashgan-haram-debug.apk = optimized preview (install this). ashgan-haram-debug-unminified.apk = same code without R8, for comparison if something misbehaves.
+          The offline mesh (Nearby Connections), SOS and caravans need testing on two or more real phones."
           if gh release view v1-preview >/dev/null 2>&1; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/v1-preview" -f sha="${GITHUB_SHA}" -F force=true || true
             gh release edit v1-preview --prerelease --title "عاشقان حرم — v1 preview" --notes "$NOTES"
           else
             gh release create v1-preview --prerelease --target "${GITHUB_SHA}" --title "عاشقان حرم — v1 preview" --notes "$NOTES"
           fi
-          gh release upload v1-preview ashgan-haram-debug.apk ashgan-haram-debug.apk.sha256 --clobber
+          gh release upload v1-preview ashgan-haram-debug.apk ashgan-haram-debug-unminified.apk ashgan-haram-debug.apk.sha256 update.json --clobber
+
+      - name: Publish update to the public releases repo (only when the owner configured it)
+        if: ${{ vars.RELEASES_REPO != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          PUBLIC_REPO: ${{ vars.RELEASES_REPO }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_REPO_TOKEN secret missing; skipping public publish"; exit 0; fi
+          cp ashgan-haram-debug.apk "ashgan-haram-${VERSION_CODE}.apk"
+          gh release create "v${VERSION_CODE}" --repo "$PUBLIC_REPO" --title "عاشقان حرم ${{ steps.apk.outputs.vn }}" \
+            --notes "Automatic build from ${GITHUB_SHA}. SHA-256 ${{ steps.apk.outputs.sha }}" --latest \
+            "ashgan-haram-${VERSION_CODE}.apk" update.json
