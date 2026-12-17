@@ -1,0 +1,172 @@
+package ir.ashganharam.app.ui.components
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import ir.ashganharam.app.ui.theme.Ash
+import ir.ashganharam.app.ui.theme.LocalReduceMotion
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
+val LocalAnimScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** Shared-element hero between screens; disabled when reduce motion is on. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedHero(key: String): Modifier {
+    val shared = LocalSharedScope.current ?: return this
+    val anim = LocalAnimScope.current ?: return this
+    if (LocalReduceMotion.current) return this
+    val state = with(shared) { rememberSharedContentState(key) }
+    return with(shared) { this@sharedHero.sharedElement(state, anim) }
+}
+
+/** Slight scale-down while pressed. */
+@Composable
+fun Modifier.pressable(onClick: () -> Unit, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp)): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val reduce = LocalReduceMotion.current
+    val s by animateFloatAsState(if (pressed && !reduce) 0.94f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "press")
+    return this
+        .graphicsLayer { scaleX = s; scaleY = s }
+        .clip(shape)
+        .clickable(interactionSource = source, indication = ripple(color = Ash.Gold), onClick = onClick)
+}
+
+/** Fade + rise on first appearance, staggered by index. */
+@Composable
+fun Modifier.enterStagger(index: Int): Modifier {
+    val reduce = LocalReduceMotion.current
+    val a = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduce) { delay(40L * index); a.animateTo(1f, tween(380)) }
+    }
+    return graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 36f }
+}
+
+@Composable
+fun Icon3D(res: Int, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+    Image(painterResource(res), contentDescription = null, modifier = modifier.size(size))
+}
+
+@Composable
+fun ScreenScaffold(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxSize().background(Ash.Bg)) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(60.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت", tint = Ash.Cream) }
+            } else Spacer(Modifier.width(12.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Ash.Cream, modifier = Modifier.weight(1f))
+            actions()
+        }
+        content()
+    }
+}
+
+@Composable
+fun AshCard(modifier: Modifier = Modifier, borderColor: Color = Ash.Border, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = modifier, shape = RoundedCornerShape(22.dp), color = Ash.Surface,
+        border = BorderStroke(1.dp, borderColor),
+    ) { Column(Modifier.padding(16.dp), content = content) }
+}
+
+@Composable
+fun Pill(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f)).border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    ) { Text(text, color = color, style = MaterialTheme.typography.labelMedium) }
+}
+
+@Composable
+fun InfoBanner(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.12f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun EmptyState(icon: Int, title: String, body: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon3D(icon, 72.dp)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Ash.Cream, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Ash.Muted, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun GoldButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Ash.Gold, textColor: Color = Color(0xFF1A1206)) {
+    Box(
+        modifier.then(if (enabled) Modifier.pressable(onClick, RoundedCornerShape(50)) else Modifier)
+            .clip(RoundedCornerShape(50))
+            .background(if (enabled) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(color, if (color == Ash.Gold) Ash.GoldLight else color.copy(alpha = 0.85f)))
+                        else androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Ash.Elevated, Ash.Elevated)))
+            .padding(horizontal = 26.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) textColor else Ash.Muted, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.graphicsLayer { })
+    }
+}

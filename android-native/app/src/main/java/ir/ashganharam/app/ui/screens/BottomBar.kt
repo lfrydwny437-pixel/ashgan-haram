@@ -1,0 +1,80 @@
+package ir.ashganharam.app.ui.screens
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import ir.ashganharam.app.ui.Route
+import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.theme.Ash
+import ir.ashganharam.app.ui.theme.LocalReduceMotion
+
+private data class Tab(val route: Route, val label: String, val icon: ImageVector)
+
+@Composable
+fun BottomBar(current: Route, onSelect: (Route) -> Unit, modifier: Modifier = Modifier) {
+    val tabs = listOf(
+        Tab(Route.Home, "خانه", Icons.Filled.Home),
+        Tab(Route.MapR(), "نقشه", Icons.Filled.LocationOn),
+        Tab(Route.Services, "خدمات", Icons.Filled.Menu),
+        Tab(Route.Quran, "قرآن", Icons.Filled.Star),
+        Tab(Route.Profile, "پروفایل", Icons.Filled.Person),
+    )
+    Row(
+        modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(Ash.Surface)
+            .border(1.dp, Ash.Border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .navigationBarsPadding()
+            .height(76.dp)
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { t ->
+            val selected = t.route == current
+            val reduce = LocalReduceMotion.current
+            val bgAlpha by animateFloatAsState(if (selected) 1f else 0f, label = "tabbg")
+            val tint by animateColorAsState(if (selected) Ash.GoldLight else Ash.Muted, label = "tint")
+            Column(
+                Modifier.weight(1f).pressable({ onSelect(t.route) }, RoundedCornerShape(18.dp)).padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(48.dp, 32.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp, 32.dp).graphicsLayer { alpha = bgAlpha; if (!reduce) { scaleX = 0.6f + 0.4f * bgAlpha } }
+                        .clip(CircleShape).background(Ash.Gold.copy(alpha = 0.22f)))
+                    Icon(t.icon, contentDescription = t.label, tint = tint)
+                }
+                Text(t.label, color = tint, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}

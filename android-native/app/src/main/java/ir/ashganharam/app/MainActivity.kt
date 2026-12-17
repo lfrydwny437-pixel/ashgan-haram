@@ -1,22 +1,25 @@
 package ir.ashganharam.app
 
-import android.app.Activity
 import android.os.Bundle
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ashganharam.app.ui.AppRoot
+import ir.ashganharam.app.ui.theme.AshganTheme
 
-/**
- * Minimal native shell. Product UI is intentionally not duplicated here:
- * the Lovable preview remains the design reference until native screens are ported.
- */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val message = TextView(this).apply {
-            text = "عاشقان حرم\nهستهٔ بومی در حال آماده‌سازی است"
-            textSize = 20f
-            textAlignment = TextView.TEXT_ALIGNMENT_CENTER
-            setPadding(32, 32, 32, 32)
+        enableEdgeToEdge()
+        val app = application as AshganApplication
+        setContent {
+            val scale by app.settings.textScale.collectAsStateWithLifecycle()
+            val reduce by app.settings.reduceMotion.collectAsStateWithLifecycle()
+            AshganTheme(textScale = scale, reduceMotion = reduce) {
+                AppRoot(app)
+            }
         }
-        setContentView(message)
     }
 }

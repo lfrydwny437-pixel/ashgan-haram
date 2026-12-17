@@ -1,6 +1,9 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
 
@@ -11,42 +14,77 @@ android {
     defaultConfig {
         applicationId = "ir.ashganharam.app"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0-preview"
+        vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        // Shared, NON-SECRET debug key (password "android") so that each CI preview
+        // APK installs over the previous one. Never use it for a store release.
+        getByName("debug") {
+            storeFile = file("debug-shared.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        release {
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 
-    // Reuse reviewed repository datasets; no second Quran/adhkar copy.
+    buildFeatures { compose = true }
+
+    androidResources {
+        // The map package is copied to internal storage with byte-accurate progress.
+        noCompress += listOf("mbtiles")
+    }
+
+    packaging {
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
+
+    // Reuse the reviewed repository datasets; no second Quran/adhkar copy.
     sourceSets.getByName("main").assets.srcDir(file("../../assets/islamic"))
+    sourceSets.getByName("main").assets.srcDir(file("../../assets/data"))
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 
-    // Persistent offline storage and scheduled retry work.
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.animation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.core)
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.androidx.work.runtime.ktx)
 
-    // Camera and QR: CameraX + ML Kit barcode scanner.
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.google.mlkit.barcode)
-
-    // Mapsforge renderer only; actual offline map files/route graph are separate data.
-    implementation(libs.mapsforge.map.android)
-    implementation(libs.mapsforge.map)
-
-    // ZXing is catalogued as a fallback; do not package both QR engines by default.
-    // implementation(libs.zxing.core)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.maplibre.android)
+    implementation(libs.play.services.nearby)
 }
