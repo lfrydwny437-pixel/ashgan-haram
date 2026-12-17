@@ -8,8 +8,10 @@ Fully offline: no backend, no login, no API keys, no paid services. Branch: `app
 cd android-native
 ./gradlew assembleDebug        # JDK 17 + Android SDK (platform 36)
 ```
-CI: `.github/workflows/android-apk.yml` builds on every push to `app/compose-v1` (and manual dispatch), uploads the
-artifact `ashgan-haram-debug-apk`, and refreshes the prerelease `v1-preview` with `ashgan-haram-debug.apk`.
+CI: `.github/workflows/android-apk.yml` runs the unit tests and builds on every push to `app/compose-v1` (and manual dispatch).
+`ashgan-haram-debug.apk` on the prerelease `v1-preview` is now the **preview** build type (R8 + resource shrinking, not debuggable,
+signed with the shared debug key, versionCode = run number × 100); `ashgan-haram-debug-unminified.apk` is the plain debug build and
+`update.json` the auto-update manifest. Unit tests: `./gradlew testDebugUnitTest`. Full change log and status: `DIAGNOSTIC_REPORT_FA.md`.
 The debug key `app/debug-shared.keystore` is a public, non-secret debug key (password `android`) so each preview
 installs over the previous one. Never use it for a store release.
 

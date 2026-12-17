@@ -41,3 +41,23 @@ midpoint 32.6168,44.0341; Imam Ali (Najaf) 31.9958,44.3146.
 `docs/map-preview-karbala-z15.png` was rendered offline in the build sandbox with MapLibre Native (Node binding) from the
 bundled style, glyphs, sprites and tiles, with the three Karbala pins added the same way the app does. Arabic/Persian
 labels shape correctly. This is a renderer check, not a screenshot from a phone.
+
+## Camera limits (since 1.1)
+The camera target is limited to 31.75,43.75 → 32.85,44.65 (min zoom 8, max 18.5) and the map always opens on Karbala.
+A GPS fix outside that box is never followed; the map shows «شما خارج از محدودهٔ نقشهٔ آفلاین هستید» with a «رفتن به کربلا» button.
+The MBTiles metadata has `maxzoom 14`, so MapLibre over-zooms z14 tiles. Render check at z12–z17 (Karbala) and z15/z17 (Najaf):
+`docs/map-zoom-check-z12-z17.png` (MapLibre Native/Node, same tiles, style, glyphs and sprites as the app; source min/max zoom taken from
+the MBTiles metadata exactly as the Android `mbtiles://` source does). Every requested tile was served; none missing.
+
+## Pedestrian routing graph — `app/src/main/assets/routing/ped-graph-v1.bin` (5.9 MB, ~2.6 MB compressed in the APK)
+Built by `tools/build_ped_graph.py` (pyosmium) from `data/iraq/raw/iraq-261201.osm.pbf` for bbox 43.8,31.8 → 44.6,32.8.
+- Ways: highway = footway, pedestrian, path, steps, living_street, corridor, cycleway, residential, service, unclassified, track, road,
+  tertiary(+link), secondary(+link), primary(+link), trunk(+link). Motorways, construction/proposed and foot=no / access=private
+  (unless foot=yes) are excluded. Ways are split at junctions and simplified (Douglas–Peucker, 2.5 m); components < 30 nodes dropped.
+- Result: 184,334 nodes, 460,082 directed edges. sha256 `967de62481b72e047aacf5905d8942215f886499851defb9f263ae4634a7a914`.
+- Format "AHRG" v1 (little-endian): header (magic, version, N, E, bbox) + latE6[N] + lonE6[N] + CSR firstEdge[N+1] + target[E] +
+  packed[E] = (class << 24) | length in dm. Class → walking cost factor 1.0–1.3 (footways preferred slightly over big roads).
+- The device runs A* (straight-line heuristic, admissible because factors ≥ 1). Husayn → Abbas shrine: 359 m. Imam Ali (Najaf) →
+  Imam Husayn (Karbala): 79.6 km along the Najaf–Karbala road (`docs/route-najaf-karbala-z9.png`). Walking time uses 4.5 km/h.
+- Known gaps: the Bayn al-Haramayn plaza is an area in OSM, not a walkable line, so routes there follow the surrounding streets;
+  routes are OSM data, not verified on the ground.

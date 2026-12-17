@@ -16,6 +16,12 @@
 | kotlinx-coroutines-android | 1.10.2 | کارهای پس‌زمینه |
 | MapLibre Native Android | 11.13.5 | نقشهٔ برداری آفلاین (MBTiles) |
 | play-services-nearby | 19.3.0 | شبکهٔ آفلاین (Nearby Connections) |
+| tink-android | 1.24.0 | X25519 و HKDF برای رمزنگاری سرتاسری کاروان‌ها (Apache-2.0) |
+| zxing core | 3.5.4 | ساخت QR کد ورود کاروان (Apache-2.0) |
+| profileinstaller | 1.4.1 | نصب baseline profile برای اجرای سریع‌تر در نصب دستی APK |
+| work-runtime-ktx | 2.10.5 | بررسی و دریافت خودکار نسخهٔ جدید (فقط وقتی کاربر روشن کند) |
+| junit (فقط تست) | 4.13.2 | تست‌های واحد |
+| org.json (فقط تست) | 20240303 | اجرای org.json واقعی در تست‌های JVM |
 
 ## حذف‌شده نسبت به اسکلت قبلی
 - Mapsforge: با MapLibre جایگزین شد (دادهٔ نقشه MBTiles/Shortbread است).
