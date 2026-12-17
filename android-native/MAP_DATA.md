@@ -36,3 +36,8 @@ is still empty and the app says so.
 ## Shrine pins
 Coordinates given by the project owner: Imam Husayn 32.6164,44.0324; al-Abbas 32.6172,44.0358; Bayn al-Haramayn = their
 midpoint 32.6168,44.0341; Imam Ali (Najaf) 31.9958,44.3146.
+
+## Render check
+`docs/map-preview-karbala-z15.png` was rendered offline in the build sandbox with MapLibre Native (Node binding) from the
+bundled style, glyphs, sprites and tiles, with the three Karbala pins added the same way the app does. Arabic/Persian
+labels shape correctly. This is a renderer check, not a screenshot from a phone.

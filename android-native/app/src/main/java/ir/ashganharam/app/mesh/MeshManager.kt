@@ -87,8 +87,9 @@ class MeshManager(private val context: Context, private val db: MeshDatabase) {
     private val pending = ConcurrentHashMap.newKeySet<String>()
     private val outgoing = ConcurrentHashMap<Long, String>()     // payloadId -> messageId
 
-    val chat get() = dao.chat()
-    val sos get() = dao.sos()
+    // Single Flow instances so Compose collectors are not restarted on every recomposition.
+    val chat by lazy { dao.chat() }
+    val sos by lazy { dao.sos() }
 
     fun hasPermissions(): Boolean = requiredPermissions().all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
