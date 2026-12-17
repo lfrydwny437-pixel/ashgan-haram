@@ -5,9 +5,9 @@
 ## خلاصهٔ وضعیت ساخت
 | مورد | نتیجه |
 |---|---|
-| اجرای GitHub Actions | __RUN_URL__ — وضعیت: **__RUN_STATUS__** |
-| APK اصلی (همان لینک قبلی) | https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/v1-preview/ashgan-haram-debug.apk — حجم __APK_SIZE__ — versionCode __VC__ |
-| APK بدون R8 (برای مقایسه) | `ashgan-haram-debug-unminified.apk` روی همان پیش‌انتشار — حجم __APK2_SIZE__ |
+| اجرای GitHub Actions | https://github.com/lfrydwny437-pixel/ashgan-haram/actions/runs/50049533744 (اجرای شمارهٔ ۶؛ اجرای ۵ برای کد همین نسخه هم سبز بود: https://github.com/lfrydwny437-pixel/ashgan-haram/actions/runs/50047582572) — وضعیت: **سبز (success)؛ تست‌ها، ساخت preview با R8، ساخت debug و به‌روزرسانی پیش‌انتشار همه موفق. مرحلهٔ «انتشار در مخزن عمومی» عمداً رد شد چون هنوز تنظیم نشده** |
+| APK اصلی (همان لینک قبلی) | https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/v1-preview/ashgan-haram-debug.apk — حجم ۴۶٬۶۴۴٬۱۰۲ بایت (حدود ۴۴٫۵ مگابایت) — versionCode ۶۰۰ (نسخهٔ 1.1.600-preview؛ debuggable نیست؛ baseline profile داخل APK بررسی شد) |
+| APK بدون R8 (برای مقایسه) | `ashgan-haram-debug-unminified.apk` روی همان پیش‌انتشار — حجم ۵۹٬۷۷۱٬۱۹۸ بایت (حدود ۵۷ مگابایت) — R8 حدود ۲۲٪ از حجم کم کرد |
 | فایل به‌روزرسانی | `update.json` روی همان پیش‌انتشار (چون مخزن خصوصی است، گوشی بدون ورود نمی‌تواند آن را بخواند — بخش ۹) |
 | تست‌های واحد | ۳۰ تست، همه موفق (روی سندباکس و در CI): مسیریابی ۶، SOS ۱۴، کاروان ۷، موکب ۱، فایل به‌روزرسانی ۲ |
 
