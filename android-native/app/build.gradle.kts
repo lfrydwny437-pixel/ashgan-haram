@@ -14,22 +14,25 @@ android {
 
     defaultConfig {
         applicationId = "ir.ashganharam.app"
-        minSdk = 24
+        minSdk = 21  // Android 5.0+: every feature works or degrades gracefully (see DIAGNOSTIC_REPORT_FA.md)
         targetSdk = 35
         // CI passes VERSION_CODE (github.run_number + 100) so every pushed build is a strictly newer update.
         val vc = (System.getenv("VERSION_CODE") ?: project.findProperty("versionCodeOverride")?.toString())?.toIntOrNull() ?: 2
         versionCode = vc
-        versionName = "1.2.$vc-preview"
+        versionName = "1.3.$vc"
+        multiDexEnabled = true  // native multidex on API 21+ (ART); no support library needed
+        // Build channel shown in Settings → About and diagnostics.
+        buildConfigField("String", "CHANNEL", "\"" + (System.getenv("BUILD_CHANNEL") ?: "local") + "\"")
         // Public, unauthenticated URL of the update manifest (update.json). Empty = auto-update not configured.
         // Set it with the repository variable UPDATE_MANIFEST_URL (see DIAGNOSTIC_REPORT_FA.md). Never put a token here.
-        val manifestUrl = System.getenv("UPDATE_MANIFEST_URL") ?: project.findProperty("updateManifestUrl")?.toString() ?: ""
+        // Default: the stable "latest" release of this (public) repository. Overridable with UPDATE_MANIFEST_URL.
+        val defaultManifest = "https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/latest/update.json"
+        val manifestUrl = (System.getenv("UPDATE_MANIFEST_URL") ?: project.findProperty("updateManifestUrl")?.toString()).orEmpty().ifBlank { defaultManifest }
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"" + manifestUrl.replace("\"", "") + "\"")
         vectorDrawables { useSupportLibrary = true }
         // UI languages: Persian (default), Arabic, English. Drops the other locales AppCompat/Play libraries ship.
         @Suppress("DEPRECATION")
         resourceConfigurations += listOf("fa", "ar", "en")
-        // Real phones only (keeps the APK ~27 MB smaller; x86 emulators are not packaged).
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -75,7 +78,19 @@ android {
         }
     }
 
+    // One universal APK (all four ABIs) plus one smaller APK per ABI; the in-app updater downloads the split that
+    // matches the phone. All of them share one versionCode, so any of them updates any other in place.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -83,6 +98,13 @@ android {
     buildFeatures { compose = true; buildConfig = true }
 
     testOptions { unitTests.isReturnDefaultValues = true }
+
+    // minSdk 21 guard: `./gradlew lintDebug` reports any call to an API newer than the phone supports.
+    lint {
+        checkOnly += setOf("NewApi", "InlinedApi", "ObsoleteSdkInt")
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
 
     androidResources {
         // The map package is copied to internal storage with byte-accurate progress.
@@ -164,6 +186,9 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.mlkit.barcode)          // bundled model: QR scanning works fully offline
     implementation(libs.androidx.metrics.performance)
+
+    implementation(libs.androidx.exifinterface)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")

@@ -24,6 +24,26 @@ object MeshIdentity {
 
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
+    @Volatile private var appContext: android.content.Context? = null
+    fun init(c: android.content.Context) { appContext = c.applicationContext }
+
+    /** Android 5.0–5.1: KeyGenParameterSpec does not exist; a software P-256 key in app-private storage is used. */
+    private val legacyPair: java.security.KeyPair by lazy {
+        val p = (appContext ?: error("MeshIdentity.init not called")).getSharedPreferences("ashgan_identity_legacy", android.content.Context.MODE_PRIVATE)
+        val kf = KeyFactory.getInstance("EC")
+        val priv = p.getString("priv", null); val pub = p.getString("pub", null)
+        if (priv != null && pub != null) runCatching {
+            return@lazy java.security.KeyPair(
+                kf.generatePublic(X509EncodedKeySpec(Base64.decode(pub, Base64.NO_WRAP))),
+                kf.generatePrivate(java.security.spec.PKCS8EncodedKeySpec(Base64.decode(priv, Base64.NO_WRAP))))
+        }
+        val kpg = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
+        kpg.generateKeyPair().also { kp ->
+            p.edit().putString("priv", Base64.encodeToString(kp.private.encoded, Base64.NO_WRAP))
+                .putString("pub", Base64.encodeToString(kp.public.encoded, Base64.NO_WRAP)).commit()
+        }
+    }
+    @androidx.annotation.RequiresApi(23)
     private fun ensureKey() {
         val ks = keyStore()
         if (ks.containsAlias(ALIAS)) return
@@ -37,8 +57,14 @@ object MeshIdentity {
         kpg.generateKeyPair()
     }
 
-    private fun privateKey(): PrivateKey { ensureKey(); return keyStore().getKey(ALIAS, null) as PrivateKey }
-    private fun publicKey(): PublicKey { ensureKey(); return keyStore().getCertificate(ALIAS).publicKey }
+    private fun privateKey(): PrivateKey {
+        if (android.os.Build.VERSION.SDK_INT < 23) return legacyPair.private
+        ensureKey(); return keyStore().getKey(ALIAS, null) as PrivateKey
+    }
+    private fun publicKey(): PublicKey {
+        if (android.os.Build.VERSION.SDK_INT < 23) return legacyPair.public
+        ensureKey(); return keyStore().getCertificate(ALIAS).publicKey
+    }
 
     val senderKeyId: String by lazy { b64url(publicKey().encoded) }
 

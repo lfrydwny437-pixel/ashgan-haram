@@ -12,8 +12,9 @@ import ir.ashganharam.app.core.AppSettings
  */
 object LanguageManager {
     fun systemTags(): List<String> {
-        val ll = Resources.getSystem().configuration.locales
-        return (0 until ll.size()).map { ll[it].toLanguageTag() }
+        // ConfigurationCompat: LocaleList on Android 7+, the single Configuration.locale on Android 5–6.
+        val ll = androidx.core.os.ConfigurationCompat.getLocales(Resources.getSystem().configuration)
+        return (0 until ll.size()).mapNotNull { ll[it]?.toLanguageTag() }
     }
 
     fun currentChoice(settings: AppSettings): LangChoice {

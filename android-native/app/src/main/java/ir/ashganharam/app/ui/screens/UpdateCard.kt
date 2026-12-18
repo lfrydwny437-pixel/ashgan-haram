@@ -70,12 +70,19 @@ fun UpdateCard() {
             is UpdateManager.Status.Checking -> Text(tr("در حال بررسی...", "جارٍ التحقق...", "Checking..."), color = Ash.Muted)
             is UpdateManager.Status.UpToDate -> Text(tr("برنامه به‌روز است (", "التطبيق محدَّث (", "The app is up to date (") + timeFa(s.atMs) + ")", color = Ash.Green)
             is UpdateManager.Status.Downloading -> Column {
-                Text(tr("در حال دریافت نسخهٔ ", "جارٍ تنزيل الإصدار ", "Downloading version ") + s.versionName, color = Ash.Cream)
+                Text(tr("در حال دریافت نسخهٔ ", "جارٍ تنزيل الإصدار ", "Downloading version ") + s.versionName + " — " + (s.fraction * 100).toInt() + "%", color = Ash.Cream)
                 LinearProgressIndicator(progress = { s.fraction }, color = Ash.Gold, trackColor = Ash.Elevated, modifier = Modifier.fillMaxWidth())
             }
             is UpdateManager.Status.ReadyToInstall -> Text(tr("نسخهٔ ", "الإصدار ", "Version ") + s.versionName + tr(" آماده است. ", " جاهز. ", " is ready. ") + s.changelog, color = Ash.GoldLight)
             is UpdateManager.Status.Installing -> Text(tr("در حال نصب نسخهٔ ", "جارٍ تثبيت الإصدار ", "Installing version ") + s.versionName + "...", color = Ash.Cream)
             is UpdateManager.Status.Failed -> InfoBanner(s.messageFa, Ash.Red)
+            is UpdateManager.Status.SourceNotPublic -> InfoBanner(tr("منبع به‌روزرسانی تنظیم شده ولی هنوز در دسترس عموم نیست (مخزن پروژه هنوز عمومی نشده). به محض عمومی شدن، به‌روزرسانی خودکار کار می‌کند؛ لازم نیست کاری بکنید.", "مصدر التحديث مضبوط لكنه غير متاح للعموم بعد (مستودع المشروع لم يصبح عامًا). سيعمل التحديث التلقائي فور ذلك دون أي إجراء منك.", "The update source is set but not public yet (the project repository is still private). Automatic updates start working as soon as it is public; nothing to do on your side."))
+            is UpdateManager.Status.WaitingForWifi -> Column {
+                Text(tr("نسخهٔ ", "الإصدار ", "Version ") + s.versionName + tr(" آماده است (", " متاح (", " is available (") + UpdateManager.mb(s.sizeBytes) +
+                    tr("). با وصل شدن به Wi‑Fi خودکار دریافت می‌شود.", "). سيُنزَّل تلقائيًا عند الاتصال بالواي فاي.", "). It downloads automatically on Wi-Fi."), color = Ash.GoldLight)
+                Spacer(Modifier.height(6.dp))
+                GoldButton(tr("دریافت الان با اینترنت همراه", "تنزيل الآن عبر بيانات الجوال", "Download now on mobile data"), { UpdateManager.checkNow(context, allowMetered = true) }, color = Ash.Elevated, textColor = Ash.Cream)
+            }
             UpdateManager.Status.NotConfigured -> {}
             UpdateManager.Status.Idle -> {}
         }

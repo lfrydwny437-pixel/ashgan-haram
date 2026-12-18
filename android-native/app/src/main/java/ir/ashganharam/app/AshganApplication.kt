@@ -15,7 +15,10 @@ class AshganApplication : Application() {
     lateinit var settings: AppSettings; private set
     lateinit var content: ContentRepository; private set
     lateinit var profile: ProfileStore; private set
-    lateinit var perf: PerfConfig; private set
+    lateinit var perfState: kotlinx.coroutines.flow.MutableStateFlow<PerfConfig>; private set
+    /** Effective graphics tier (auto-detected or the user's override). */
+    val perf: PerfConfig get() = perfState.value
+    fun setPerfChoice(choice: String) { PerfConfig.setChoice(this, choice); perfState.value = PerfConfig.detect(this) }
     val meshDb: MeshDatabase by lazy { MeshDatabase.create(this) }
     val mesh: MeshManager by lazy {
         MeshManager(this, meshDb, profile).also { m -> m.freshLocation = { ir.ashganharam.app.core.LocationHelper.current(this, 8000) }
@@ -28,12 +31,17 @@ class AshganApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ir.ashganharam.app.core.LocalVault.init(this)
+        ir.ashganharam.app.mesh.MeshIdentity.init(this)
         settings = AppSettings(this)
         content = ContentRepository(this)
         profile = ProfileStore(this)
-        perf = PerfConfig.detect(this)
+        perfState = kotlinx.coroutines.flow.MutableStateFlow(PerfConfig.detect(this))
         // Fully offline: no API key, no tile server. The style points at local assets and the copied MBTiles.
         MapLibre.getInstance(this)
-        runCatching { ir.ashganharam.app.update.UpdateManager.schedule(this) }
+        runCatching {
+            ir.ashganharam.app.update.UpdateManager.schedule(this)
+            ir.ashganharam.app.update.UpdateManager.watchConnectivity(this)   // check as soon as internet appears
+        }
     }
 }

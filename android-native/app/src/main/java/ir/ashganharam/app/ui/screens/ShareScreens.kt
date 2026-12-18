@@ -9,6 +9,10 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.core.app.ActivityCompat
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -78,6 +82,28 @@ import java.util.concurrent.Executors
 
 const val CARAVAN_QR_PREFIX = "ASHGAN-CARAVAN:"
 
+private fun android.content.Context.findActivityOrNull(): android.app.Activity? {
+    var c: android.content.Context? = this
+    while (c is android.content.ContextWrapper) { if (c is android.app.Activity) return c; c = c.baseContext }
+    return null
+}
+
+/** Decodes a QR from a picked picture with the bundled (offline) ML Kit model. Large photos are downsampled first. */
+object QrFromImage {
+    fun decode(c: android.content.Context, uri: Uri, done: (String?) -> Unit) {
+        val main = ContextCompat.getMainExecutor(c)
+        Executors.newSingleThreadExecutor().execute {
+            val bmp = ir.ashganharam.app.core.ImageUtils.decodeUri(c, uri, 1600)
+            if (bmp == null) { main.execute { done(null) }; return@execute }
+            val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+            scanner.process(InputImage.fromBitmap(bmp, 0))
+                .addOnSuccessListener { codes -> main.execute { done(codes.firstNotNullOfOrNull { it.rawValue }) } }
+                .addOnFailureListener { main.execute { done(null) } }
+                .addOnCompleteListener { scanner.close() }
+        }
+    }
+}
+
 /** Scan the caravan leader's QR (CameraX + bundled ML Kit model: fully offline) and send the join request. */
 @Composable
 fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
@@ -87,8 +113,18 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var result by remember { mutableStateOf<String?>(null) }
     var handled by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
+    // Permission flow: explain first, ask on tap; after "don't ask again" offer the app's settings page instead.
+    val activity = remember(context) { context.findActivityOrNull() }
+    var deniedForever by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        deniedForever = !ok && activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+    }
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (granted) deniedForever = false
+    }
+    var decoding by remember { mutableStateOf(false) }
 
     fun onCode(raw: String) {
         if (handled) return
@@ -103,11 +139,44 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
         }
     }
 
+    // QR from a photo (screenshot sent by the leader, or a picture of the code): system Photo Picker (backported on old
+    // Android through Google Play services / the document picker), so no storage permission is needed. Decoded offline.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        decoding = true
+        QrFromImage.decode(context, uri) { value ->
+            decoding = false
+            if (value == null) result = tr("در این تصویر QR پیدا نشد. تصویر واضح‌تر یا بزرگ‌تری انتخاب کنید.", "لم يُعثر على رمز QR في هذه الصورة. اختر صورة أوضح أو أكبر.", "No QR code found in this picture. Pick a clearer or larger one.")
+            else onCode(value)
+        }
+    }
+    fun pickFromGallery() = runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        .onFailure { result = tr("گالری باز نشد.", "تعذّر فتح المعرض.", "Could not open the gallery.") }
+
     ScreenScaffold(tr("اسکن QR کاروان", "مسح رمز القافلة", "Scan caravan QR"), onBack) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!granted) {
-                InfoBanner(tr("برای اسکن، اجازهٔ دوربین لازم است. تصویر از گوشی خارج نمی‌شود.", "يلزم إذن الكاميرا للمسح. لا تغادر الصورة الهاتف.", "Camera permission is needed to scan. Images never leave the phone."))
-                GoldButton(tr("اجازه دادن", "السماح", "Allow"), { launcher.launch(Manifest.permission.CAMERA) })
+                AshCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon3D(R.drawable.ic3d_shield, 36.dp); Spacer(Modifier.size(10.dp))
+                        Text(tr("چرا دوربین؟", "لماذا الكاميرا؟", "Why the camera?"), color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(tr("فقط برای خواندن QR کاروان از صفحهٔ گوشی مدیر کاروان. هیچ عکسی ذخیره یا از گوشی خارج نمی‌شود و همه‌چیز بدون اینترنت انجام می‌شود. اگر نمی‌خواهید، می‌توانید عکسِ QR را از گالری انتخاب کنید.",
+                        "فقط لقراءة رمز القافلة من شاشة هاتف القائد. لا تُحفظ أي صورة ولا تغادر الهاتف، وكل شيء دون إنترنت. يمكنك بدلًا من ذلك اختيار صورة الرمز من المعرض.",
+                        "Only to read the caravan QR from the leader's screen. No picture is stored or leaves the phone, and it all works offline. You can pick a photo of the QR from the gallery instead."),
+                        color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(10.dp))
+                    if (deniedForever) {
+                        InfoBanner(tr("اجازهٔ دوربین قبلاً رد شده و اندروید دیگر نمی‌پرسد. از تنظیمات برنامه «دوربین» را روشن کنید.", "رُفض إذن الكاميرا سابقًا ولن يسأل أندرويد مجددًا. فعّل «الكاميرا» من إعدادات التطبيق.", "Camera permission was denied and Android will not ask again. Turn on «Camera» in the app's settings."), Ash.Red)
+                        Spacer(Modifier.height(8.dp))
+                        GoldButton(tr("باز کردن تنظیمات برنامه", "فتح إعدادات التطبيق", "Open app settings"), {
+                            runCatching { settingsLauncher.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
+                        }, Modifier.fillMaxWidth())
+                    } else {
+                        GoldButton(tr("اجازهٔ دوربین", "السماح بالكاميرا", "Allow camera"), { launcher.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth())
+                    }
+                }
             } else {
                 Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(28.dp)).border(2.dp, Ash.Gold, RoundedCornerShape(28.dp))) {
                     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -142,6 +211,8 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                 Text(tr("QR را از صفحهٔ «اعضا و کد» در گوشی مدیر کاروان اسکن کنید.", "امسح الرمز من صفحة «الأعضاء والرمز» على هاتف القائد.", "Scan the QR on the leader's \"Members & code\" page."),
                     color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
             }
+            GoldButton(if (decoding) tr("در حال خواندن تصویر...", "جارٍ قراءة الصورة...", "Reading the picture...") else tr("انتخاب عکس QR از گالری", "اختيار صورة الرمز من المعرض", "Pick a QR photo from the gallery"),
+                { pickFromGallery() }, Modifier.fillMaxWidth(), enabled = !decoding, color = Ash.Elevated, textColor = Ash.Cream)
             result?.let { InfoBanner(it) }
             if (handled) GoldButton(tr("رفتن به کاروان‌ها", "إلى القوافل", "Go to caravans"), { nav.go(Route.Caravans) }, Modifier.fillMaxWidth())
         }

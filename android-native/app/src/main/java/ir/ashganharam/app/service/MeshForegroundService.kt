@@ -63,7 +63,7 @@ class MeshForegroundService : Service() {
         watch?.cancel()
         watch = scope.launch {
             app.mesh.state.collectLatest { st ->
-                val nm = getSystemService(NotificationManager::class.java)
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 runCatching { nm.notify(Notifications.ID_SERVICE, buildNotification(st.connectedCount)) }
             }
         }
@@ -115,7 +115,8 @@ class MeshForegroundService : Service() {
 
         @android.annotation.SuppressLint("BatteryLife")
         fun batteryOptimizationIntent(c: Context): Intent =
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.packageName))
+            if (Build.VERSION.SDK_INT >= 23) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.packageName))
+            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
     }
 }
 

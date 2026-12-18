@@ -22,11 +22,19 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         PerfMonitor.attach(this)
         app.pendingIntentRoute = intent?.getStringExtra(EXTRA_ROUTE)
+        if (savedInstanceState == null && ir.ashganharam.app.core.PerfConfig.shouldAnnounce(this)) {
+            // One-time hint on first run: which graphics tier this phone got (changeable in Settings).
+            val p = app.perf
+            android.widget.Toast.makeText(this, ir.ashganharam.app.core.i18n.tr("گوشی شما: ", "هاتفك: ", "Your phone: ") + DeviceInfo.model() +
+                ir.ashganharam.app.core.i18n.tr(" — حالت ", " — وضع ", " — ") + DeviceInfo.tierLabel(p.tier) +
+                ir.ashganharam.app.core.i18n.tr(" فعال شد", " مُفعَّل", " mode on"), android.widget.Toast.LENGTH_LONG).show()
+        }
         setContent {
+            val perf by app.perfState.collectAsStateWithLifecycle()
             val scale by app.settings.textScale.collectAsStateWithLifecycle()
             val reduce by app.settings.reduceMotion.collectAsStateWithLifecycle()
             val amoled by app.settings.flag(Keys.THEME_AMOLED, false).collectAsStateWithLifecycle()
-            androidx.compose.runtime.CompositionLocalProvider(ir.ashganharam.app.core.LocalPerf provides app.perf) {
+            androidx.compose.runtime.CompositionLocalProvider(ir.ashganharam.app.core.LocalPerf provides perf) {
                 AshganTheme(textScale = scale, reduceMotion = reduce, amoled = amoled) {
                     AppRoot(app)
                 }

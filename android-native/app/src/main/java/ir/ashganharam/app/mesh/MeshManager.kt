@@ -128,7 +128,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     private val localName: String by lazy { "AH1-" + MeshIdentity.fingerprint }
     private val found = ConcurrentHashMap<String, String>()      // endpointId -> name
     private val connected = ConcurrentHashMap<String, String>()  // endpointId -> name
-    private val pending = ConcurrentHashMap.newKeySet<String>()
+    private val pending = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())  // newKeySet() needs API 24
     private val outgoing = ConcurrentHashMap<Long, String>()     // payloadId -> messageId
     private var startJob: Job? = null
     private var receiverRegistered = false
