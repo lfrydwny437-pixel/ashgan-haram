@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,10 +69,10 @@ fun categoryIcon(id: String): Int = when (id) {
 fun ServicesScreen(app: AshganApplication, nav: Navigator) {
     val counts = remember { app.content.servicePoints.groupingBy { it.category }.eachCount() }
     val cats = remember { app.content.categories.sortedByDescending { counts[it.id] ?: 0 } }
-    ScreenScaffold("خدمات", null) {
+    ScreenScaffold(tr("خدمات", "الخدمات", "Services"), null) {
         LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(2) }) {
-                InfoBanner(Geo.faDigits("${app.content.servicePoints.size}") + " نقطهٔ خدمات واقعی از OpenStreetMap در محدودهٔ کربلا و نجف. این داده‌ها روی زمین تأیید نشده‌اند و موکب‌های فصلی را شامل نمی‌شوند.")
+                InfoBanner(Geo.faDigits("${app.content.servicePoints.size}") + tr(" نقطهٔ خدمات واقعی از OpenStreetMap در سراسر عراق. این داده‌ها روی زمین تأیید نشده‌اند و موکب‌های فصلی را شامل نمی‌شوند.", " نقطة خدمة حقيقية من OpenStreetMap في كل العراق. هذه البيانات غير موثَّقة ميدانيًا ولا تشمل المواكب الموسمية.", " real service points from OpenStreetMap across Iraq. Not verified on the ground and without seasonal mawkibs."))
             }
             itemsIndexed(cats) { i, c ->
                 val n = counts[c.id] ?: 0
@@ -80,8 +82,8 @@ fun ServicesScreen(app: AshganApplication, nav: Navigator) {
                 ) {
                     Icon3D(categoryIcon(c.id), 40.dp)
                     Spacer(Modifier.height(8.dp))
-                    Text(c.labelFa, color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
-                    Text(if (n > 0) Geo.faDigits("$n") + " مورد" else "هنوز داده‌ای ندارد", color = if (n > 0) Ash.GoldLight else Ash.Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(app.content.categoryLabel(c.id), color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
+                    Text(if (n > 0) Geo.faDigits("$n") + tr(" مورد", " عنصر", " items") else tr("هنوز داده‌ای ندارد", "لا بيانات بعد", "No data yet"), color = if (n > 0) Ash.GoldLight else Ash.Muted, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -98,12 +100,12 @@ fun ServiceListScreen(app: AshganApplication, categoryId: String, nav: Navigator
     }
     ScreenScaffold(app.content.categoryLabel(categoryId), onBack, Modifier.sharedContainer("svc-$categoryId")) {
         if (items.isEmpty()) {
-            EmptyState(categoryIcon(categoryId), "داده‌ای وجود ندارد", "برای این دسته هنوز نقطهٔ تأییدشده یا دادهٔ OSM در محدودهٔ نقشه نداریم.")
+            EmptyState(categoryIcon(categoryId), tr("داده‌ای وجود ندارد", "لا توجد بيانات", "No data"), tr("برای این دسته هنوز نقطهٔ تأییدشده یا دادهٔ OSM در محدودهٔ نقشه نداریم.", "لا توجد لهذه الفئة نقاط موثَّقة أو بيانات OSM بعد.", "This category has no verified points or OSM data yet."))
             return@ScreenScaffold
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                InfoBanner(if (me == null) "برای مرتب‌سازی بر اساس فاصله، در نقشه «موقعیت من» را فعال کنید." else "مرتب‌شده بر اساس فاصلهٔ مستقیم از آخرین موقعیت شما.")
+                InfoBanner(if (me == null) tr("برای مرتب‌سازی بر اساس فاصله، در نقشه «موقعیت من» را فعال کنید.", "للترتيب حسب المسافة فعّل «موقعي» في الخريطة.", "To sort by distance, turn on «My location» on the map.") else tr("مرتب‌شده بر اساس فاصلهٔ مستقیم از آخرین موقعیت شما.", "مرتّبة حسب المسافة المباشرة من آخر موقع لك.", "Sorted by straight-line distance from your last position."))
             }
             itemsIndexed(items.take(300), key = { _, it -> it.id }) { i, p ->
                 Row(
@@ -114,13 +116,13 @@ fun ServiceListScreen(app: AshganApplication, categoryId: String, nav: Navigator
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(categoryColors[categoryId] ?: "#B5AA98"))))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.name.ifBlank { app.content.categoryLabel(categoryId) + " (بدون نام در OSM)" }, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                        Text("OSM • تأییدنشده", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(p.name.ifBlank { app.content.categoryLabel(categoryId) + tr(" (بدون نام در OSM)", " (بلا اسم في OSM)", " (no name in OSM)") }, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                        Text(tr("OSM • تأییدنشده", "OSM • غير موثَّق", "OSM • unverified"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (me != null) Text(Geo.formatDistance(Geo.distanceM(me.latitude, me.longitude, p.lat, p.lon)), color = Ash.GoldLight, style = MaterialTheme.typography.labelLarge)
                 }
             }
-            if (items.size > 300) item { Text("فقط ۳۰۰ مورد اول نمایش داده شد؛ بقیه روی نقشه هستند.", color = Ash.Muted, style = MaterialTheme.typography.bodySmall) }
+            if (items.size > 300) item { Text(tr("فقط ۳۰۰ مورد اول نمایش داده شد؛ بقیه روی نقشه هستند.", "عُرضت أول ٣٠٠ نتيجة فقط؛ والبقية على الخريطة.", "Only the first 300 are listed; the rest are on the map."), color = Ash.Muted, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

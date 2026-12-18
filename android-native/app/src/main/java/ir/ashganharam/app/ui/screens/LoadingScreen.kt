@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -49,16 +51,16 @@ fun LoadingScreen(progress: Float, label: String, error: String?, onRetry: () ->
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("عاشقان حرم", style = MaterialTheme.typography.headlineMedium, color = Ash.Cream, fontWeight = FontWeight.Bold)
+        Text(tr("عاشقان حرم", "عشّاق الحرم", "Ashgan Haram"), style = MaterialTheme.typography.headlineMedium, color = Ash.Cream, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(18.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(1.55f).clip(RoundedCornerShape(28.dp)).border(1.dp, Ash.Border, RoundedCornerShape(28.dp))) {
             Image(painterResource(R.drawable.photo_shrine_husayn_dome), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Ash.Bg.copy(alpha = 0.7f)))))
-            Text("حرم امام حسین (ع) — کربلا", color = Ash.Cream, style = MaterialTheme.typography.labelLarge,
+            Text(tr("حرم امام حسین (ع) — کربلا", "مرقد الإمام الحسين (ع) — كربلاء", "Imam Husayn Shrine — Karbala"), color = Ash.Cream, style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.align(Alignment.BottomStart).padding(14.dp))
         }
         Spacer(Modifier.height(28.dp))
-        Text(Geo.faDigits("$pct") + "٪", color = Ash.Green, fontSize = 40.sp, fontWeight = FontWeight.Bold,
+        Text(Geo.faDigits("$pct") + tr("٪", "٪", "%"), color = Ash.Green, fontSize = 40.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Ash.Elevated)) {
@@ -66,12 +68,12 @@ fun LoadingScreen(progress: Float, label: String, error: String?, onRetry: () ->
                 .background(Brush.horizontalGradient(listOf(Ash.Gold, Ash.GoldLight))))
         }
         Spacer(Modifier.height(12.dp))
-        Text(if (error == null) label else "آماده‌سازی کامل نشد", color = Ash.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(if (error == null) label else tr("آماده‌سازی کامل نشد", "لم يكتمل التجهيز", "Preparation did not finish"), color = Ash.Muted, style = MaterialTheme.typography.bodyMedium)
         if (error != null) {
             Spacer(Modifier.height(8.dp))
             Text(error, color = Ash.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            GoldButton("تلاش دوباره", onRetry)
+            GoldButton(tr("تلاش دوباره", "إعادة المحاولة", "Try again"), onRetry)
         }
     }
 }

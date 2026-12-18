@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -107,7 +109,7 @@ class Navigator(initial: Route) {
 fun AppRoot(app: AshganApplication) {
     var ready by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
-    var label by remember { mutableStateOf("در حال آماده‌سازی برنامه...") }
+    var label by remember { mutableStateOf(tr("در حال آماده‌سازی برنامه...", "جارٍ تجهيز التطبيق...", "Preparing the app...")) }
     var error by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val reduce = LocalReduceMotion.current

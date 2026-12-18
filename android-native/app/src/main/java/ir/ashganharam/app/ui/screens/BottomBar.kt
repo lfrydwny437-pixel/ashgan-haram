@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -44,11 +46,11 @@ private data class Tab(val route: Route, val label: String, val icon: ImageVecto
 @Composable
 fun BottomBar(current: Route, onSelect: (Route) -> Unit, modifier: Modifier = Modifier) {
     val tabs = listOf(
-        Tab(Route.Home, "خانه", Icons.Filled.Home),
-        Tab(Route.MapR(), "نقشه", Icons.Filled.LocationOn),
-        Tab(Route.Services, "خدمات", Icons.Filled.Menu),
-        Tab(Route.Quran, "قرآن", Icons.Filled.Star),
-        Tab(Route.Profile, "پروفایل", Icons.Filled.Person),
+        Tab(Route.Home, tr("خانه", "الرئيسية", "Home"), Icons.Filled.Home),
+        Tab(Route.MapR(), tr("نقشه", "الخريطة", "Map"), Icons.Filled.LocationOn),
+        Tab(Route.Services, tr("خدمات", "الخدمات", "Services"), Icons.Filled.Menu),
+        Tab(Route.Quran, tr("قرآن", "القرآن", "Quran"), Icons.Filled.Star),
+        Tab(Route.Profile, tr("پروفایل", "الملف", "Profile"), Icons.Filled.Person),
     )
     val reduce = LocalReduceMotion.current
     val selectedIndex = tabs.indexOfFirst { it.route == current }.coerceAtLeast(0)

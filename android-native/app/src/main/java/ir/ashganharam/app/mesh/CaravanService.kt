@@ -1,5 +1,7 @@
 package ir.ashganharam.app.mesh
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.content.Context
 import android.util.Base64
 import ir.ashganharam.app.core.LocalVault
@@ -75,7 +77,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             val x = m.extra?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@mapNotNull null
             if (!x.has("lat")) return@mapNotNull null
             val c = cs[m.refId] ?: return@mapNotNull null
-            MemberLocation(c.groupId, c.name, m.senderKeyId, if (m.isMine) profile.name.ifBlank { "من" } else m.senderName.ifBlank { m.senderLabel },
+            MemberLocation(c.groupId, c.name, m.senderKeyId, if (m.isMine) profile.name.ifBlank { tr("من", "أنا", "Me") } else m.senderName.ifBlank { m.senderLabel },
                 x.getDouble("lat"), x.getDouble("lon"), m.createdAtMs)
         }.groupBy { it.groupId + it.key }.map { (_, l) -> l.maxByOrNull { it.atMs }!! }
     }
@@ -169,7 +171,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         if (profile.name.isNotBlank()) p.put("n", profile.name)
         val now = System.currentTimeMillis()
         if (dao.caravansNow().none { it.codeTag == tag }) {
-            dao.upsertCaravan(CaravanEntity("pending-$tag", "در انتظار تأیید مدیر کاروان", null, false, "", 0, "", null, tag, "[]", "pending", now, now))
+            dao.upsertCaravan(CaravanEntity("pending-$tag", tr("در انتظار تأیید مدیر کاروان", "بانتظار موافقة قائد القافلة", "Waiting for the caravan leader"), null, false, "", 0, "", null, tag, "[]", "pending", now, now))
         }
         mesh.publish("caravan-join", p, TTL_MS, HOPS, recipients = listOf("join-$tag"), refId = tag)
         true

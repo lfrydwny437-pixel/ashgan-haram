@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -101,55 +103,55 @@ fun CaravansScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
             }
         }
     }
-    ScreenScaffold("کاروان‌ها", onBack) {
+    ScreenScaffold(tr("کاروان‌ها", "القوافل", "Caravans"), onBack) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "intro") {
-                InfoBanner("کاروان یک گروه خصوصی است: پیام‌ها روی گوشی شما رمزنگاری می‌شوند (رمزنگاری سرتاسری) و گوشی‌های دیگر فقط متن رمزشده را دست‌به‌دست می‌کنند. " +
-                    "مدیر کاروان کد ورود را به همراهان می‌دهد؛ هر عضو با وارد کردن کد درخواست می‌دهد و هر وقت مسیری تا گوشی مدیر پیدا شود، خودکار عضو می‌شود.")
+                InfoBanner(tr("کاروان یک گروه خصوصی است: پیام‌ها روی گوشی شما رمزنگاری می‌شوند (رمزنگاری سرتاسری) و گوشی‌های دیگر فقط متن رمزشده را دست‌به‌دست می‌کنند. ", "القافلة مجموعة خاصة: تُشفَّر الرسائل على هاتفك (تشفير طرفي) والهواتف الأخرى تنقل النص المشفّر فقط. ", "A caravan is a private group: messages are encrypted on your phone (end-to-end) and other phones only pass the ciphertext along. ") +
+                    tr("مدیر کاروان کد ورود را به همراهان می‌دهد؛ هر عضو با وارد کردن کد درخواست می‌دهد و هر وقت مسیری تا گوشی مدیر پیدا شود، خودکار عضو می‌شود.", "يعطي قائد القافلة رمز الدخول للمرافقين؛ يطلب كل عضو الانضمام بإدخال الرمز وينضم تلقائيًا متى وُجد طريق إلى هاتف القائد.", "The caravan leader gives the join code to companions; each member requests with the code and joins automatically once a path to the leader's phone is found."))
             }
             item(key = "actions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldButton("ساخت کاروان", { mode = "create"; msg = null }, Modifier.weight(1f))
-                    GoldButton("پیوستن با کد", { mode = "join"; msg = null }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.Cream)
+                    GoldButton(tr("ساخت کاروان", "إنشاء قافلة", "Create a caravan"), { mode = "create"; msg = null }, Modifier.weight(1f))
+                    GoldButton(tr("پیوستن با کد", "الانضمام برمز", "Join with a code"), { mode = "join"; msg = null }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.Cream)
                 }
             }
             if (mode == "create") item(key = "create") {
                 AshCard(Modifier.fillMaxWidth()) {
-                    Text("کاروان جدید (شما مدیر هستید)", color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("کاروان جدید (شما مدیر هستید)", "قافلة جديدة (أنت القائد)", "New caravan (you are the leader)"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
-                    AshField(name, { name = it.take(60) }, "نام کاروان (مثلاً: کاروان شهدای اصفهان)", singleLine = true)
+                    AshField(name, { name = it.take(60) }, tr("نام کاروان (مثلاً: کاروان شهدای اصفهان)", "اسم القافلة (مثلًا: قافلة شهداء أصفهان)", "Caravan name (e.g. Isfahan Martyrs Caravan)"), singleLine = true)
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(photo, name.ifBlank { "ک" }, 48.dp)
+                        Avatar(photo, name.ifBlank { tr("ک", "ق", "C") }, 48.dp)
                         Spacer(Modifier.width(10.dp))
-                        GoldButton("عکس (اختیاری)", { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        GoldButton(tr("عکس (اختیاری)", "صورة (اختياري)", "Photo (optional)"), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, color = Ash.Elevated, textColor = Ash.Cream)
                     }
                     Spacer(Modifier.height(8.dp))
-                    GoldButton("ساختن", {
-                        if (name.trim().length < 2) { msg = "نام کاروان را بنویسید."; return@GoldButton }
+                    GoldButton(tr("ساختن", "إنشاء", "Create"), {
+                        if (name.trim().length < 2) { msg = tr("نام کاروان را بنویسید.", "اكتب اسم القافلة.", "Write the caravan name."); return@GoldButton }
                         scope.launch { val c = app.caravan.create(name, photo); mode = ""; name = ""; photo = null; nav.go(Route.CaravanChat(c.groupId)) }
                     }, Modifier.fillMaxWidth())
                 }
             }
             if (mode == "join") item(key = "join") {
                 AshCard(Modifier.fillMaxWidth()) {
-                    Text("پیوستن به کاروان", color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("پیوستن به کاروان", "الانضمام إلى قافلة", "Join a caravan"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
-                    AshField(code, { code = it.uppercase().take(14) }, "کد ۱۰ حرفی کاروان (مثلاً: K7Q4M-9ZDHT)", singleLine = true)
+                    AshField(code, { code = it.uppercase().take(14) }, tr("کد ۱۰ حرفی کاروان (مثلاً: K7Q4M-9ZDHT)", "رمز القافلة من ١٠ خانات (مثلًا: K7Q4M-9ZDHT)", "10-character caravan code (e.g. K7Q4M-9ZDHT)"), singleLine = true)
                     Spacer(Modifier.height(8.dp))
-                    GoldButton("ارسال درخواست عضویت", {
+                    GoldButton(tr("ارسال درخواست عضویت", "إرسال طلب الانضمام", "Send join request"), {
                         scope.launch {
-                            if (app.caravan.requestJoin(code)) { msg = "درخواست در صف شبکهٔ آفلاین قرار گرفت. وقتی مسیری تا گوشی مدیر کاروان پیدا شود، کلید گروه خودکار می‌رسد."; mode = ""; code = "" }
-                            else msg = "کد باید ۱۰ حرف/رقم باشد."
+                            if (app.caravan.requestJoin(code)) { msg = tr("درخواست در صف شبکهٔ آفلاین قرار گرفت. وقتی مسیری تا گوشی مدیر کاروان پیدا شود، کلید گروه خودکار می‌رسد.", "وُضع الطلب في طابور الشبكة دون إنترنت. عندما يُعثر على طريق إلى هاتف القائد، يصل مفتاح المجموعة تلقائيًا.", "The request is queued in the offline network. When a path to the leader's phone is found, the group key arrives automatically."); mode = ""; code = "" }
+                            else msg = tr("کد باید ۱۰ حرف/رقم باشد.", "يجب أن يكون الرمز ١٠ أحرف/أرقام.", "The code must be 10 letters/digits.")
                         }
                     }, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
-                    GoldButton("اسکن QR با دوربین (بدون اینترنت)", { nav.go(Route.QrScan) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
+                    GoldButton(tr("اسکن QR با دوربین (بدون اینترنت)", "مسح QR بالكاميرا (دون إنترنت)", "Scan QR with the camera (offline)"), { nav.go(Route.QrScan) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
                 }
             }
             msg?.let { m -> item(key = "msg") { InfoBanner(m) } }
             if (list.isEmpty()) item(key = "empty") {
-                EmptyState(R.drawable.ic3d_busts_in_silhouette, "هنوز عضو کاروانی نیستید", "یک کاروان بسازید یا با کدی که مدیر کاروان می‌دهد عضو شوید.")
+                EmptyState(R.drawable.ic3d_busts_in_silhouette, tr("هنوز عضو کاروانی نیستید", "لست عضوًا في أي قافلة بعد", "You are not in a caravan yet"), tr("یک کاروان بسازید یا با کدی که مدیر کاروان می‌دهد عضو شوید.", "أنشئ قافلة أو انضم برمز من قائد القافلة.", "Create a caravan or join with the code the leader gives you."))
             }
             itemsIndexed(list, key = { _, it -> it.groupId }) { i, c ->
                 Row(
@@ -162,12 +164,12 @@ fun CaravansScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(c.name, color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
                         Text(when (c.status) {
-                            "pending" -> "در انتظار رسیدن کلید از مدیر (از طریق شبکهٔ آفلاین)"
-                            "removed" -> "مدیر شما را از این کاروان حذف کرده است"
-                            else -> (if (c.isLeader) "مدیر • " else "") + Geo.faDigits("${app.caravan.members(c).count { !it.removed }}") + " عضو"
+                            "pending" -> tr("در انتظار رسیدن کلید از مدیر (از طریق شبکهٔ آفلاین)", "بانتظار وصول المفتاح من القائد (عبر الشبكة دون إنترنت)", "Waiting for the key from the leader (over the offline network)")
+                            "removed" -> tr("مدیر شما را از این کاروان حذف کرده است", "أزالك القائد من هذه القافلة", "The leader removed you from this caravan")
+                            else -> (if (c.isLeader) tr("مدیر • ", "القائد • ", "Leader • ") else "") + Geo.faDigits("${app.caravan.members(c).count { !it.removed }}") + tr(" عضو", " عضو", " members")
                         }, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                     }
-                    if (c.status == "pending") TextButtonSmall("لغو") { scope.launch { app.caravan.leave(c.groupId) } }
+                    if (c.status == "pending") TextButtonSmall(tr("لغو", "إلغاء", "Cancel")) { scope.launch { app.caravan.leave(c.groupId) } }
                 }
             }
         }
@@ -199,16 +201,16 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
     var confirmRemove by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.size) }
-    ScreenScaffold(c?.name ?: "کاروان", onBack, Modifier.sharedContainer("caravan-$groupId"), actions = {
-        TextButtonSmall(if (showInfo) "پیام‌ها" else "اعضا و کد") { showInfo = !showInfo }
+    ScreenScaffold(c?.name ?: tr("کاروان", "القافلة", "Caravan"), onBack, Modifier.sharedContainer("caravan-$groupId"), actions = {
+        TextButtonSmall(if (showInfo) tr("پیام‌ها", "الرسائل", "Messages") else tr("اعضا و کد", "الأعضاء والرمز", "Members & code")) { showInfo = !showInfo }
     }) {
-        if (c == null) { EmptyState(R.drawable.ic3d_busts_in_silhouette, "این کاروان پیدا نشد", ""); return@ScreenScaffold }
+        if (c == null) { EmptyState(R.drawable.ic3d_busts_in_silhouette, tr("این کاروان پیدا نشد", "لم يُعثر على هذه القافلة", "Caravan not found"), ""); return@ScreenScaffold }
         if (showInfo) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (c.isLeader) item(key = "code") {
                     val code = remember(c.joinCodeSealed) { app.caravan.joinCode(c) }
                     AshCard(Modifier.fillMaxWidth()) {
-                        Text("کد ورود به کاروان", color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                        Text(tr("کد ورود به کاروان", "رمز دخول القافلة", "Caravan join code"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(6.dp))
                         Text(code ?: "—", color = Ash.Cream, fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                             modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -220,45 +222,45 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                             }
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("این کد را فقط به همراهان کاروان بدهید. هر کس کد را داشته باشد می‌تواند عضو شود؛ با حذف هر عضو، کد و کلید گروه عوض می‌شوند.",
+                        Text(tr("این کد را فقط به همراهان کاروان بدهید. هر کس کد را داشته باشد می‌تواند عضو شود؛ با حذف هر عضو، کد و کلید گروه عوض می‌شوند.", "أعطِ هذا الرمز لمرافقي القافلة فقط. من يملك الرمز يستطيع الانضمام؛ وعند إزالة أي عضو يتغيّر الرمز ومفتاح المجموعة.", "Give this code only to your caravan companions. Anyone with the code can join; removing a member changes the code and the group key."),
                             color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                item(key = "mtitle") { Text("اعضا", color = Ash.Cream, style = MaterialTheme.typography.titleMedium) }
+                item(key = "mtitle") { Text(tr("اعضا", "الأعضاء", "Members"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium) }
                 items(members.filter { !it.removed }, key = { it.key }) { m ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(16.dp)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(null, m.name.ifBlank { "ع" }, 36.dp)
+                        Avatar(null, m.name.ifBlank { tr("ع", "ع", "M") }, 36.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(m.name.ifBlank { "بی‌نام" } + (if (m.key == me) " (شما)" else "") + (if (m.key == c.leaderKeyId) " • مدیر" else ""), color = Ash.Cream)
-                            Text("شناسهٔ گوشی " + MeshIdentity.fingerprintOf(m.key).take(4), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(m.name.ifBlank { tr("بی‌نام", "بلا اسم", "No name") } + (if (m.key == me) tr(" (شما)", " (أنت)", " (you)") else "") + (if (m.key == c.leaderKeyId) tr(" • مدیر", " • القائد", " • leader") else ""), color = Ash.Cream)
+                            Text(tr("شناسهٔ گوشی ", "معرّف الهاتف ", "Phone ID ") + MeshIdentity.fingerprintOf(m.key).take(4), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         if (c.isLeader && m.key != me) {
-                            if (confirmRemove == m.key) TextButtonSmall("حذف قطعی") { confirmRemove = null; scope.launch { app.caravan.removeMember(groupId, m.key) } }
-                            else TextButtonSmall("حذف") { confirmRemove = m.key }
+                            if (confirmRemove == m.key) TextButtonSmall(tr("حذف قطعی", "إزالة نهائية", "Remove for good")) { confirmRemove = null; scope.launch { app.caravan.removeMember(groupId, m.key) } }
+                            else TextButtonSmall(tr("حذف", "إزالة", "Remove")) { confirmRemove = m.key }
                         }
                     }
                 }
                 item(key = "shareloc") {
                     val ctx = androidx.compose.ui.platform.LocalContext.current
                     var sent by remember { mutableStateOf<String?>(null) }
-                    GoldButton("ارسال موقعیت من به اعضای کاروان", {
+                    GoldButton(tr("ارسال موقعیت من به اعضای کاروان", "أرسل موقعي إلى أعضاء القافلة", "Share my location with the caravan"), {
                         scope.launch {
                             val l = ir.ashganharam.app.core.LocationHelper.current(ctx, 12000)
-                            sent = if (l == null) "موقعیت GPS پیدا نشد (اجازهٔ موقعیت را بدهید و در فضای باز امتحان کنید)."
-                            else if (app.caravan.shareLocation(groupId, l.latitude, l.longitude)) "موقعیت شما رمزنگاری‌شده برای اعضا فرستاده شد؛ در نقشه ← «اعضای کاروان» دیده می‌شود."
-                            else "کلید کاروان هنوز نرسیده است."
+                            sent = if (l == null) tr("موقعیت GPS پیدا نشد (اجازهٔ موقعیت را بدهید و در فضای باز امتحان کنید).", "لم يُحدَّد موقع GPS (اسمح بالموقع وجرّب في مكان مفتوح).", "No GPS fix (allow location and try outdoors).")
+                            else if (app.caravan.shareLocation(groupId, l.latitude, l.longitude)) tr("موقعیت شما رمزنگاری‌شده برای اعضا فرستاده شد؛ در نقشه ← «اعضای کاروان» دیده می‌شود.", "أُرسل موقعك مشفّرًا إلى الأعضاء؛ يظهر في الخريطة ← «أفراد القافلة».", "Your position was sent encrypted to the members; it shows on the map under «Caravan members».")
+                            else tr("کلید کاروان هنوز نرسیده است.", "لم يصل مفتاح القافلة بعد.", "The caravan key has not arrived yet.")
                         }
                     }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
                     sent?.let { InfoBanner(it) }
                 }
                 item(key = "sec") {
-                    InfoBanner("امنیت: پیام‌ها با AES-256-GCM و کلیدی که فقط اعضا دارند رمز می‌شوند؛ کلید هنگام عضویت با X25519 فقط برای گوشی عضو فرستاده می‌شود. " +
-                        "گوشی‌های واسطه فقط متن رمزشده، شناسهٔ گروه و زمان را می‌بینند. نام‌ها را خود افراد وارد کرده‌اند.")
+                    InfoBanner(tr("امنیت: پیام‌ها با AES-256-GCM و کلیدی که فقط اعضا دارند رمز می‌شوند؛ کلید هنگام عضویت با X25519 فقط برای گوشی عضو فرستاده می‌شود. ", "الأمان: تُشفَّر الرسائل بـ AES-256-GCM بمفتاح لا يملكه إلا الأعضاء؛ ويُرسَل المفتاح عند الانضمام بـ X25519 لهاتف العضو فقط. ", "Security: messages are encrypted with AES-256-GCM using a key only members hold; the key is sent to each member's phone with X25519 when they join. ") +
+                        tr("گوشی‌های واسطه فقط متن رمزشده، شناسهٔ گروه و زمان را می‌بینند. نام‌ها را خود افراد وارد کرده‌اند.", "الهواتف الوسيطة ترى النص المشفّر ومعرّف المجموعة والوقت فقط. الأسماء أدخلها أصحابها.", "Relaying phones only see ciphertext, the group ID and the time. Names are self-declared."))
                 }
                 if (!c.isLeader) item(key = "leave") {
-                    GoldButton("خروج از کاروان (روی این گوشی)", { scope.launch { app.caravan.leave(groupId); onBack() } }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
+                    GoldButton(tr("خروج از کاروان (روی این گوشی)", "الخروج من القافلة (على هذا الهاتف)", "Leave the caravan (on this phone)"), { scope.launch { app.caravan.leave(groupId); onBack() } }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
                 }
             }
             return@ScreenScaffold
@@ -267,11 +269,11 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
             item(key = "head") {
                 MeshControlCard(app)
                 Spacer(Modifier.height(8.dp))
-                if (c.status == "removed") InfoBanner("مدیر شما را از این کاروان حذف کرده است؛ پیام‌های جدید را نمی‌توانید بخوانید.", Ash.Red)
-                else InfoBanner("رمزنگاری سرتاسری. پیام یک بار فرستاده می‌شود، در صف می‌ماند و هر وقت مسیری از طریق گوشی‌های دیگر پیدا شود به اعضا می‌رسد (تا ۲۴ ساعت).")
+                if (c.status == "removed") InfoBanner(tr("مدیر شما را از این کاروان حذف کرده است؛ پیام‌های جدید را نمی‌توانید بخوانید.", "أزالك القائد من هذه القافلة؛ لا يمكنك قراءة الرسائل الجديدة.", "The leader removed you from this caravan; you cannot read new messages."), Ash.Red)
+                else InfoBanner(tr("رمزنگاری سرتاسری. پیام یک بار فرستاده می‌شود، در صف می‌ماند و هر وقت مسیری از طریق گوشی‌های دیگر پیدا شود به اعضا می‌رسد (تا ۲۴ ساعت).", "تشفير طرفي. تُرسَل الرسالة مرة واحدة وتبقى في الطابور وتصل للأعضاء متى وُجد طريق عبر الهواتف الأخرى (حتى ٢٤ ساعة).", "End-to-end encrypted. A message is sent once, waits in the queue and reaches members whenever a path through other phones appears (up to 24 h)."))
             }
             if (items.isEmpty()) item(key = "empty") {
-                EmptyState(R.drawable.ic3d_speech_balloon, "هنوز پیامی نیست", "اولین پیام کاروان را بنویسید.")
+                EmptyState(R.drawable.ic3d_speech_balloon, tr("هنوز پیامی نیست", "لا رسائل بعد", "No messages yet"), tr("اولین پیام کاروان را بنویسید.", "اكتب أول رسالة في القافلة.", "Write the caravan's first message."))
             }
             items(items, key = { it.messageId }) { m ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.isMine) Alignment.Start else Alignment.End) {
@@ -279,12 +281,12 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(if (m.isMine) Ash.Elevated else Ash.Surface)
                             .border(1.dp, if (m.isMine) Ash.Gold.copy(alpha = 0.5f) else Ash.Border, RoundedCornerShape(20.dp)).padding(12.dp)
                     ) {
-                        Text(if (m.isMine) "من" else m.senderName.ifBlank { "عضو " + MeshIdentity.fingerprintOf(m.senderKey).take(4) }, color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
+                        Text(if (m.isMine) tr("من", "أنا", "Me") else m.senderName.ifBlank { tr("عضو ", "عضو ", "Member ") + MeshIdentity.fingerprintOf(m.senderKey).take(4) }, color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
                         Text(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
                         val status = if (!m.isMine) "" else " • " + when (m.stage) {
-                            DeliveryStage.QUEUED -> "در صف"
-                            DeliveryStage.SENT_TO_NETWORK -> "ارسال شد به شبکه"
-                            DeliveryStage.DELIVERED -> "رسید به " + Geo.faDigits("${m.deliveredTo}") + " عضو"
+                            DeliveryStage.QUEUED -> tr("در صف", "في الطابور", "Queued")
+                            DeliveryStage.SENT_TO_NETWORK -> tr("ارسال شد به شبکه", "أُرسلت إلى الشبكة", "Sent to the network")
+                            DeliveryStage.DELIVERED -> tr("رسید به ", "وصلت إلى ", "Delivered to ") + Geo.faDigits("${m.deliveredTo}") + tr(" عضو", " عضو", " members")
                         }
                         Text(timeFa(m.createdAtMs) + status, color = if (m.stage == DeliveryStage.DELIVERED && m.isMine) Ash.Green else Ash.Muted, style = MaterialTheme.typography.labelSmall)
                     }
@@ -297,7 +299,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                if (text.isEmpty()) Text("پیام رمزنگاری‌شده برای کاروان...", color = Ash.Muted)
+                if (text.isEmpty()) Text(tr("پیام رمزنگاری‌شده برای کاروان...", "رسالة مشفّرة للقافلة...", "Encrypted message to the caravan..."), color = Ash.Muted)
                 BasicTextField(text, { if (it.length <= 800) text = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ash.Cream), cursorBrush = SolidColor(Ash.Gold), modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.width(8.dp))

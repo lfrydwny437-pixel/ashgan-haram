@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,8 +50,8 @@ fun UpdateCard() {
             Icon3D(R.drawable.ic3d_star, 34.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("بروزرسانی خودکار", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                Text("وقتی اینترنت هست، نسخهٔ جدید را دریافت و پس از بررسی امضا نصب می‌کند", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
+                Text(tr("بروزرسانی خودکار", "التحديث التلقائي", "Automatic updates"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                Text(tr("وقتی اینترنت هست، نسخهٔ جدید را دریافت و پس از بررسی امضا نصب می‌کند", "عند وجود إنترنت يُنزِّل الإصدار الجديد ويثبّته بعد التحقق من التوقيع", "When there is internet, downloads the new version and installs it after checking the signature"), color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
             }
             Switch(enabled, {
                 enabled = it; UpdateManager.setEnabled(context, it)
@@ -57,31 +59,31 @@ fun UpdateCard() {
             }, colors = SwitchDefaults.colors(checkedTrackColor = Ash.Gold, checkedThumbColor = Ash.Bg))
         }
         if (enabled) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("فقط با Wi‑Fi (بدون مصرف اینترنت همراه)", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(tr("فقط با Wi‑Fi (بدون مصرف اینترنت همراه)", "عبر الواي فاي فقط (دون استهلاك بيانات الجوال)", "Wi-Fi only (no mobile data)"), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Switch(wifiOnly, { wifiOnly = it; UpdateManager.setWifiOnly(context, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Ash.Gold, checkedThumbColor = Ash.Bg))
         }
         Spacer(Modifier.height(6.dp))
         if (!UpdateManager.configured) {
-            InfoBanner("منبع عمومی به‌روزرسانی هنوز در این نسخه تنظیم نشده است؛ فعلاً نسخهٔ جدید را دستی نصب کنید.")
+            InfoBanner(tr("منبع عمومی به‌روزرسانی هنوز در این نسخه تنظیم نشده است؛ فعلاً نسخهٔ جدید را دستی نصب کنید.", "لم يُضبط مصدر عام للتحديثات في هذا الإصدار بعد؛ ثبّت الإصدار الجديد يدويًا حاليًا.", "No public update source is configured in this version yet; install new versions manually for now."))
         }
         when (val s = status) {
-            is UpdateManager.Status.Checking -> Text("در حال بررسی...", color = Ash.Muted)
-            is UpdateManager.Status.UpToDate -> Text("برنامه به‌روز است (" + timeFa(s.atMs) + ")", color = Ash.Green)
+            is UpdateManager.Status.Checking -> Text(tr("در حال بررسی...", "جارٍ التحقق...", "Checking..."), color = Ash.Muted)
+            is UpdateManager.Status.UpToDate -> Text(tr("برنامه به‌روز است (", "التطبيق محدَّث (", "The app is up to date (") + timeFa(s.atMs) + ")", color = Ash.Green)
             is UpdateManager.Status.Downloading -> Column {
-                Text("در حال دریافت نسخهٔ " + s.versionName, color = Ash.Cream)
+                Text(tr("در حال دریافت نسخهٔ ", "جارٍ تنزيل الإصدار ", "Downloading version ") + s.versionName, color = Ash.Cream)
                 LinearProgressIndicator(progress = { s.fraction }, color = Ash.Gold, trackColor = Ash.Elevated, modifier = Modifier.fillMaxWidth())
             }
-            is UpdateManager.Status.ReadyToInstall -> Text("نسخهٔ " + s.versionName + " آماده است. " + s.changelog, color = Ash.GoldLight)
-            is UpdateManager.Status.Installing -> Text("در حال نصب نسخهٔ " + s.versionName + "...", color = Ash.Cream)
+            is UpdateManager.Status.ReadyToInstall -> Text(tr("نسخهٔ ", "الإصدار ", "Version ") + s.versionName + tr(" آماده است. ", " جاهز. ", " is ready. ") + s.changelog, color = Ash.GoldLight)
+            is UpdateManager.Status.Installing -> Text(tr("در حال نصب نسخهٔ ", "جارٍ تثبيت الإصدار ", "Installing version ") + s.versionName + "...", color = Ash.Cream)
             is UpdateManager.Status.Failed -> InfoBanner(s.messageFa, Ash.Red)
             UpdateManager.Status.NotConfigured -> {}
             UpdateManager.Status.Idle -> {}
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GoldButton("بررسی الان", { UpdateManager.checkNow(context) }, enabled = UpdateManager.configured)
+            GoldButton(tr("بررسی الان", "تحقّق الآن", "Check now"), { UpdateManager.checkNow(context) }, enabled = UpdateManager.configured)
             if (UpdateManager.configured && !UpdateManager.canInstall(context))
-                GoldButton("اجازهٔ نصب", { runCatching { installPerm.launch(UpdateManager.installPermissionIntent(context)) } }, color = Ash.Elevated, textColor = Ash.Cream)
+                GoldButton(tr("اجازهٔ نصب", "إذن التثبيت", "Install permission"), { runCatching { installPerm.launch(UpdateManager.installPermissionIntent(context)) } }, color = Ash.Elevated, textColor = Ash.Cream)
         }
     }
 }

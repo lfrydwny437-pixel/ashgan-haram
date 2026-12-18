@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -119,11 +121,11 @@ private fun vibrate(c: Context) = runCatching {
 }
 
 fun statusLabel(s: SosStatus): Pair<String, Color> = when (s) {
-    is SosStatus.Open -> (if (s.round == 0) "در انتظار کمک‌رسان" else "دوباره باز شد — در انتظار کمک‌رسان") to Ash.Red
-    is SosStatus.Claimed -> ("کمک‌رسان در راه است: " + s.responderName) to Ash.Gold
-    is SosStatus.Found -> (if (s.byRequester) "پیدا شد (تأیید خودِ زائر)" else "پیدا شد — " + s.byName) to Ash.Green
-    is SosStatus.Cancelled -> "لغو شد توسط درخواست‌کننده" to Ash.Muted
-    SosStatus.Expired -> "بدون سیگنال: مدتی است از گوشی درخواست‌کننده خبری نرسیده" to Ash.Muted
+    is SosStatus.Open -> (if (s.round == 0) tr("در انتظار کمک‌رسان", "بانتظار مُسعِف", "Waiting for a helper") else tr("دوباره باز شد — در انتظار کمک‌رسان", "أُعيد فتحه — بانتظار مُسعِف", "Reopened — waiting for a helper")) to Ash.Red
+    is SosStatus.Claimed -> (tr("کمک‌رسان در راه است: ", "المُسعِف في الطريق: ", "Helper on the way: ") + s.responderName) to Ash.Gold
+    is SosStatus.Found -> (if (s.byRequester) tr("پیدا شد (تأیید خودِ زائر)", "عُثر عليه (بتأكيد الزائر نفسه)", "Found (confirmed by the pilgrim)") else tr("پیدا شد — ", "عُثر عليه — ", "Found — ") + s.byName) to Ash.Green
+    is SosStatus.Cancelled -> tr("لغو شد توسط درخواست‌کننده", "ألغاه صاحب الطلب", "Cancelled by the requester") to Ash.Muted
+    SosStatus.Expired -> tr("بدون سیگنال: مدتی است از گوشی درخواست‌کننده خبری نرسیده", "دون إشارة: لم يصل شيء من هاتف صاحب الطلب منذ مدة", "No signal: nothing heard from the requester's phone for a while") to Ash.Muted
 }
 
 @Composable
@@ -149,16 +151,16 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
 
     fun dial(n: String) { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$n"))) } }
 
-    ScreenScaffold("اضطراری", onBack) {
+    ScreenScaffold(tr("اضطراری", "الطوارئ", "Emergency"), onBack) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "banner") {
-                InfoBanner("این برنامه جایگزین خدمات امدادی رسمی نیست. در خطر جدی فوراً با شماره‌های اضطراری تماس بگیرید یا از نیروهای امدادی و خادمان حرم کمک بخواهید.", Ash.Red)
+                InfoBanner(tr("این برنامه جایگزین خدمات امدادی رسمی نیست. در خطر جدی فوراً با شماره‌های اضطراری تماس بگیرید یا از نیروهای امدادی و خادمان حرم کمک بخواهید.", "هذا التطبيق ليس بديلًا عن خدمات الإسعاف الرسمية. في الخطر الجدي اتصل فورًا بأرقام الطوارئ أو اطلب المساعدة من فرق الإغاثة وخدام العتبة.", "This app does not replace official emergency services. In real danger call the emergency numbers right away or ask rescue teams and shrine servants for help."), Ash.Red)
             }
             item(key = "numbers") {
                 AshCard(Modifier.fillMaxWidth()) {
-                    Text("شماره‌های اضطراری عراق", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("شماره‌های اضطراری عراق", "أرقام الطوارئ في العراق", "Emergency numbers in Iraq"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    listOf("۹۱۱" to "911" to "شمارهٔ واحد اضطراری (عراق فدرال)", "۱۲۲" to "122" to "اورژانس / آمبولانس", "۱۰۴" to "104" to "پلیس", "۱۱۵" to "115" to "دفاع مدنی / آتش‌نشانی")
+                    listOf(tr("۹۱۱", "٩١١", "911") to "911" to tr("شمارهٔ واحد اضطراری (عراق فدرال)", "رقم الطوارئ الموحّد (العراق الاتحادي)", "Unified emergency number (federal Iraq)"), tr("۱۲۲", "١٢٢", "122") to "122" to tr("اورژانس / آمبولانس", "الإسعاف", "Ambulance"), tr("۱۰۴", "١٠٤", "104") to "104" to tr("پلیس", "الشرطة", "Police"), tr("۱۱۵", "١١٥", "115") to "115" to tr("دفاع مدنی / آتش‌نشانی", "الدفاع المدني / الإطفاء", "Civil defence / fire"))
                         .forEach { (nums, label) ->
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp)).background(Ash.Elevated)
@@ -170,7 +172,7 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                             }
                         }
                     Spacer(Modifier.height(6.dp))
-                    Text("منبع: سفارت آمریکا در عراق، اپراتور زین عراق و توصیه‌نامهٔ سفر دولت بریتانیا (بررسی‌شده آذر ۱۴۰۵). شماره‌ها ممکن است در اقلیم کردستان متفاوت باشد؛ محلی هم بپرسید.",
+                    Text(tr("منبع: سفارت آمریکا در عراق، اپراتور زین عراق و توصیه‌نامهٔ سفر دولت بریتانیا (بررسی‌شده آذر ۱۴۰۵). شماره‌ها ممکن است در اقلیم کردستان متفاوت باشد؛ محلی هم بپرسید.", "المصدر: السفارة الأمريكية في العراق، مشغّل زين العراق، ونصائح السفر للحكومة البريطانية (تمت المراجعة في كانون الأول ٢٠٢٦). قد تختلف الأرقام في إقليم كردستان؛ اسأل محليًا أيضًا.", "Sources: US Embassy in Iraq, Zain Iraq and UK government travel advice (checked December 2026). Numbers may differ in the Kurdistan Region; ask locally too."),
                         color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -181,59 +183,59 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                         "Idle" -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                             SosButton { step = SosStep.Consent; understood = false }
                             Spacer(Modifier.height(8.dp))
-                            Text("درخواست کمک برای نزدیک‌ترین زائران از طریق شبکهٔ آفلاین", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
+                            Text(tr("درخواست کمک برای نزدیک‌ترین زائران از طریق شبکهٔ آفلاین", "طلب مساعدة لأقرب الزوار عبر الشبكة دون إنترنت", "Ask the nearest pilgrims for help over the offline network"), color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         "Consent" -> AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Red) {
-                            Text("پیش از ارسال درخواست کمک", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                            Text(tr("پیش از ارسال درخواست کمک", "قبل إرسال طلب المساعدة", "Before sending a help request"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(6.dp))
-                            Text("• درخواست شما بدون اینترنت اول به نزدیک‌ترین گوشی‌هایی که این برنامه را باز دارند می‌رسد و دست‌به‌دست دورتر می‌رود (تا ۸ بار). تا وقتی درخواست باز است، گوشی شما هر ۳ دقیقه آن را دوباره اعلام می‌کند؛ محدودیتی برای تعداد درخواست نیست.\n" +
-                                "• اول به اعضای کاروان‌های شما (رمزنگاری‌شده) و هم‌زمان به همهٔ گوشی‌های نزدیک می‌رسد.\n" +
-                                "• وقتی کسی «قبول می‌کنم» بزند، نام او را می‌بینید و دیگران می‌فهمند کسی در راه است.\n" +
-                                "• نام و عکس پروفایل شما همراه درخواست می‌رود. پیام رمزنگاری نشده است؛ هر کسی که برنامه را دارد آن را و موقعیت شما را (اگر اجازه دهید) می‌بیند.\n" +
-                                "• هیچ تضمینی برای رسیدن پیام یا کمک وجود ندارد.", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("• درخواست شما بدون اینترنت اول به نزدیک‌ترین گوشی‌هایی که این برنامه را باز دارند می‌رسد و دست‌به‌دست دورتر می‌رود (تا ۸ بار). تا وقتی درخواست باز است، گوشی شما هر ۳ دقیقه آن را دوباره اعلام می‌کند؛ محدودیتی برای تعداد درخواست نیست.\n", "• يصل طلبك دون إنترنت أولًا إلى أقرب الهواتف التي تفتح هذا التطبيق ثم ينتقل من يد ليد أبعد (حتى ٨ مرات). وما دام الطلب مفتوحًا يعيد هاتفك إعلانه كل ٣ دقائق؛ ولا حدّ لعدد الطلبات.\n", "• Without internet your request first reaches the nearest phones running this app, then hops further (up to 8 times). While it is open your phone re-announces it every 3 minutes; there is no limit on how many requests you send.\n") +
+                                tr("• اول به اعضای کاروان‌های شما (رمزنگاری‌شده) و هم‌زمان به همهٔ گوشی‌های نزدیک می‌رسد.\n", "• يصل أولًا إلى أعضاء قوافلك (مشفّرًا) وفي الوقت نفسه إلى كل الهواتف القريبة.\n", "• It goes to the members of your caravans first (encrypted) and at the same time to every nearby phone.\n") +
+                                tr("• وقتی کسی «قبول می‌کنم» بزند، نام او را می‌بینید و دیگران می‌فهمند کسی در راه است.\n", "• عندما يضغط أحدهم «أقبل» ترى اسمه ويعرف الآخرون أن أحدًا في الطريق.\n", "• When someone taps «I'll go» you see their name and others know someone is on the way.\n") +
+                                tr("• نام و عکس پروفایل شما همراه درخواست می‌رود. پیام رمزنگاری نشده است؛ هر کسی که برنامه را دارد آن را و موقعیت شما را (اگر اجازه دهید) می‌بیند.\n", "• يُرسَل اسمك وصورتك مع الطلب. الرسالة غير مشفّرة؛ يراها وموقعك (إن سمحت) كل من لديه التطبيق.\n", "• Your name and profile photo go with the request. It is not encrypted; anyone with the app can see it and your position (if you allow it).\n") +
+                                tr("• هیچ تضمینی برای رسیدن پیام یا کمک وجود ندارد.", "• لا يوجد أي ضمان لوصول الرسالة أو المساعدة.", "• There is no guarantee that the message or help will arrive."), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("ارسال موقعیت GPS من", color = Ash.Cream, modifier = Modifier.weight(1f))
+                                Text(tr("ارسال موقعیت GPS من", "أرسل موقع GPS الخاص بي", "Send my GPS position"), color = Ash.Cream, modifier = Modifier.weight(1f))
                                 Switch(shareLocation, {
                                     shareLocation = it
                                     if (it && !LocationHelper.hasPermission(context)) locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                                 }, colors = SwitchDefaults.colors(checkedTrackColor = Ash.Red, checkedThumbColor = Color.White))
                             }
                             Spacer(Modifier.height(6.dp))
-                            AshField(landmark, { landmark = it.take(120) }, "نشانی یا نشانه (مثلاً: کنار باب القبله، عمود ۱۲۰۰)")
+                            AshField(landmark, { landmark = it.take(120) }, tr("نشانی یا نشانه (مثلاً: کنار باب القبله، عمود ۱۲۰۰)", "العنوان أو علامة (مثلًا: قرب باب القبلة، عمود ١٢٠٠)", "Address or landmark (e.g. by Bab al-Qibla, pole 1200)"))
                             Spacer(Modifier.height(6.dp))
-                            AshField(note, { note = it.take(200) }, "توضیح کوتاه (اختیاری؛ مثلاً لباس، سن، همراه)")
+                            AshField(note, { note = it.take(200) }, tr("توضیح کوتاه (اختیاری؛ مثلاً لباس، سن، همراه)", "وصف قصير (اختياري؛ مثلًا الملابس، العمر، المرافق)", "Short description (optional; e.g. clothes, age, companion)"))
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(understood, { understood = it }, colors = CheckboxDefaults.colors(checkedColor = Ash.Red))
-                                Text("متوجه شدم و رضایت می‌دهم", color = Ash.Cream)
+                                Text(tr("متوجه شدم و رضایت می‌دهم", "فهمت وأوافق", "I understand and agree"), color = Ash.Cream)
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GoldButton("ارسال درخواست کمک", {
+                                GoldButton(tr("ارسال درخواست کمک", "إرسال طلب المساعدة", "Send help request"), {
                                     step = SosStep.Sending
                                     scope.launch {
                                         if (!mesh.running && app.mesh.hasPermissions()) app.mesh.start()
                                         val loc = if (shareLocation) LocationHelper.current(context, 12000) else null
-                                        val text = note.ifBlank { "به کمک نیاز دارم" }
+                                        val text = note.ifBlank { tr("به کمک نیاز دارم", "أحتاج إلى مساعدة", "I need help") }
                                         val n = app.mesh.send("sos", text, loc?.latitude, loc?.longitude, landmark)
-                                        result = (if (shareLocation && loc == null) "موقعیت GPS پیدا نشد؛ فقط نشانی ارسال می‌شود. " else "") +
-                                            (if (n == 0) "هنوز گوشی متصلی نیست؛ درخواست در صف ماند و با اولین اتصال ارسال می‌شود." else "در حال تحویل به " + Geo.faDigits("$n") + " گوشی نزدیک...")
+                                        result = (if (shareLocation && loc == null) tr("موقعیت GPS پیدا نشد؛ فقط نشانی ارسال می‌شود. ", "لم يُحدَّد موقع GPS؛ يُرسَل العنوان فقط. ", "No GPS fix; only the address is sent. ") else "") +
+                                            (if (n == 0) tr("هنوز گوشی متصلی نیست؛ درخواست در صف ماند و با اولین اتصال ارسال می‌شود.", "لا يوجد هاتف متصل بعد؛ بقي الطلب في الطابور ويُرسَل مع أول اتصال.", "No phone connected yet; the request is queued and goes out with the first connection.") else tr("در حال تحویل به ", "جارٍ التسليم إلى ", "Delivering to ") + Geo.faDigits("$n") + tr(" گوشی نزدیک...", " هاتف قريب...", " nearby phones..."))
                                         step = SosStep.Idle
                                     }
                                 }, enabled = understood && (landmark.isNotBlank() || shareLocation), color = Ash.Red, textColor = Color.White)
-                                GoldButton("انصراف", { step = SosStep.Idle }, color = Ash.Elevated, textColor = Ash.Cream)
+                                GoldButton(tr("انصراف", "إلغاء", "Cancel"), { step = SosStep.Idle }, color = Ash.Elevated, textColor = Ash.Cream)
                             }
                         }
-                        else -> AshCard(Modifier.fillMaxWidth()) { Text("در حال گرفتن موقعیت و آماده‌سازی ارسال...", color = Ash.Cream) }
+                        else -> AshCard(Modifier.fillMaxWidth()) { Text(tr("در حال گرفتن موقعیت و آماده‌سازی ارسال...", "جارٍ تحديد الموقع وتجهيز الإرسال...", "Getting your position and preparing to send..."), color = Ash.Cream) }
                     }
                 }
             }
             result?.let { r -> item(key = "result") { InfoBanner(r) } }
             item(key = "meshcard") { MeshControlCard(app) }
             item(key = "title") {
-                Text("درخواست‌های کمک نزدیک", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                if (others.isEmpty()) Text("درخواستی دریافت نشده است.", color = Ash.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(tr("درخواست‌های کمک نزدیک", "طلبات المساعدة القريبة", "Help requests nearby"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                if (others.isEmpty()) Text(tr("درخواستی دریافت نشده است.", "لم يصل أي طلب.", "No requests received."), color = Ash.Muted, style = MaterialTheme.typography.bodyMedium)
             }
             items(others, key = { it.view.sosId }) { c -> OtherSosCard(app, c, me?.latitude, me?.longitude, now, nav) }
             item(key = "end") { Spacer(Modifier.height(20.dp)) }
@@ -246,11 +248,11 @@ private fun Timeline(c: SosCard) {
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         c.view.timeline.forEach { e ->
             val t = when (e.kind) {
-                ir.ashganharam.app.core.sos.SosKind.OPEN -> "درخواست کمک ثبت شد"
-                ir.ashganharam.app.core.sos.SosKind.CLAIM -> e.senderName + " قبول کرد و در راه است"
-                ir.ashganharam.app.core.sos.SosKind.RELEASE -> e.senderName + " نتوانست پیدا کند" + (e.note?.let { ": $it" } ?: "") + " — دوباره برای نزدیک‌ترها ارسال شد"
-                ir.ashganharam.app.core.sos.SosKind.FOUND -> if (e.senderKey == c.view.requesterKey) "زائر تأیید کرد که کمک رسید" else e.senderName + ": پیدایش کردم"
-                ir.ashganharam.app.core.sos.SosKind.CANCEL -> "لغو شد"
+                ir.ashganharam.app.core.sos.SosKind.OPEN -> tr("درخواست کمک ثبت شد", "سُجّل طلب المساعدة", "Help request created")
+                ir.ashganharam.app.core.sos.SosKind.CLAIM -> e.senderName + tr(" قبول کرد و در راه است", " قبل الطلب وهو في الطريق", " accepted and is on the way")
+                ir.ashganharam.app.core.sos.SosKind.RELEASE -> e.senderName + tr(" نتوانست پیدا کند", " لم يستطع العثور عليه", " could not find them") + (e.note?.let { ": $it" } ?: "") + tr(" — دوباره برای نزدیک‌ترها ارسال شد", " — أُعيد إرساله للأقرب", " — sent again to the next nearest")
+                ir.ashganharam.app.core.sos.SosKind.FOUND -> if (e.senderKey == c.view.requesterKey) tr("زائر تأیید کرد که کمک رسید", "أكّد الزائر وصول المساعدة", "The pilgrim confirmed help arrived") else e.senderName + tr(": پیدایش کردم", ": عثرتُ عليه", ": found them")
+                ir.ashganharam.app.core.sos.SosKind.CANCEL -> tr("لغو شد", "أُلغي", "Cancelled")
             }
             Text(timeFa(e.atMs) + " — " + t, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
         }
@@ -262,7 +264,7 @@ private fun MySosCard(app: AshganApplication, c: SosCard, meshOn: Boolean, nav: 
     val scope = rememberCoroutineScope()
     val (label, color) = statusLabel(c.view.status)
     AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Red) {
-        Text("درخواست کمک شما فعال است", color = Ash.Red, style = MaterialTheme.typography.titleMedium)
+        Text(tr("درخواست کمک شما فعال است", "طلب مساعدتك فعّال", "Your help request is active"), color = Ash.Red, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Pill(label, color)
         Spacer(Modifier.height(6.dp))
@@ -272,23 +274,23 @@ private fun MySosCard(app: AshganApplication, c: SosCard, meshOn: Boolean, nav: 
                 Avatar(c.responderAvatar, s.responderName, 44.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(s.responderName + " به سمت شما می‌آید", color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
-                    Text("از " + timeFa(s.atMs) + (if (s.lat != null && c.view.lat != null) " • فاصلهٔ او هنگام قبول: " +
+                    Text(s.responderName + tr(" به سمت شما می‌آید", " قادم إليك", " is coming to you"), color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("از ", "من ", "from ") + timeFa(s.atMs) + (if (s.lat != null && c.view.lat != null) tr(" • فاصلهٔ او هنگام قبول: ", " • مسافته عند القبول: ", " • distance when accepting: ") +
                         Geo.formatDistance(Geo.distanceM(s.lat, s.lon!!, c.view.lat, c.view.lon!!)) else ""), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(Modifier.height(6.dp))
         }
         Text(
-            if (c.handedToPeers == 0) "هنوز به هیچ گوشی نزدیکی تحویل نشده و در صف مانده است. به محض اتصال یک گوشی، ارسال می‌شود. (شبکه: " + (if (meshOn) "روشن" else "خاموش") + ")"
-            else "به " + Geo.faDigits("${c.handedToPeers}") + " گوشی نزدیک تحویل شد و از آن‌ها دورتر می‌رود.",
+            if (c.handedToPeers == 0) tr("هنوز به هیچ گوشی نزدیکی تحویل نشده و در صف مانده است. به محض اتصال یک گوشی، ارسال می‌شود. (شبکه: ", "لم يُسلَّم لأي هاتف قريب بعد وبقي في الطابور. يُرسَل فور اتصال هاتف. (الشبكة: ", "Not delivered to any nearby phone yet; it waits in the queue and goes out as soon as a phone connects. (Network: ") + (if (meshOn) tr("روشن", "تعمل", "on") else tr("خاموش", "متوقفة", "off")) + ")"
+            else tr("به ", "سُلِّم إلى ", "Handed to ") + Geo.faDigits("${c.handedToPeers}") + tr(" گوشی نزدیک تحویل شد و از آن‌ها دورتر می‌رود.", " هاتف قريب ويبتعد منهم أكثر.", " nearby phones and travels further from them."),
             color = Ash.Cream, style = MaterialTheme.typography.bodyMedium,
         )
         Timeline(c)
         Spacer(Modifier.height(10.dp))
-        GoldButton("کمک رسید / پیدا شدم", { scope.launch { app.mesh.send("sos-found", "کمک رسید", sosId = c.view.sosId) } }, Modifier.fillMaxWidth(), color = Ash.Green, textColor = Color.White)
+        GoldButton(tr("کمک رسید / پیدا شدم", "وصلت المساعدة / وُجدت", "Help arrived / I'm found"), { scope.launch { app.mesh.send("sos-found", tr("کمک رسید", "وصلت المساعدة", "Help arrived"), sosId = c.view.sosId) } }, Modifier.fillMaxWidth(), color = Ash.Green, textColor = Color.White)
         Spacer(Modifier.height(8.dp))
-        GoldButton("لغو درخواست کمک", { scope.launch { app.mesh.send("sos-cancel", "درخواست کمک لغو شد", sosId = c.view.sosId) } },
+        GoldButton(tr("لغو درخواست کمک", "إلغاء طلب المساعدة", "Cancel the help request"), { scope.launch { app.mesh.send("sos-cancel", tr("درخواست کمک لغو شد", "أُلغي طلب المساعدة", "Help request cancelled"), sosId = c.view.sosId) } },
             Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
     }
 }
@@ -313,64 +315,64 @@ private fun OtherSosCard(app: AshganApplication, c: SosCard, myLat: Double?, myL
                 Text(v.requesterName, color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
                 Text(c.open.senderLabel + " • " + timeFa(v.openedAtMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
             }
-            if (alerting) Pill("نزدیک شما", Ash.Red)
+            if (alerting) Pill(tr("نزدیک شما", "قريب منك", "Near you"), Ash.Red)
         }
         Spacer(Modifier.height(6.dp))
         Pill(label, color)
         Spacer(Modifier.height(4.dp))
         Text(c.open.body, color = Ash.Cream)
-        c.open.landmark?.let { Text("نشانی: $it", color = Ash.GoldLight) }
+        c.open.landmark?.let { Text(tr("نشانی: $it", "العنوان: $it", "Address: $it"), color = Ash.GoldLight) }
         if (v.lat != null && v.lon != null && myLat != null && myLon != null) {
             val d = Geo.distanceM(myLat, myLon, v.lat, v.lon)
-            Text("فاصلهٔ مستقیم: " + Geo.formatDistance(d) + " به سمت " + Geo.compassFa(Geo.bearingDeg(myLat, myLon, v.lat, v.lon)), color = Ash.Cream)
-        } else if (v.lat == null) Text("موقعیت GPS ارسال نشده؛ از نشانی استفاده کنید.", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+            Text(tr("فاصلهٔ مستقیم: ", "المسافة المباشرة: ", "Straight-line distance: ") + Geo.formatDistance(d) + tr(" به سمت ", " باتجاه ", " towards ") + Geo.compassFa(Geo.bearingDeg(myLat, myLon, v.lat, v.lon)), color = Ash.Cream)
+        } else if (v.lat == null) Text(tr("موقعیت GPS ارسال نشده؛ از نشانی استفاده کنید.", "لم يُرسَل موقع GPS؛ استخدم العنوان.", "No GPS position sent; use the address."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
         Timeline(c)
         Spacer(Modifier.height(8.dp))
         val s = v.status
         if (!v.isClosed) {
             if (v.lat != null && v.lon != null) {
-                GoldButton("مسیر پیاده روی نقشه", { nav.go(Route.MapR(lat = v.lat, lon = v.lon, routeTo = true, label = "درخواست کمک: " + v.requesterName)) },
+                GoldButton(tr("مسیر پیاده روی نقشه", "مسار المشي على الخريطة", "Walking route on the map"), { nav.go(Route.MapR(lat = v.lat, lon = v.lon, routeTo = true, label = tr("درخواست کمک: ", "طلب مساعدة: ", "Help request: ") + v.requesterName)) },
                     Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
                 Spacer(Modifier.height(8.dp))
             }
             when {
-                s is SosStatus.Open && !confirmClaim -> GoldButton("قبول می‌کنم، سراغش می‌روم", { confirmClaim = true }, Modifier.fillMaxWidth(), color = Ash.Red, textColor = Color.White)
+                s is SosStatus.Open && !confirmClaim -> GoldButton(tr("قبول می‌کنم، سراغش می‌روم", "أقبل، سأذهب إليه", "I'll go to them"), { confirmClaim = true }, Modifier.fillMaxWidth(), color = Ash.Red, textColor = Color.White)
                 s is SosStatus.Open && confirmClaim -> Column {
-                    Text("با قبول کردن، به بقیه اعلام می‌شود که شما در راه هستید و نام و عکس شما برای درخواست‌کننده نمایش داده می‌شود.", color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("با قبول کردن، به بقیه اعلام می‌شود که شما در راه هستید و نام و عکس شما برای درخواست‌کننده نمایش داده می‌شود.", "بالقبول يُعلَن للآخرين أنك في الطريق، ويظهر اسمك وصورتك لصاحب الطلب.", "Accepting tells everyone you are on the way, and your name and photo are shown to the requester."), color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(sendMyLoc, { sendMyLoc = it }, colors = CheckboxDefaults.colors(checkedColor = Ash.Gold))
-                        Text("موقعیت من هم ارسال شود", color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
+                        Text(tr("موقعیت من هم ارسال شود", "أرسل موقعي أيضًا", "Send my position too"), color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GoldButton("تأیید و رفتن", {
+                        GoldButton(tr("تأیید و رفتن", "تأكيد والانطلاق", "Confirm and go"), {
                             confirmClaim = false
                             scope.launch {
                                 val loc = if (sendMyLoc) LocationHelper.lastKnown(context) else null
-                                app.mesh.send("sos-claim", "در راهم", loc?.latitude, loc?.longitude, sosId = v.sosId)
+                                app.mesh.send("sos-claim", tr("در راهم", "في الطريق", "On my way"), loc?.latitude, loc?.longitude, sosId = v.sosId)
                             }
                         }, color = Ash.Red, textColor = Color.White)
-                        GoldButton("انصراف", { confirmClaim = false }, color = Ash.Elevated, textColor = Ash.Cream)
+                        GoldButton(tr("انصراف", "إلغاء", "Cancel"), { confirmClaim = false }, color = Ash.Elevated, textColor = Ash.Cream)
                     }
                 }
                 s is SosStatus.Claimed && s.responderKey == myKey -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("شما کمک‌رسان این درخواست هستید.", color = Ash.GoldLight, style = MaterialTheme.typography.bodySmall)
-                    GoldButton("پیدایش کردم", { scope.launch { app.mesh.send("sos-found", "پیدا شد", sosId = v.sosId) } }, Modifier.fillMaxWidth(), color = Ash.Green, textColor = Color.White)
-                    if (!releasing) GoldButton("نتوانستم پیدا کنم", { releasing = true }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
+                    Text(tr("شما کمک‌رسان این درخواست هستید.", "أنت المُسعِف لهذا الطلب.", "You are the helper for this request."), color = Ash.GoldLight, style = MaterialTheme.typography.bodySmall)
+                    GoldButton(tr("پیدایش کردم", "عثرتُ عليه", "I found them"), { scope.launch { app.mesh.send("sos-found", tr("پیدا شد", "عُثر عليه", "Found"), sosId = v.sosId) } }, Modifier.fillMaxWidth(), color = Ash.Green, textColor = Color.White)
+                    if (!releasing) GoldButton(tr("نتوانستم پیدا کنم", "لم أستطع العثور عليه", "I couldn't find them"), { releasing = true }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
                     else {
-                        AshField(releaseNote, { releaseNote = it.take(160) }, "توضیح اختیاری (مثلاً: کنار باب القبله نبود)")
+                        AshField(releaseNote, { releaseNote = it.take(160) }, tr("توضیح اختیاری (مثلاً: کنار باب القبله نبود)", "ملاحظة اختيارية (مثلًا: لم يكن قرب باب القبلة)", "Optional note (e.g. not at Bab al-Qibla)"))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GoldButton("ارسال و بازگشایی", {
+                            GoldButton(tr("ارسال و بازگشایی", "إرسال وإعادة الفتح", "Send and reopen"), {
                                 releasing = false
                                 scope.launch { app.mesh.send("sos-release", releaseNote.trim(), sosId = v.sosId) }
                             }, color = Ash.Red, textColor = Color.White)
-                            GoldButton("انصراف", { releasing = false }, color = Ash.Elevated, textColor = Ash.Cream)
+                            GoldButton(tr("انصراف", "إلغاء", "Cancel"), { releasing = false }, color = Ash.Elevated, textColor = Ash.Cream)
                         }
                     }
                 }
-                s is SosStatus.Claimed -> Text(s.responderName + " این درخواست را قبول کرده و در راه است (از " + timeFa(s.atMs) + ").", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
+                s is SosStatus.Claimed -> Text(s.responderName + tr(" این درخواست را قبول کرده و در راه است (از ", " قبل هذا الطلب وهو في الطريق (من ", " accepted this request and is on the way (from ") + timeFa(s.atMs) + ").", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("از طریق " + Geo.faDigits("${c.open.hopCount}") + " واسطه • امضای فرستنده بررسی شد • نام‌ها تأییدنشده‌اند", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+        Text(tr("از طریق ", "عبر ", "via ") + Geo.faDigits("${c.open.hopCount}") + tr(" واسطه • امضای فرستنده بررسی شد • نام‌ها تأییدنشده‌اند", " وسيط • توقيع المرسل موثَّق • الأسماء غير موثَّقة", " relays • sender signature verified • names unverified"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -390,7 +392,7 @@ private fun SosButton(onClick: () -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("SOS", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
-                Text("درخواست کمک", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Text(tr("درخواست کمک", "طلب مساعدة", "Help request"), color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

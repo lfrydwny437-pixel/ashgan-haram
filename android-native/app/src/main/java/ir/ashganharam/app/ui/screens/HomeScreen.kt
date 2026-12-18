@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -104,16 +106,16 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
 
     val tiles = remember {
         listOf(
-            HomeTile("نقشه", R.drawable.ic3d_world_map, Route.MapR()),
-            HomeTile("اضطراری", R.drawable.ic3d_police_car_light, Route.Emergency),
-            HomeTile("خدمات", R.drawable.ic3d_open_hands, Route.Services),
-            HomeTile("همراهان", R.drawable.ic3d_busts_in_silhouette, Route.Companions),
-            HomeTile("قرآن", R.drawable.ic3d_open_book, Route.Quran),
-            HomeTile("زیارت‌نامه", R.drawable.ic3d_prayer_beads, Route.ZiyaratTexts),
-            HomeTile("مسیرها", R.drawable.ic3d_compass, Route.Routes),
-            HomeTile("گالری", R.drawable.ic3d_mosque, Route.Gallery),
-            HomeTile("ذخیره‌ها", R.drawable.ic3d_star, Route.Saved),
-            HomeTile("ضروریات", R.drawable.ic3d_backpack, Route.Essentials),
+            HomeTile(tr("نقشه", "الخريطة", "Map"), R.drawable.ic3d_world_map, Route.MapR()),
+            HomeTile(tr("اضطراری", "الطوارئ", "Emergency"), R.drawable.ic3d_police_car_light, Route.Emergency),
+            HomeTile(tr("خدمات", "الخدمات", "Services"), R.drawable.ic3d_open_hands, Route.Services),
+            HomeTile(tr("همراهان", "الرفاق", "Companions"), R.drawable.ic3d_busts_in_silhouette, Route.Companions),
+            HomeTile(tr("قرآن", "القرآن", "Quran"), R.drawable.ic3d_open_book, Route.Quran),
+            HomeTile(tr("زیارت‌نامه", "الزيارة", "Ziyarat"), R.drawable.ic3d_prayer_beads, Route.ZiyaratTexts),
+            HomeTile(tr("مسیرها", "المسارات", "Routes"), R.drawable.ic3d_compass, Route.Routes),
+            HomeTile(tr("گالری", "المعرض", "Gallery"), R.drawable.ic3d_mosque, Route.Gallery),
+            HomeTile(tr("ذخیره‌ها", "المحفوظات", "Saved"), R.drawable.ic3d_star, Route.Saved),
+            HomeTile(tr("ضروریات", "المستلزمات", "Essentials"), R.drawable.ic3d_backpack, Route.Essentials),
         )
     }
 
@@ -128,11 +130,11 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             HeroCarousel(nav, Modifier.fillMaxSize()) { heroPagerState, heroProgress ->
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.15f), 0.45f to Color.Transparent, 1f to Ash.Bg.copy(alpha = 0.92f))))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("السلام علیک یا اباعبدالله الحسین", color = Ash.GoldLight, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                Text(tr("السلام علیک یا اباعبدالله الحسین", "السلام عليك يا أبا عبد الله الحسين", "السلام عليك يا أبا عبد الله الحسين"), color = Ash.GoldLight, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.headlineSmall)
-                Text("(ع)", color = Ash.GoldLight, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(tr("(ع)", "(ع)", "(ع)"), color = Ash.GoldLight, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
-                GoldButton("شروع زیارت", { nav.go(Route.Pilgrimage) }, Modifier.width(210.dp))
+                GoldButton(tr("شروع زیارت", "ابدأ الزيارة", "Begin ziyarat"), { nav.go(Route.Pilgrimage) }, Modifier.width(210.dp))
                 Spacer(Modifier.height(16.dp))
                 HeroIndicator(heroPagerState, heroProgress)
             }
@@ -149,9 +151,9 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             Icon3D(R.drawable.ic3d_antenna_bars, 28.dp)
             Spacer(Modifier.width(10.dp))
             val statusText = when {
-                !mesh.running -> "شبکهٔ آفلاین خاموش است — برای روشن کردن بزنید"
-                mesh.connectedCount == 0 -> "شبکهٔ آفلاین روشن است؛ در حال جست‌وجوی گوشی‌های نزدیک..."
-                else -> "شبکهٔ آفلاین: " + Geo.faDigits("${mesh.connectedCount}") + " گوشی نزدیک متصل"
+                !mesh.running -> tr("شبکهٔ آفلاین خاموش است — برای روشن کردن بزنید", "الشبكة دون إنترنت متوقفة — اضغط للتشغيل", "Offline network is off — tap to turn on")
+                mesh.connectedCount == 0 -> tr("شبکهٔ آفلاین روشن است؛ در حال جست‌وجوی گوشی‌های نزدیک...", "الشبكة دون إنترنت تعمل؛ جارٍ البحث عن هواتف قريبة...", "Offline network on; looking for nearby phones...")
+                else -> tr("شبکهٔ آفلاین: ", "الشبكة دون إنترنت: ", "Offline network: ") + Geo.faDigits("${mesh.connectedCount}") + tr(" گوشی نزدیک متصل", " هاتف قريب متصل", " nearby phones connected")
             }
             Text(statusText, color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Box(Modifier.size(10.dp).clip(CircleShape).background(if (mesh.running && mesh.connectedCount > 0) Ash.Green else if (mesh.running) Ash.Gold else Ash.Muted))
@@ -164,8 +166,8 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             ) {
                 Icon3D(R.drawable.ic3d_police_car_light, 30.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(Geo.faDigits("${activeSos.first.size}") + " درخواست کمک باز" + (if (activeSos.second > 0) " (" + Geo.faDigits("${activeSos.second}") + " نزدیک شما)" else "") +
-                    " — مشاهده و کمک", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+                Text(Geo.faDigits("${activeSos.first.size}") + tr(" درخواست کمک باز", " طلب مساعدة مفتوح", " open help requests") + (if (activeSos.second > 0) " (" + Geo.faDigits("${activeSos.second}") + tr(" نزدیک شما)", " قريب منك)", " near you)") else "") +
+                    tr(" — مشاهده و کمک", " — عرض ومساعدة", " — view and help"), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
             }
         }
 
@@ -189,8 +191,8 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
         }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WideTile("موکب‌ها", R.drawable.ic3d_tent, Modifier.weight(1f).enterStagger(10)) { nav.go(Route.Mawkibs) }
-            WideTile("پیام و کاروان", R.drawable.ic3d_speech_balloon, Modifier.weight(1f).enterStagger(11)) { nav.go(Route.Chat) }
+            WideTile(tr("موکب‌ها", "المواكب", "Mawkibs"), R.drawable.ic3d_tent, Modifier.weight(1f).enterStagger(10)) { nav.go(Route.Mawkibs) }
+            WideTile(tr("پیام و کاروان", "الرسائل والقافلة", "Messages & caravan"), R.drawable.ic3d_speech_balloon, Modifier.weight(1f).enterStagger(11)) { nav.go(Route.Chat) }
         }
         Spacer(Modifier.height(20.dp))
     }

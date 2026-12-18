@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,16 +88,16 @@ import ir.ashganharam.app.ui.theme.Ash
 
 data class PhotoCredit(val res: Int, val title: String, val author: String, val license: String, val url: String)
 
-val photoCredits = listOf(
-    PhotoCredit(R.drawable.hero_husayn_night, "حرم امام حسین (ع) در شب", "Wadaa alaumry", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:2E1A7056-01.jpg"),
-    PhotoCredit(R.drawable.hero_abbas_night, "حرم حضرت عباس (ع) در شب", "Younis ziyad", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:العتبة_العباسية_1.jpg"),
-    PhotoCredit(R.drawable.hero_bayn_dusk, "بین‌الحرمین هنگام غروب", "ازهر حميد (Azhar Hameed)", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:صورة_من_بين_الحرمين_في_كربلاء.jpg"),
-    PhotoCredit(R.drawable.hero_husayn_facade_night, "صحن و ایوان حرم امام حسین (ع) در شب", "Sameralhusseini1987", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:العتبة_الحسينية_المقدسة.jpg"),
-    PhotoCredit(R.drawable.hero_abbas_bluehour, "حرم حضرت عباس (ع) در ساعت آبی", "علي محمد الخفاجي (Ali Mohammed al-Khafaji)", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:Sg111111.jpg"),
-    PhotoCredit(R.drawable.photo_shrine_husayn_1, "حرم امام حسین (ع)", "Amir Hesaminejad (Tasnim News)", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_by_Tasnimnews_01.jpg"),
-    PhotoCredit(R.drawable.photo_shrine_husayn_dome, "گنبد حرم امام حسین (ع)", "Amir Hesaminejad (Tasnim News)", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_by_Tasnimnews_04.jpg"),
-    PhotoCredit(R.drawable.photo_shrine_ali_najaf, "حرم امیرالمؤمنین (ع)، نجف", "Goudarz.memar", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:Shrine_of_Imam_Ali_Najaf_August_2023.jpg"),
-    PhotoCredit(R.drawable.photo_shrine_husayn_2, "داخل حرم امام حسین (ع)", "Fars News Agency", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_2.jpg"),
+val photoCredits get() = listOf(
+    PhotoCredit(R.drawable.hero_husayn_night, tr("حرم امام حسین (ع) در شب", "مرقد الإمام الحسين (ع) ليلًا", "Imam Husayn Shrine at night"), "Wadaa alaumry", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:2E1A7056-01.jpg"),
+    PhotoCredit(R.drawable.hero_abbas_night, tr("حرم حضرت عباس (ع) در شب", "مرقد أبي الفضل العباس (ع) ليلًا", "Al-Abbas Shrine at night"), "Younis ziyad", "CC BY-SA 4.0", tr("commons.wikimedia.org/wiki/File:العتبة_العباسية_1.jpg", "commons.wikimedia.org/wiki/File:العتبة_العباسية_1.jpg", "commons.wikimedia.org/wiki/File:العتبة_العباسية_1.jpg")),
+    PhotoCredit(R.drawable.hero_bayn_dusk, tr("بین‌الحرمین هنگام غروب", "بين الحرمين عند الغروب", "Bayn al-Haramayn at sunset"), tr("ازهر حميد (Azhar Hameed)", "أزهر حميد", "Azhar Hameed"), "CC BY-SA 4.0", tr("commons.wikimedia.org/wiki/File:صورة_من_بين_الحرمين_في_كربلاء.jpg", "commons.wikimedia.org/wiki/File:صورة_من_بين_الحرمين_في_كربلاء.jpg", "commons.wikimedia.org/wiki/File:صورة_من_بين_الحرمين_في_كربلاء.jpg")),
+    PhotoCredit(R.drawable.hero_husayn_facade_night, tr("صحن و ایوان حرم امام حسین (ع) در شب", "صحن وإيوان مرقد الإمام الحسين (ع) ليلًا", "Courtyard and iwan of Imam Husayn Shrine at night"), "Sameralhusseini1987", "CC BY-SA 4.0", tr("commons.wikimedia.org/wiki/File:العتبة_الحسينية_المقدسة.jpg", "commons.wikimedia.org/wiki/File:العتبة_الحسينية_المقدسة.jpg", "commons.wikimedia.org/wiki/File:العتبة_الحسينية_المقدسة.jpg")),
+    PhotoCredit(R.drawable.hero_abbas_bluehour, tr("حرم حضرت عباس (ع) در ساعت آبی", "مرقد أبي الفضل العباس (ع) في الساعة الزرقاء", "Al-Abbas Shrine at blue hour"), tr("علي محمد الخفاجي (Ali Mohammed al-Khafaji)", "علي محمد الخفاجي", "Ali Mohammed al-Khafaji"), "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:Sg111111.jpg"),
+    PhotoCredit(R.drawable.photo_shrine_husayn_1, tr("حرم امام حسین (ع)", "مرقد الإمام الحسين (ع)", "Imam Husayn Shrine"), "Amir Hesaminejad (Tasnim News)", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_by_Tasnimnews_01.jpg"),
+    PhotoCredit(R.drawable.photo_shrine_husayn_dome, tr("گنبد حرم امام حسین (ع)", "قبة مرقد الإمام الحسين (ع)", "Dome of Imam Husayn Shrine"), "Amir Hesaminejad (Tasnim News)", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_by_Tasnimnews_04.jpg"),
+    PhotoCredit(R.drawable.photo_shrine_ali_najaf, tr("حرم امیرالمؤمنین (ع)، نجف", "مرقد أمير المؤمنين (ع)، النجف", "Imam Ali Shrine, Najaf"), "Goudarz.memar", "CC BY-SA 4.0", "commons.wikimedia.org/wiki/File:Shrine_of_Imam_Ali_Najaf_August_2023.jpg"),
+    PhotoCredit(R.drawable.photo_shrine_husayn_2, tr("داخل حرم امام حسین (ع)", "داخل مرقد الإمام الحسين (ع)", "Inside Imam Husayn Shrine"), "Fars News Agency", "CC BY 4.0", "commons.wikimedia.org/wiki/File:Imam_Husayn_Shrine_2.jpg"),
 )
 
 @Composable
@@ -111,8 +113,8 @@ fun PilgrimageScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
                 Text("→", color = Ash.Cream, fontSize = 22.sp)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                Text("زیارت", color = Ash.GoldLight, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("مقصد خود را انتخاب کنید", color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+                Text(tr("زیارت", "الزيارة", "Ziyarat"), color = Ash.GoldLight, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(tr("مقصد خود را انتخاب کنید", "اختر وجهتك", "Choose your destination"), color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
             }
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -127,13 +129,13 @@ fun PilgrimageScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.nameFa, color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                        Text(p.city + (if (me != null) " • " + Geo.formatDistance(Geo.distanceM(me.latitude, me.longitude, p.lat, p.lon)) + " فاصلهٔ مستقیم" else ""), color = Ash.Muted, style = MaterialTheme.typography.labelMedium)
+                        Text(p.city + (if (me != null) " • " + Geo.formatDistance(Geo.distanceM(me.latitude, me.longitude, p.lat, p.lon)) + tr(" فاصلهٔ مستقیم", " مسافة مباشرة", " straight-line") else ""), color = Ash.Muted, style = MaterialTheme.typography.labelMedium)
                     }
-                    Pill("نقشه")
+                    Pill(tr("نقشه", "الخريطة", "Map"))
                 }
             }
-            GoldButton("زیارت‌نامه و اذکار", { nav.go(Route.ZiyaratTexts) }, Modifier.fillMaxWidth())
-            GoldButton("جهت و فاصله تا حرم", { nav.go(Route.Routes) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
+            GoldButton(tr("زیارت‌نامه و اذکار", "الزيارة والأذكار", "Ziyarat and dhikr"), { nav.go(Route.ZiyaratTexts) }, Modifier.fillMaxWidth())
+            GoldButton(tr("جهت و فاصله تا حرم", "الاتجاه والمسافة إلى المرقد", "Direction and distance to the shrine"), { nav.go(Route.Routes) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
             Spacer(Modifier.height(20.dp))
         }
     }
@@ -147,28 +149,28 @@ fun RoutesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val najaf = app.content.holyPlaces.first { it.id == "holy-ali" }
     val husayn = app.content.holyPlaces.first { it.id == "holy-husayn" }
     val nk = Geo.distanceM(najaf.lat, najaf.lon, husayn.lat, husayn.lon)
-    ScreenScaffold("مسیرها", onBack) {
+    ScreenScaffold(tr("مسیرها", "المسارات", "Routes"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoBanner("مسیریابی پیاده آفلاین است و از راه‌های OpenStreetMap ساخته شده (روی زمین تأیید نشده). اعداد زیر فاصلهٔ مستقیم‌اند؛ برای طول و زمان پیاده‌روی «مسیر پیاده» را بزنید.")
+            InfoBanner(tr("مسیریابی پیاده آفلاین است و از راه‌های OpenStreetMap ساخته شده (روی زمین تأیید نشده). اعداد زیر فاصلهٔ مستقیم‌اند؛ برای طول و زمان پیاده‌روی «مسیر پیاده» را بزنید.", "التوجيه مشيًا يعمل دون إنترنت ومبني على طرق OpenStreetMap (غير موثَّقة ميدانيًا). الأرقام أدناه مسافات مباشرة؛ لطول المشي ووقته اضغط «مسار المشي».", "Walking directions work offline and are built from OpenStreetMap paths (not verified on the ground). The numbers below are straight-line; tap «Walking route» for walking length and time."))
             AshCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon3D(R.drawable.ic3d_compass, 40.dp); Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("نجف ← کربلا (حرم به حرم)", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                        Text("فاصلهٔ مستقیم: " + Geo.formatDistance(nk) + " به سمت " + Geo.compassFa(Geo.bearingDeg(najaf.lat, najaf.lon, husayn.lat, husayn.lon)), color = Ash.Muted)
+                        Text(tr("نجف ← کربلا (حرم به حرم)", "النجف ← كربلاء (من مرقد إلى مرقد)", "Najaf → Karbala (shrine to shrine)"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                        Text(tr("فاصلهٔ مستقیم: ", "المسافة المباشرة: ", "Straight-line distance: ") + Geo.formatDistance(nk) + tr(" به سمت ", " باتجاه ", " towards ") + Geo.compassFa(Geo.bearingDeg(najaf.lat, najaf.lon, husayn.lat, husayn.lon)), color = Ash.Muted)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                GoldButton("مسیر پیادهٔ نجف تا کربلا (طریق یا حسین)", {
+                GoldButton(tr("مسیر پیادهٔ نجف تا کربلا (طریق یا حسین)", "مسار المشي من النجف إلى كربلاء (طريق يا حسين)", "Walk Najaf to Karbala (Ya Husayn road)"), {
                     nav.go(Route.MapR(lat = husayn.lat, lon = husayn.lon, routeTo = true, label = husayn.nameFa, fromLat = najaf.lat, fromLon = najaf.lon))
                 }, Modifier.fillMaxWidth())
             }
             if (me == null) {
-                GoldButton("استفاده از موقعیت من", {
+                GoldButton(tr("استفاده از موقعیت من", "استخدم موقعي", "Use my position"), {
                     if (LocationHelper.hasPermission(context)) me = LocationHelper.lastKnown(context)
                     else launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }, Modifier.fillMaxWidth())
-                if (LocationHelper.hasPermission(context)) Text("هنوز موقعیتی ثبت نشده؛ یک بار نقشه را باز کنید و «موقعیت من» را بزنید.", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
+                if (LocationHelper.hasPermission(context)) Text(tr("هنوز موقعیتی ثبت نشده؛ یک بار نقشه را باز کنید و «موقعیت من» را بزنید.", "لم يُسجَّل موقع بعد؛ افتح الخريطة مرة واضغط «موقعي».", "No position yet; open the map once and tap «My location»."), color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
             }
             app.content.holyPlaces.forEach { p ->
                 val m = me
@@ -176,12 +178,12 @@ fun RoutesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     Text(p.nameFa, color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
                     if (m != null) {
                         val d = Geo.distanceM(m.latitude, m.longitude, p.lat, p.lon)
-                        Text("از شما: " + Geo.formatDistance(d) + " به سمت " + Geo.compassFa(Geo.bearingDeg(m.latitude, m.longitude, p.lat, p.lon)), color = Ash.GoldLight)
+                        Text(tr("از شما: ", "منك: ", "From you: ") + Geo.formatDistance(d) + tr(" به سمت ", " باتجاه ", " towards ") + Geo.compassFa(Geo.bearingDeg(m.latitude, m.longitude, p.lat, p.lon)), color = Ash.GoldLight)
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GoldButton("مسیر پیاده", { nav.go(Route.MapR(lat = p.lat, lon = p.lon, routeTo = true, label = p.nameFa)) })
-                        GoldButton("نمایش روی نقشه", { nav.go(Route.MapR(focusId = p.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        GoldButton(tr("مسیر پیاده", "مسار المشي", "Walking route"), { nav.go(Route.MapR(lat = p.lat, lon = p.lon, routeTo = true, label = p.nameFa)) })
+                        GoldButton(tr("نمایش روی نقشه", "عرض على الخريطة", "Show on the map"), { nav.go(Route.MapR(focusId = p.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
                     }
                 }
             }
@@ -193,7 +195,7 @@ fun RoutesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
 fun GalleryScreen(app: AshganApplication, onBack: () -> Unit) {
     var open by remember { mutableStateOf<PhotoCredit?>(null) }
     Box(Modifier.fillMaxSize()) {
-        ScreenScaffold("گالری", onBack) {
+        ScreenScaffold(tr("گالری", "المعرض", "Gallery"), onBack) {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(photoCredits, key = { it.res }) { p ->
                     val ctx = LocalContext.current
@@ -202,11 +204,11 @@ fun GalleryScreen(app: AshganApplication, onBack: () -> Unit) {
                         if (img != null) Image(img, p.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.5f))
                         Column(Modifier.padding(12.dp)) {
                             Text(p.title, color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
-                            Text("عکس: " + p.author + " • " + p.license, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(tr("عکس: ", "الصورة: ", "Photo: ") + p.author + " • " + p.license, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
-                item { Text("همهٔ عکس‌ها از Wikimedia Commons با مجوز آزاد و ذکر نام عکاس.", color = Ash.Muted, style = MaterialTheme.typography.bodySmall) }
+                item { Text(tr("همهٔ عکس‌ها از Wikimedia Commons با مجوز آزاد و ذکر نام عکاس.", "كل الصور من Wikimedia Commons برخص حرّة مع ذكر اسم المصوّر.", "All photos are from Wikimedia Commons under free licences, credited to their photographers."), color = Ash.Muted, style = MaterialTheme.typography.bodySmall) }
             }
         }
         AnimatedVisibility(open != null, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f)) {
@@ -223,9 +225,9 @@ fun GalleryScreen(app: AshganApplication, onBack: () -> Unit) {
 @Composable
 fun SavedScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val saved by app.settings.saved.collectAsState()
-    ScreenScaffold("ذخیره‌ها", onBack) {
+    ScreenScaffold(tr("ذخیره‌ها", "المحفوظات", "Saved"), onBack) {
         if (saved.isEmpty()) {
-            EmptyState(R.drawable.ic3d_star, "هنوز جایی ذخیره نکرده‌اید", "روی نقشه یک مکان را لمس کنید و «ذخیره» را بزنید. ذخیره‌ها فقط روی همین گوشی می‌مانند.")
+            EmptyState(R.drawable.ic3d_star, tr("هنوز جایی ذخیره نکرده‌اید", "لم تحفظ أي مكان بعد", "No saved places yet"), tr("روی نقشه یک مکان را لمس کنید و «ذخیره» را بزنید. ذخیره‌ها فقط روی همین گوشی می‌مانند.", "المس مكانًا على الخريطة واضغط «حفظ». تبقى المحفوظات على هذا الهاتف فقط.", "Tap a place on the map and press «Save». Saved places stay on this phone only."))
             return@ScreenScaffold
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,7 +240,7 @@ fun SavedScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     Icon3D(if (s.kind == "holy") R.drawable.ic3d_mosque else categoryIcon(s.kind), 32.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(s.name, color = Ash.Cream, modifier = Modifier.weight(1f))
-                    Text("حذف", color = Ash.Muted, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { app.settings.toggleSaved(s) }.padding(8.dp))
+                    Text(tr("حذف", "إزالة", "Remove"), color = Ash.Muted, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { app.settings.toggleSaved(s) }.padding(8.dp))
                 }
             }
         }
@@ -249,11 +251,11 @@ fun SavedScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
 fun EssentialsScreen(app: AshganApplication, onBack: () -> Unit) {
     val items by app.settings.essentials.collectAsState()
     var newItem by remember { mutableStateOf("") }
-    ScreenScaffold("ضروریات سفر", onBack) {
+    ScreenScaffold(tr("ضروریات سفر", "مستلزمات السفر", "Travel essentials"), onBack) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 val done = items.count { it.done }
-                InfoBanner("فهرست پیشنهادی؛ هر چه بخواهید اضافه یا حذف کنید. " + Geo.faDigits("$done") + " از " + Geo.faDigits("${items.size}") + " آماده است.")
+                InfoBanner(tr("فهرست پیشنهادی؛ هر چه بخواهید اضافه یا حذف کنید. ", "قائمة مقترحة؛ أضف أو احذف ما تشاء. ", "A suggested list; add or remove whatever you like. ") + Geo.faDigits("$done") + tr(" از ", " من ", " of ") + Geo.faDigits("${items.size}") + tr(" آماده است.", " جاهزة.", " ready."))
             }
             items(items, key = { it.id }) { e ->
                 Row(
@@ -268,11 +270,11 @@ fun EssentialsScreen(app: AshganApplication, onBack: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(16.dp)).padding(14.dp)) {
-                if (newItem.isEmpty()) Text("مورد جدید...", color = Ash.Muted)
+                if (newItem.isEmpty()) Text(tr("مورد جدید...", "عنصر جديد...", "New item..."), color = Ash.Muted)
                 BasicTextField(newItem, { newItem = it.take(80) }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ash.Cream), cursorBrush = SolidColor(Ash.Gold), modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.width(8.dp))
-            GoldButton("افزودن", { app.settings.addEssential(newItem); newItem = "" }, enabled = newItem.isNotBlank())
+            GoldButton(tr("افزودن", "إضافة", "Add"), { app.settings.addEssential(newItem); newItem = "" }, enabled = newItem.isNotBlank())
         }
     }
 }
@@ -280,16 +282,16 @@ fun EssentialsScreen(app: AshganApplication, onBack: () -> Unit) {
 @Composable
 fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
     val team = listOf(
-        "علی فریدونی" to "مدیر کل پروژه",
-        "امیر عباس عبدی" to "برنامه‌نویس",
-        "امیر علی گودورزی" to "برنامه‌نویس",
-        "امیر علی راهنورد" to "دیباگ و تست",
+        tr("علی فریدونی", "علي فريدوني", "Ali Fereydouni") to tr("مدیر کل پروژه", "مدير المشروع", "Project lead"),
+        tr("امیر عباس عبدی", "أمير عباس عبدي", "Amir Abbas Abdi") to tr("برنامه‌نویس", "مبرمج", "Developer"),
+        tr("امیر علی گودورزی", "أمير علي گودرزي", "Amir Ali Goudarzi") to tr("برنامه‌نویس", "مبرمج", "Developer"),
+        tr("امیر علی راهنورد", "أمير علي راهنورد", "Amir Ali Rahnavard") to tr("دیباگ و تست", "تصحيح الأخطاء والاختبار", "Debugging and testing"),
     )
-    ScreenScaffold("دربارهٔ ما", onBack) {
+    ScreenScaffold(tr("دربارهٔ ما", "من نحن", "About us"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.brand_logo), "عاشقان حرم", contentScale = ContentScale.Fit,
+            Image(painterResource(R.drawable.brand_logo), tr("عاشقان حرم", "عشّاق الحرم", "Ashgan Haram"), contentScale = ContentScale.Fit,
                 modifier = Modifier.size(168.dp).clip(RoundedCornerShape(36.dp)).border(1.dp, Ash.Border, RoundedCornerShape(36.dp)))
-            Text("همراه آفلاین زائران کربلا و نجف", color = Ash.Muted)
+            Text(tr("همراه آفلاین زائران در سراسر عراق", "رفيق الزوار دون إنترنت في كل العراق", "The offline companion for pilgrims across Iraq"), color = Ash.Muted)
             AshCard(Modifier.fillMaxWidth()) {
                 Text("ASMAN STUDIO", color = Ash.Gold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     fontWeight = FontWeight.Bold)
@@ -304,8 +306,8 @@ fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
                     }
                 }
             }
-            InfoBanner("نسخهٔ پیش‌نمایش. بدون سرور، بدون ثبت‌نام و بدون اینترنت کار می‌کند. برخی بخش‌ها هنوز داده ندارند و این صادقانه در برنامه گفته شده است.")
-            GoldButton("مجوزها و منابع", { nav.go(Route.Licenses) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
+            InfoBanner(tr("نسخهٔ پیش‌نمایش. بدون سرور، بدون ثبت‌نام و بدون اینترنت کار می‌کند. برخی بخش‌ها هنوز داده ندارند و این صادقانه در برنامه گفته شده است.", "نسخة تجريبية. تعمل دون خادم ودون تسجيل ودون إنترنت. بعض الأقسام لا بيانات فيها بعد، ويقول التطبيق ذلك بصراحة.", "Preview version. Works with no server, no sign-up and no internet. Some sections have no data yet, and the app says so honestly."))
+            GoldButton(tr("مجوزها و منابع", "التراخيص والمصادر", "Licences and sources"), { nav.go(Route.Licenses) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
         }
     }
 }
@@ -313,18 +315,18 @@ fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
 @Composable
 fun LicensesScreen(onBack: () -> Unit) {
     val entries = listOf(
-        "نقشه" to "داده‌ها © OpenStreetMap contributors (ODbL 1.0)، کاشی‌های Shortbread از Geofabrik. سبک نقشه: VersaTiles «eclipse» (MIT). قلم نقشه: Noto Sans (OFL). موتور نقشه: MapLibre Native (BSD-2).",
-        "قرآن" to TANZIL_NOTICE,
-        "اذکار" to "Seen-Arabic/Morning-And-Evening-Adhkar-DB (MIT) و fitrahive/dua-dhikr (MIT)، برگرفته از Ḥiṣn al-Muslim.",
-        "اسماء الحسنی" to "my-prayers/muslim-data (Apache-2.0).",
-        "آیکون‌های سه‌بعدی" to "Microsoft Fluent Emoji (MIT) — github.com/microsoft/fluentui-emoji",
-        "قلم برنامه" to "Vazirmatn از صابر راستی‌کردار (SIL Open Font License 1.1).",
-        "عکس‌ها" to photoCredits.joinToString("\n") { "• " + it.title + ": " + it.author + " (" + it.license + ")، Wikimedia Commons" },
-        "شبکهٔ آفلاین" to "Google Nearby Connections (Google Play services). پیام‌ها با کلید EC P-256 در Android Keystore امضا می‌شوند.",
-        "کاروان‌ها" to "رمزنگاری: Google Tink (X25519, HKDF؛ Apache-2.0) و AES-256-GCM اندروید. QR: ZXing core (Apache-2.0).",
-        "مسیریابی پیاده" to "گراف پیاده از راه‌های OpenStreetMap (ODbL 1.0، © OpenStreetMap contributors)، استخراج‌شده از فایل Geofabrik عراق ۲۰۲۶-۱۲-۰۱.",
+        tr("نقشه", "الخريطة", "Map") to tr("داده‌ها © OpenStreetMap contributors (ODbL 1.0)، کاشی‌های Shortbread ساخته‌شده با Planetiler از فایل Geofabrik. سبک نقشه: VersaTiles «eclipse» (MIT). قلم نقشه: Noto Sans (OFL). موتور نقشه: MapLibre Native (BSD-2).", "البيانات © OpenStreetMap contributors (ODbL 1.0)، بلاطات Shortbread مولَّدة بـ Planetiler من مستخرج Geofabrik. نمط الخريطة: VersaTiles «eclipse» (MIT). خط الخريطة: Noto Sans (OFL). محرك الخريطة: MapLibre Native (BSD-2).", "Data © OpenStreetMap contributors (ODbL 1.0); Shortbread tiles built with Planetiler from the Geofabrik extract. Map style: VersaTiles «eclipse» (MIT). Map font: Noto Sans (OFL). Map engine: MapLibre Native (BSD-2)."),
+        tr("قرآن", "القرآن", "Quran") to TANZIL_NOTICE,
+        tr("اذکار", "الأذكار", "Dhikr") to tr("Seen-Arabic/Morning-And-Evening-Adhkar-DB (MIT) و fitrahive/dua-dhikr (MIT)، برگرفته از Ḥiṣn al-Muslim.", "Seen-Arabic/Morning-And-Evening-Adhkar-DB (MIT) و fitrahive/dua-dhikr (MIT)، مأخوذة من حصن المسلم.", "Seen-Arabic/Morning-And-Evening-Adhkar-DB (MIT) and fitrahive/dua-dhikr (MIT), from Hisn al-Muslim."),
+        tr("اسماء الحسنی", "الأسماء الحسنى", "The Beautiful Names") to "my-prayers/muslim-data (Apache-2.0).",
+        tr("آیکون‌های سه‌بعدی", "أيقونات ثلاثية الأبعاد", "3D icons") to "Microsoft Fluent Emoji (MIT) — github.com/microsoft/fluentui-emoji",
+        tr("قلم برنامه", "خط التطبيق", "App font") to tr("Vazirmatn از صابر راستی‌کردار (SIL Open Font License 1.1).", "Vazirmatn من صابر راستي كردار (SIL Open Font License 1.1).", "Vazirmatn by Saber Rastikerdar (SIL Open Font License 1.1)."),
+        tr("عکس‌ها", "الصور", "Photos") to photoCredits.joinToString("\n") { "• " + it.title + ": " + it.author + " (" + it.license + tr(")، Wikimedia Commons", ")، Wikimedia Commons", "), Wikimedia Commons") },
+        tr("شبکهٔ آفلاین", "الشبكة دون إنترنت", "Offline network") to tr("Google Nearby Connections (Google Play services). پیام‌ها با کلید EC P-256 در Android Keystore امضا می‌شوند.", "Google Nearby Connections (خدمات Google Play). تُوقَّع الرسائل بمفتاح EC P-256 في Android Keystore.", "Google Nearby Connections (Google Play services). Messages are signed with an EC P-256 key in the Android Keystore."),
+        tr("کاروان‌ها", "القوافل", "Caravans") to tr("رمزنگاری: Google Tink (X25519, HKDF؛ Apache-2.0) و AES-256-GCM اندروید. QR: ZXing core (Apache-2.0) و ML Kit Barcode.", "التشفير: Google Tink (X25519, HKDF؛ Apache-2.0) و AES-256-GCM من أندرويد. QR: ZXing core (Apache-2.0) و ML Kit Barcode.", "Encryption: Google Tink (X25519, HKDF; Apache-2.0) and Android AES-256-GCM. QR: ZXing core (Apache-2.0) and ML Kit Barcode."),
+        tr("مسیریابی پیاده", "التوجيه مشيًا", "Walking routes") to tr("گراف پیادهٔ سراسر عراق از راه‌های OpenStreetMap (ODbL 1.0، © OpenStreetMap contributors)، استخراج‌شده از فایل Geofabrik عراق ۲۰۲۶-۱۲-۰۱.", "شبكة مشي مبنية من طرق OpenStreetMap (ODbL 1.0، © OpenStreetMap contributors) لكل العراق، مستخرجة من ملف Geofabrik للعراق ٢٠٢٦-١٢-٠١.", "Walking graph built from OpenStreetMap paths (ODbL 1.0, © OpenStreetMap contributors) for all of Iraq, from the Geofabrik Iraq extract 2026-12-01."),
     )
-    ScreenScaffold("مجوزها و منابع", onBack) {
+    ScreenScaffold(tr("مجوزها و منابع", "التراخيص والمصادر", "Licences and sources"), onBack) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(entries) { (t, b) ->
                 AshCard(Modifier.fillMaxWidth()) {

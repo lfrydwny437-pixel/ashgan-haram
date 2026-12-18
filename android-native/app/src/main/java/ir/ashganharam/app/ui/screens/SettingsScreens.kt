@@ -143,7 +143,7 @@ private fun FlagSwitch(app: AshganApplication, key: String, default: Boolean, ti
 
 fun langLabel(c: LangChoice) = when (c) {
     LangChoice.SYSTEM -> tr("زبان گوشی", "لغة الهاتف", "Phone language")
-    LangChoice.FA -> "فارسی"; LangChoice.AR -> "العربية"; LangChoice.EN -> "English"
+    LangChoice.FA -> tr("فارسی", "فارسی", "فارسی"); LangChoice.AR -> tr("العربية", "العربية", "العربية"); LangChoice.EN -> "English"
 }
 
 /** Shares a text file through the system share sheet (no network; the user picks where it goes). */
@@ -267,7 +267,7 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("اندازهٔ متن", "حجم الخط", "Text size"), color = Ash.Cream, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Text(Geo.faDigits("${(scale * 100).toInt()}") + "٪", color = Ash.GoldLight)
+                        Text(Geo.faDigits("${(scale * 100).toInt()}") + tr("٪", "٪", "%"), color = Ash.GoldLight)
                     }
                     Slider(scale, { app.settings.setTextScale(it) }, valueRange = 0.85f..1.4f, steps = 10,
                         colors = SliderDefaults.colors(thumbColor = Ash.Gold, activeTrackColor = Ash.Gold, inactiveTrackColor = Ash.Elevated))

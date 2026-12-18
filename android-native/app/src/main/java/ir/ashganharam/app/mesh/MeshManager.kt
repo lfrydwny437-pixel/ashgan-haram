@@ -1,5 +1,7 @@
 package ir.ashganharam.app.mesh
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
@@ -202,11 +204,11 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val gms = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
         if (gms != ConnectionResult.SUCCESS) {
             _state.update { it.copy(phase = MeshPhase.FAILED, playServicesOk = false,
-                lastError = "سرویس‌های Google Play روی این گوشی در دسترس نیست یا قدیمی است؛ شبکهٔ آفلاین به آن نیاز دارد.") }
+                lastError = tr("سرویس‌های Google Play روی این گوشی در دسترس نیست یا قدیمی است؛ شبکهٔ آفلاین به آن نیاز دارد.", "خدمات Google Play غير متوفرة أو قديمة على هذا الهاتف؛ والشبكة دون إنترنت تحتاجها.", "Google Play services are missing or outdated on this phone; the offline network needs them.")) }
             return
         }
         if (!hasPermissions()) {
-            _state.update { it.copy(phase = MeshPhase.FAILED, lastError = "مجوزهای «دستگاه‌های نزدیک» و «موقعیت» داده نشده است.") }
+            _state.update { it.copy(phase = MeshPhase.FAILED, lastError = tr("مجوزهای «دستگاه‌های نزدیک» و «موقعیت» داده نشده است.", "لم تُمنح أذونات «الأجهزة القريبة» و«الموقع».", "The «Nearby devices» and «Location» permissions were not granted.")) }
             return
         }
         scope.launch { housekeeping(); reannounceMawkibs(force = false) }
@@ -239,12 +241,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             if (discOk && attempt >= 3) {
                 // Others cannot find us, but we can still find and connect to them.
                 _state.update { it.copy(phase = MeshPhase.PARTIAL, errorCode = adv,
-                    lastError = "فقط جست‌وجو فعال است: گوشی شما گوشی‌های نزدیک را پیدا می‌کند ولی خودش دیده نمی‌شود. برنامه هر دقیقه دوباره امتحان می‌کند.") }
+                    lastError = tr("فقط جست‌وجو فعال است: گوشی شما گوشی‌های نزدیک را پیدا می‌کند ولی خودش دیده نمی‌شود. برنامه هر دقیقه دوباره امتحان می‌کند.", "البحث فقط يعمل: هاتفك يجد الهواتف القريبة لكنه غير مرئي لها. يعيد التطبيق المحاولة كل دقيقة.", "Only searching works: your phone finds nearby phones but they cannot see it. The app retries every minute.")) }
                 delay(60_000)
                 continue
             }
             if (!RadioCheck.retryable(lastCode) || attempt >= MAX_ATTEMPTS) break
-            _state.update { it.copy(errorCode = lastCode, lastError = RadioCheck.friendly(lastCode) + " (تلاش " + faNum(attempt) + " از " + faNum(MAX_ATTEMPTS) + ")") }
+            _state.update { it.copy(errorCode = lastCode, lastError = RadioCheck.friendly(lastCode) + tr(" (تلاش ", " (محاولة ", " (attempt ") + faNum(attempt) + tr(" از ", " من ", " of ") + faNum(MAX_ATTEMPTS) + ")") }
             delay((1500L shl (attempt - 1)).coerceAtMost(30_000))
         }
         stopRadios()
@@ -257,8 +259,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     private fun faNum(n: Int) = n.toString().map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
 
     private fun waitingText(r: RadioStatus) = buildString {
-        if (!r.bluetoothOn) append("بلوتوث خاموش است. برای پیدا کردن گوشی‌های نزدیک، بلوتوث را روشن کنید (اینترنت لازم نیست).")
-        if (r.locationRequired && !r.locationOn) { if (isNotEmpty()) append(" "); append("موقعیت مکانی (Location) گوشی خاموش است؛ اندروید این نسخه برای جست‌وجوی دستگاه‌ها به آن نیاز دارد.") }
+        if (!r.bluetoothOn) append(tr("بلوتوث خاموش است. برای پیدا کردن گوشی‌های نزدیک، بلوتوث را روشن کنید (اینترنت لازم نیست).", "البلوتوث مطفأ. شغّله للعثور على الهواتف القريبة (لا حاجة للإنترنت).", "Bluetooth is off. Turn it on to find nearby phones (no internet needed)."))
+        if (r.locationRequired && !r.locationOn) { if (isNotEmpty()) append(" "); append(tr("موقعیت مکانی (Location) گوشی خاموش است؛ اندروید این نسخه برای جست‌وجوی دستگاه‌ها به آن نیاز دارد.", "خدمة الموقع (Location) مطفأة؛ وهذا الإصدار من أندرويد يحتاجها للبحث عن الأجهزة.", "Location is off; this Android version needs it to search for devices.")) }
     }
 
     private val radioReceiver = object : BroadcastReceiver() {
@@ -415,7 +417,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             dao.markSeen(SeenIdEntity(env.messageId, now))
             val e = MeshMessageEntity(
                 messageId = env.messageId, kind = kind, senderKeyId = env.senderKeyId,
-                senderLabel = "زائر " + MeshIdentity.fingerprintOf(env.senderKeyId).take(4),
+                senderLabel = tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(env.senderKeyId).take(4),
                 senderName = if (isCaravan) "" else cleanName(payload.optString("n")),
                 senderAvatar = if (isCaravan) null else cleanAvatar(payload.optString("a")),
                 body = if (isCaravan) "" else payload.optString("text").take(1000),
@@ -486,7 +488,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         payload.put("v", 1).put("kind", kind)
         val env = Envelope.create(payload, ttlMs, maxHops, id, recipients)
         val e = MeshMessageEntity(
-            env.messageId, kind, env.senderKeyId, "من", localName ?: profile.name, localAvatar ?: profile.thumbB64,
+            env.messageId, kind, env.senderKeyId, tr("من", "أنا", "Me"), localName ?: profile.name, localAvatar ?: profile.thumbB64,
             body, lat, lon, landmark, refId ?: if (kind == "sos") env.messageId else null, extra,
             env.createdAtMs, env.expiresAtMs, env.maxHops, 0, env.toJson(), true, env.createdAtMs, 0,
         )
@@ -499,9 +501,13 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         return e to targets.size
     }
 
+    /** Privacy switches from Settings: (send my name, send my photo). Set by the app; default both on. */
+    var privacy: () -> Pair<Boolean, Boolean> = { true to true }
+
     private fun identity(p: JSONObject): JSONObject {
-        if (profile.name.isNotBlank()) p.put("n", profile.name)
-        profile.thumbB64?.let { p.put("a", it) }
+        val (name, photo) = privacy()
+        if (name && profile.name.isNotBlank()) p.put("n", profile.name)
+        if (photo) profile.thumbB64?.let { p.put("a", it) }
         return p
     }
 

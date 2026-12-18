@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.components
 
+import ir.ashganharam.app.core.i18n.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +40,7 @@ fun Avatar(b64: String?, name: String, size: Dp = 40.dp, bitmap: ImageBitmap? = 
         contentAlignment = Alignment.Center,
     ) {
         if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(CircleShape))
-        else Text(name.trim().take(1).ifBlank { "؟" }, color = Ash.GoldLight, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
+        else Text(name.trim().take(1).ifBlank { tr("؟", "؟", "?") }, color = Ash.GoldLight, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
     }
 }
 

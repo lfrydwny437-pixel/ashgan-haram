@@ -78,7 +78,7 @@ class ContentRepository(private val context: Context) {
         val cats = JSONObject(readAsset("service-categories.json")).getJSONArray("categories")
         categories = (0 until cats.length()).map { i ->
             cats.getJSONObject(i).let { ServiceCategory(it.getString("id"), it.getString("labelFa"), it.optString("priority")) }
-        } + listOf(ServiceCategory("police", "پلیس", "safety"))
+        } + listOf(ServiceCategory("police", tr("پلیس", "الشرطة", "Police"), "safety"))
         // schemaVersion 2: {"fields":["id","cat","lat","lon","name"], "rows":[[…], …]} for all of Iraq (~32k points)
         val osm = JSONObject(readAsset("osm/service-points-iraq.json"))
         serviceSource = osm.optString("source")
@@ -146,5 +146,16 @@ class ContentRepository(private val context: Context) {
         }
     }.getOrDefault(emptyList())
 
-    fun categoryLabel(id: String) = categories.firstOrNull { it.id == id }?.labelFa ?: id
+    private val catAr = mapOf("water" to "ماء", "food" to "طعام وضيافة", "rest" to "استراحة", "medical" to "علاج وإسعاف", "pharmacy" to "صيدلية",
+        "toilet" to "دورات مياه", "charging" to "شحن الهاتف", "accommodation" to "مبيت", "transport" to "نقل", "lost-found" to "المفقودات",
+        "accessibility" to "خدمات كبار السن وذوي الإعاقة", "mawkib" to "موكب", "mosque" to "مسجد وصلاة", "ziyarat" to "مكان زيارة", "police" to "الشرطة")
+    private val catEn = mapOf("water" to "Water", "food" to "Food & hospitality", "rest" to "Rest", "medical" to "Medical & first aid", "pharmacy" to "Pharmacy",
+        "toilet" to "Toilets", "charging" to "Phone charging", "accommodation" to "Accommodation", "transport" to "Transport", "lost-found" to "Lost & found",
+        "accessibility" to "Elderly & accessibility", "mawkib" to "Mawkib", "mosque" to "Mosque & prayer", "ziyarat" to "Shrine / ziyarat", "police" to "Police")
+
+    /** Category name in the current UI language (the dataset itself is Persian). */
+    fun categoryLabel(id: String): String {
+        val fa = categories.firstOrNull { it.id == id }?.labelFa ?: id
+        return tr(fa, catAr[id] ?: fa, catEn[id] ?: id)
+    }
 }

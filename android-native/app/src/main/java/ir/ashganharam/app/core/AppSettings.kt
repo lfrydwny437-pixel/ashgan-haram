@@ -1,5 +1,7 @@
 package ir.ashganharam.app.core
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,8 +98,8 @@ class AppSettings(context: Context) {
         }.getOrDefault(emptyList())
         // A suggested starter checklist; the user can edit it freely.
         return listOf(
-            "گذرنامه و روادید", "کپی مدارک (کاغذی)", "پاوربانک و شارژر", "کفش راحت و جوراب اضافه",
-            "داروهای شخصی", "بطری آب", "کیسهٔ خواب سبک", "چراغ‌قوه", "ماسک و دستمال مرطوب", "پول نقد (دینار)",
+            tr("گذرنامه و روادید", "جواز السفر والتأشيرة", "Passport and visa"), tr("کپی مدارک (کاغذی)", "نسخ ورقية من المستندات", "Paper copies of documents"), tr("پاوربانک و شارژر", "باور بانك وشاحن", "Power bank and charger"), tr("کفش راحت و جوراب اضافه", "حذاء مريح وجوارب إضافية", "Comfortable shoes and spare socks"),
+            tr("داروهای شخصی", "أدويتك الشخصية", "Personal medicines"), tr("بطری آب", "قنينة ماء", "Water bottle"), tr("کیسهٔ خواب سبک", "كيس نوم خفيف", "Light sleeping bag"), tr("چراغ‌قوه", "مصباح يدوي", "Torch"), tr("ماسک و دستمال مرطوب", "كمامة ومناديل مبللة", "Masks and wet wipes"), tr("پول نقد (دینار)", "نقود (دينار)", "Cash (dinars)"),
         ).mapIndexed { i, s -> EssentialItem("d$i", s, false) }
     }
 }

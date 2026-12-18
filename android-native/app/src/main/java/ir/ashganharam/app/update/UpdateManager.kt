@@ -1,5 +1,7 @@
 package ir.ashganharam.app.update
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -105,28 +107,28 @@ object UpdateManager {
         if (!configured) { _status.value = Status.NotConfigured; return@withContext true }
         _status.value = Status.Checking
         val manifest = runCatching { UpdateManifest.parse(httpGetText(BuildConfig.UPDATE_MANIFEST_URL, 64 * 1024)) }.getOrElse {
-            _status.value = Status.Failed("فایل اطلاعات نسخهٔ جدید خوانده نشد (اینترنت یا آدرس). بعداً دوباره تلاش می‌شود.")
+            _status.value = Status.Failed(tr("فایل اطلاعات نسخهٔ جدید خوانده نشد (اینترنت یا آدرس). بعداً دوباره تلاش می‌شود.", "تعذّرت قراءة ملف معلومات الإصدار الجديد (الإنترنت أو العنوان). سيُعاد المحاولة لاحقًا.", "Could not read the new version's info file (internet or address). Will try again later."))
             return@withContext false
         }
         if (manifest == null || manifest.packageName != c.packageName) {
-            _status.value = Status.Failed("اطلاعات نسخهٔ جدید نامعتبر است."); return@withContext true
+            _status.value = Status.Failed(tr("اطلاعات نسخهٔ جدید نامعتبر است.", "معلومات الإصدار الجديد غير صالحة.", "The new version's information is invalid.")); return@withContext true
         }
         val current = currentVersionCode(c)
         if (manifest.versionCode <= current) {
             _status.value = Status.UpToDate(System.currentTimeMillis()); prefs(c).edit().putLong("last_check", System.currentTimeMillis()).apply()
             return@withContext true
         }
-        notify(c, "نسخهٔ جدید عاشقان حرم: " + manifest.versionName, manifest.changelogFa.ifBlank { "در حال دریافت در پس‌زمینه..." }, null)
+        notify(c, tr("نسخهٔ جدید عاشقان حرم: ", "إصدار جديد من عشّاق الحرم: ", "New Ashgan Haram version: ") + manifest.versionName, manifest.changelogFa.ifBlank { tr("در حال دریافت در پس‌زمینه...", "جارٍ التنزيل في الخلفية...", "Downloading in the background...") }, null)
         val file = apkFile(c, manifest.versionCode)
         if (!(file.exists() && sha256(file).equals(manifest.sha256, true))) {
             val ok = runCatching { download(manifest.apkUrl, file, manifest.sizeBytes) { f -> _status.value = Status.Downloading(manifest.versionName, f) } }.isSuccess
-            if (!ok) { _status.value = Status.Failed("دریافت فایل نسخهٔ جدید کامل نشد؛ دوباره تلاش می‌شود."); return@withContext false }
+            if (!ok) { _status.value = Status.Failed(tr("دریافت فایل نسخهٔ جدید کامل نشد؛ دوباره تلاش می‌شود.", "لم يكتمل تنزيل ملف الإصدار الجديد؛ تُعاد المحاولة.", "The new version did not finish downloading; retrying.")); return@withContext false }
         }
         val problem = verify(c, file, manifest)
         if (problem != null) {
             file.delete()
             _status.value = Status.Failed(problem)
-            notify(c, "به‌روزرسانی نصب نشد", problem, null)
+            notify(c, tr("به‌روزرسانی نصب نشد", "لم يُثبَّت التحديث", "Update not installed"), problem, null)
             return@withContext true
         }
         _status.value = Status.ReadyToInstall(manifest.versionName, manifest.changelogFa)
@@ -191,15 +193,15 @@ object UpdateManager {
 
     /** Null when the downloaded APK is safe to install over this app; otherwise a Persian reason. */
     fun verify(c: Context, apk: File, m: UpdateManifest): String? {
-        if (!sha256(apk).equals(m.sha256, ignoreCase = true)) return "فایل دریافت‌شده با اثر انگشت (SHA-256) اعلام‌شده یکی نیست؛ نصب نشد."
-        val archive = c.packageManager.getPackageArchiveInfo(apk.absolutePath, packageInfoFlags()) ?: return "فایل دریافت‌شده یک برنامهٔ اندروید معتبر نیست."
-        if (archive.packageName != c.packageName) return "فایل دریافت‌شده متعلق به برنامهٔ دیگری است."
+        if (!sha256(apk).equals(m.sha256, ignoreCase = true)) return tr("فایل دریافت‌شده با اثر انگشت (SHA-256) اعلام‌شده یکی نیست؛ نصب نشد.", "بصمة الملف المستلم (SHA-256) لا تطابق المعلنة؛ لم يُثبَّت.", "The received file's SHA-256 does not match the announced one; not installed.")
+        val archive = c.packageManager.getPackageArchiveInfo(apk.absolutePath, packageInfoFlags()) ?: return tr("فایل دریافت‌شده یک برنامهٔ اندروید معتبر نیست.", "الملف المستلم ليس تطبيق أندرويد صالحًا.", "The received file is not a valid Android app.")
+        if (archive.packageName != c.packageName) return tr("فایل دریافت‌شده متعلق به برنامهٔ دیگری است.", "الملف المستلم يخص تطبيقًا آخر.", "The received file belongs to another app.")
         val vc = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else @Suppress("DEPRECATION") archive.versionCode.toLong()
-        if (vc != m.versionCode || vc <= currentVersionCode(c)) return "شمارهٔ نسخهٔ فایل با اطلاعات اعلام‌شده نمی‌خواند."
+        if (vc != m.versionCode || vc <= currentVersionCode(c)) return tr("شمارهٔ نسخهٔ فایل با اطلاعات اعلام‌شده نمی‌خواند.", "رقم إصدار الملف لا يطابق المعلومات المعلنة.", "The file's version number does not match the announced information.")
         val installed = signerDigests(c.packageManager.getPackageInfo(c.packageName, packageInfoFlags()))
         val incoming = signerDigests(archive)
-        if (incoming.isEmpty() || installed.intersect(incoming).isEmpty()) return "امضای فایل با امضای برنامهٔ نصب‌شده یکی نیست؛ نصب نشد."
-        if (m.signerSha256 != null && m.signerSha256.lowercase() !in incoming) return "امضای فایل با امضای اعلام‌شده در فهرست نسخه یکی نیست."
+        if (incoming.isEmpty() || installed.intersect(incoming).isEmpty()) return tr("امضای فایل با امضای برنامهٔ نصب‌شده یکی نیست؛ نصب نشد.", "توقيع الملف لا يطابق توقيع التطبيق المثبَّت؛ لم يُثبَّت.", "The file's signature differs from the installed app; not installed.")
+        if (m.signerSha256 != null && m.signerSha256.lowercase() !in incoming) return tr("امضای فایل با امضای اعلام‌شده در فهرست نسخه یکی نیست.", "توقيع الملف لا يطابق التوقيع المعلن في قائمة الإصدار.", "The file's signature does not match the one announced in the version list.")
         return null
     }
 
@@ -210,8 +212,8 @@ object UpdateManager {
     fun install(c: Context, apk: File, versionName: String) {
         if (!canInstall(c)) {
             val pi = PendingIntent.getActivity(c, 2, installPermissionIntent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-            notify(c, "برای نصب نسخهٔ $versionName اجازه لازم است", "یک بار «نصب برنامه‌های ناشناس» را برای عاشقان حرم روشن کنید؛ سپس «بررسی الان» را بزنید.", pi)
-            _status.value = Status.Failed("اجازهٔ «نصب برنامه‌های ناشناس» برای این برنامه داده نشده است.")
+            notify(c, tr("برای نصب نسخهٔ $versionName اجازه لازم است", "يلزم إذن لتثبيت الإصدار $versionName", "Permission needed to install version $versionName"), tr("یک بار «نصب برنامه‌های ناشناس» را برای عاشقان حرم روشن کنید؛ سپس «بررسی الان» را بزنید.", "فعّل مرة واحدة «تثبيت التطبيقات غير المعروفة» لعشّاق الحرم؛ ثم اضغط «تحقّق الآن».", "Turn on «Install unknown apps» for Ashgan Haram once, then tap «Check now»."), pi)
+            _status.value = Status.Failed(tr("اجازهٔ «نصب برنامه‌های ناشناس» برای این برنامه داده نشده است.", "لم يُمنح إذن «تثبيت التطبيقات غير المعروفة» لهذا التطبيق.", "«Install unknown apps» is not allowed for this app."))
             return
         }
         _status.value = Status.Installing(versionName)
@@ -240,15 +242,15 @@ object UpdateManager {
                 val confirm = (if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else i.getParcelableExtra(Intent.EXTRA_INTENT)) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 val pi = PendingIntent.getActivity(c, 3, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                notify(c, "نسخهٔ $vn آماده است", "برای نصب بزنید (یک لمس).", pi)
+                notify(c, tr("نسخهٔ $vn آماده است", "الإصدار $vn جاهز", "Version $vn is ready"), tr("برای نصب بزنید (یک لمس).", "اضغط للتثبيت (لمسة واحدة).", "Tap to install (one tap)."), pi)
                 runCatching { c.startActivity(confirm) }   // works when the app is in front; otherwise the notification remains
                 _status.value = Status.ReadyToInstall(vn, "")
             }
-            PackageInstaller.STATUS_SUCCESS -> { notify(c, "عاشقان حرم به‌روز شد", "نسخهٔ $vn نصب شد.", null); _status.value = Status.UpToDate(System.currentTimeMillis()) }
+            PackageInstaller.STATUS_SUCCESS -> { notify(c, tr("عاشقان حرم به‌روز شد", "تم تحديث عشّاق الحرم", "Ashgan Haram was updated"), tr("نسخهٔ $vn نصب شد.", "تم تثبيت الإصدار $vn.", "Version $vn installed."), null); _status.value = Status.UpToDate(System.currentTimeMillis()) }
             else -> {
                 val msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
-                notify(c, "نصب نسخهٔ $vn انجام نشد", "دوباره «بررسی الان» را بزنید. ($status ${msg.take(60)})", null)
-                _status.value = Status.Failed("نصب انجام نشد (کد $status).")
+                notify(c, tr("نصب نسخهٔ $vn انجام نشد", "لم يتم تثبيت الإصدار $vn", "Version $vn was not installed"), tr("دوباره «بررسی الان» را بزنید. ($status ${msg.take(60)})", "اضغط «تحقّق الآن» مجددًا. ($status ${msg.take(60)})", "Tap «Check now» again. ($status ${msg.take(60)})"), null)
+                _status.value = Status.Failed(tr("نصب انجام نشد (کد $status).", "لم يتم التثبيت (الرمز $status).", "Install failed (code $status)."))
             }
         }
     }
@@ -257,7 +259,7 @@ object UpdateManager {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "به‌روزرسانی برنامه", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("به‌روزرسانی برنامه", "تحديث التطبيق", "App update"), NotificationManager.IMPORTANCE_DEFAULT))
         val launch = pi ?: c.packageManager.getLaunchIntentForPackage(c.packageName)?.let { PendingIntent.getActivity(c, 1, it, PendingIntent.FLAG_IMMUTABLE) }
         val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(launch).build()

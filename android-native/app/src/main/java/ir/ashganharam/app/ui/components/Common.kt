@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.components
 
+import ir.ashganharam.app.core.i18n.tr
+
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -130,7 +132,7 @@ fun ScreenScaffold(title: String, onBack: (() -> Unit)?, modifier: Modifier = Mo
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت", tint = Ash.Cream) }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("بازگشت", "رجوع", "Back"), tint = Ash.Cream) }
             } else Spacer(Modifier.width(12.dp))
             Text(title, style = MaterialTheme.typography.titleLarge, color = Ash.Cream, modifier = Modifier.weight(1f))
             actions()

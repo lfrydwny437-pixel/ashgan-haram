@@ -1,12 +1,14 @@
 package ir.ashganharam.app.core.mawkib
 
+import ir.ashganharam.app.core.i18n.tr
+
 /** Services a mawkib can offer (ids are stable on the wire; labels are Persian). */
 object MawkibServices {
-    val all: List<Pair<String, String>> = listOf(
-        "food" to "غذا", "tea" to "چای و نوشیدنی", "water" to "آب", "rest" to "استراحت", "sleep" to "اسکان شبانه",
-        "medical" to "کمک‌های اولیه / پزشکی", "charging" to "شارژ موبایل", "wc" to "سرویس بهداشتی و وضو",
-        "shower" to "حمام", "laundry" to "شست‌وشوی لباس", "massage" to "ماساژ و رفع خستگی", "lost" to "گمشدگان",
-        "women" to "بخش بانوان", "children" to "مناسب کودکان", "accessibility" to "مناسب سالمندان/ویلچر",
+    val all: List<Pair<String, String>> get() = listOf(
+        "food" to tr("غذا", "طعام", "Food"), "tea" to tr("چای و نوشیدنی", "شاي ومشروبات", "Tea and drinks"), "water" to tr("آب", "ماء", "Water"), "rest" to tr("استراحت", "استراحة", "Rest"), "sleep" to tr("اسکان شبانه", "مبيت ليلي", "Overnight stay"),
+        "medical" to tr("کمک‌های اولیه / پزشکی", "إسعافات أولية / طبية", "First aid / medical"), "charging" to tr("شارژ موبایل", "شحن الهاتف", "Phone charging"), "wc" to tr("سرویس بهداشتی و وضو", "دورات مياه ووضوء", "Toilets and wudu"),
+        "shower" to tr("حمام", "حمّام", "Showers"), "laundry" to tr("شست‌وشوی لباس", "غسيل الملابس", "Laundry"), "massage" to tr("ماساژ و رفع خستگی", "تدليك وإزالة التعب", "Massage and rest for tired feet"), "lost" to tr("گمشدگان", "المفقودون", "Lost and found"),
+        "women" to tr("بخش بانوان", "قسم النساء", "Women's section"), "children" to tr("مناسب کودکان", "مناسب للأطفال", "Child-friendly"), "accessibility" to tr("مناسب سالمندان/ویلچر", "مناسب لكبار السن/الكراسي المتحركة", "Elderly / wheelchair friendly"),
     )
     fun label(id: String) = all.firstOrNull { it.first == id }?.second ?: id
 }

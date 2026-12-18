@@ -943,21 +943,21 @@ fun MapPickScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                 .border(1.dp, Ash.Border, RoundedCornerShape(20.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت", tint = Ash.Cream) }
-            Text("نقشه را جابه‌جا کنید تا سنجاق روی محل موکب قرار بگیرد", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("بازگشت", "رجوع", "Back"), tint = Ash.Cream) }
+            Text(tr("نقشه را جابه‌جا کنید تا سنجاق روی محل موکب قرار بگیرد", "حرّك الخريطة حتى يقع الدبوس على مكان الموكب", "Move the map so the pin sits on the mawkib"), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             note?.let { InfoBanner(it, Ash.Red) }
-            GoldButton("استفاده از موقعیت فعلی من (GPS)", {
+            GoldButton(tr("استفاده از موقعیت فعلی من (GPS)", "استخدم موقعي الحالي (GPS)", "Use my current position (GPS)"), {
                 if (!LocationHelper.hasPermission(context)) permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
                     val l = LocationHelper.lastKnown(context)
-                    if (l == null) note = "هنوز موقعیتی از GPS نداریم؛ چند ثانیه در فضای باز صبر کنید و دوباره بزنید."
-                    else if (!MapArea.contains(l.latitude, l.longitude)) note = "شما در عراق نیستید؛ موقعیت شما خارج از محدودهٔ نقشه است."
+                    if (l == null) note = tr("هنوز موقعیتی از GPS نداریم؛ چند ثانیه در فضای باز صبر کنید و دوباره بزنید.", "لا يوجد موقع GPS بعد؛ انتظر ثوانيَ في مكان مفتوح واضغط مجددًا.", "No GPS position yet; wait a few seconds outdoors and tap again.")
+                    else if (!MapArea.contains(l.latitude, l.longitude)) note = tr("شما در عراق نیستید؛ موقعیت شما خارج از محدودهٔ نقشه است.", "أنت لست في العراق؛ موقعك خارج نطاق الخريطة.", "You are not in Iraq; your position is outside the map area.")
                     else map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude, l.longitude), 17.0))
                 }
             }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
-            GoldButton("انتخاب این نقطه", {
+            GoldButton(tr("انتخاب این نقطه", "اختيار هذه النقطة", "Choose this point"), {
                 val t = map?.cameraPosition?.target
                 if (t != null) { nav.picked = PickedPoint(t.latitude, t.longitude); onBack() }
             }, Modifier.fillMaxWidth())

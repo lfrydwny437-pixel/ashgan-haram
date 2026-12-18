@@ -1,5 +1,7 @@
 package ir.ashganharam.app.core
 
+import ir.ashganharam.app.core.i18n.tr
+
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,29 +42,29 @@ class Bootstrap(private val context: Context, private val content: ContentReposi
 
     suspend fun run(report: (Progress) -> Unit) = withContext(Dispatchers.IO) {
         var base = 0f
-        report(Progress(0f, "در حال آماده‌سازی نقشهٔ آفلاین..."))
-        copyMap { f -> report(Progress(base + wMap * f, "در حال آماده‌سازی نقشهٔ آفلاین...")) }
+        report(Progress(0f, tr("در حال آماده‌سازی نقشهٔ آفلاین...", "جارٍ تجهيز الخريطة دون إنترنت...", "Preparing the offline map...")))
+        copyMap { f -> report(Progress(base + wMap * f, tr("در حال آماده‌سازی نقشهٔ آفلاین...", "جارٍ تجهيز الخريطة دون إنترنت...", "Preparing the offline map..."))) }
         base += wMap
 
-        report(Progress(base, "در حال آماده‌سازی سبک نقشه..."))
+        report(Progress(base, tr("در حال آماده‌سازی سبک نقشه...", "جارٍ تجهيز نمط الخريطة...", "Preparing the map style...")))
         val style = renderStyle(context.assets.open(STYLE_ASSET).bufferedReader().use { it.readText() }, mbtilesFile(context).absolutePath)
         styleFile(context).writeText(style)
         // Old per-language/old-version styles are tiny; remove the stale ones.
         styleFile(context).parentFile?.listFiles()?.filter { it.name.startsWith("style-") && it.name != styleFile(context).name && !it.name.startsWith("style-v$MAP_VERSION-") }?.forEach { it.delete() }
         base += wStyle
 
-        report(Progress(base, "در حال بارگذاری خدمات و مکان‌ها..."))
+        report(Progress(base, tr("در حال بارگذاری خدمات و مکان‌ها...", "جارٍ تحميل الخدمات والأماكن...", "Loading services and places...")))
         content.loadServices()
         base += wServices
 
-        report(Progress(base, "در حال بررسی متن قرآن..."))
+        report(Progress(base, tr("در حال بررسی متن قرآن...", "جارٍ التحقق من نص القرآن...", "Checking the Quran text...")))
         content.loadQuran()
         base += wQuran
 
-        report(Progress(base, "در حال آماده‌سازی پیام‌رسان آفلاین..."))
+        report(Progress(base, tr("در حال آماده‌سازی پیام‌رسان آفلاین...", "جارٍ تجهيز المراسلة دون إنترنت...", "Preparing offline messaging...")))
         onDbReady()
         base += wDb
-        report(Progress(1f, "آماده است"))
+        report(Progress(1f, tr("آماده است", "جاهز", "Ready")))
     }
 
     private fun copyMap(onFraction: (Float) -> Unit) {

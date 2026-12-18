@@ -45,7 +45,9 @@ def scan(src):
         if src.startswith('/*', i): i = src.find('*/', i) + 2; continue
         if src.startswith('"""', i): i = src.index('"""', i + 3) + 3; continue
         if c == '\'' :
-            i = src.index('\'', i + 2 if src[i + 1] == '\\' else i + 1) + 1; continue
+            # char literal ('a', '\n', '\u0640'); a stray apostrophe is skipped
+            m = re.match(r"'(\\u[0-9a-fA-F]{4}|\\.|[^'\\])'", src[i:i + 8])
+            i = i + (len(m.group(0)) if m else 1); continue
         if c == '"':
             e = skip_string(i)
             out.append((i, e, src[i + 1:e - 1]))
@@ -58,6 +60,21 @@ def wrapped(src, start):
     k = start - 1
     while k >= 0 and src[k] in ' \n\t': k -= 1
     return src[max(0, k - 2):k + 1] == 'tr('
+
+
+def candidates(src):
+    """Persian literals not yet localised: skips tr("fa", "ar", "en") arguments and SearchIndex synonym tables."""
+    lits = scan(src)
+    out = []; skip = 0
+    for idx, (s, e, raw) in enumerate(lits):
+        if skip:
+            skip -= 1
+            continue
+        if wrapped(src, s):
+            skip = 2
+            continue
+        if PERSIAN.search(raw): out.append((s, e, raw))
+    return out
 
 
 def files(d):
@@ -76,9 +93,9 @@ if __name__ == '__main__':
         seen = {}
         for f in files(d):
             src = open(f, encoding='utf-8').read()
-            for s, e, raw in scan(src):
-                if PERSIAN.search(raw) and not wrapped(src, s):
-                    seen.setdefault(raw, os.path.relpath(f, d))
+            if f.endswith(('SearchIndex.kt', 'I18n.kt', 'IslamicAssetsRepository.kt')): continue
+            for s, e, raw in candidates(src):
+                seen.setdefault(raw, os.path.relpath(f, d))
         json.dump([{'fa': k, 'file': v} for k, v in seen.items()], open(path, 'w'), ensure_ascii=False, indent=0)
         print(len(seen))
     else:
@@ -86,7 +103,8 @@ if __name__ == '__main__':
         missing = set(); changed = 0
         for f in files(d):
             src = open(f, encoding='utf-8').read()
-            lits = [x for x in scan(src) if PERSIAN.search(x[2]) and not wrapped(src, x[0])]
+            if f.endswith(('SearchIndex.kt', 'I18n.kt', 'IslamicAssetsRepository.kt')): continue
+            lits = candidates(src)
             if not lits: continue
             out = []; last = 0
             for s, e, raw in lits:
