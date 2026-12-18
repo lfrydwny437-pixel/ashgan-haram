@@ -103,6 +103,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         const val REPORT_TTL_MS = 23L * 60 * 60 * 1000
         const val REPORT_MAX_HOPS = 6
         val CARAVAN_KINDS = setOf("caravan-msg", "caravan-join", "caravan-key", "caravan-remove")
+        /** A piece of a photo or voice message (see core/media). */
+        const val MEDIA_CHUNK = "media-chunk"
 
         fun requiredPermissions(): Array<String> = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -132,6 +134,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     private val outgoing = ConcurrentHashMap<Long, String>()     // payloadId -> messageId
     private var startJob: Job? = null
     private var receiverRegistered = false
+
+    /** Chat media files and their chunk transfer. Set by the app. */
+    var media: MediaStore? = null
+    /** True when this phone is an active member of the caravan (set by CaravanService). */
+    var isCaravanMember: (String) -> Boolean = { false }
+    private val mediaQuota = ir.ashganharam.app.core.media.MediaPolicy.SenderQuota()
 
     /** Set by the app; receives every verified caravan envelope after it is stored. */
     var caravanHandler: (suspend (MeshMessageEntity, JSONObject) -> Unit)? = null
@@ -163,6 +171,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         dao.pruneSeen(now - 48L * 60 * 60 * 1000)
         dao.pruneMawkibs(now - 10L * 24 * 60 * 60 * 1000)
         dao.pruneReports(now - 7L * 24 * 60 * 60 * 1000)
+        runCatching { media?.prune(now) }
     }
 
     private fun publishPeers() {
@@ -398,8 +407,9 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         if (env.senderKeyId == MeshIdentity.senderKeyId) return // our own message echoed back
         val payload = runCatching { JSONObject(String(env.payloadBytes(), Charsets.UTF_8)) }.getOrNull() ?: return
         val kind = payload.optString("kind")
-        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND
+        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND || kind == MEDIA_CHUNK
         if (!known) return
+        if (kind == MEDIA_CHUNK) { handleChunk(env, payload, json, fromEndpoint); return }
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
         if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND) && !isPublic) return
         val now = System.currentTimeMillis()
@@ -412,6 +422,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             else -> null
         }
         val isCaravan = kind in CARAVAN_KINDS
+        val chatMedia = if (kind == "chat") ir.ashganharam.app.core.media.MediaMeta.parse(payload.optJSONObject("m")) else null
         val entity = writeLock.withLock {
             if (dao.seenCount(env.messageId) > 0) return
             dao.markSeen(SeenIdEntity(env.messageId, now))
@@ -420,11 +431,11 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 senderLabel = tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(env.senderKeyId).take(4),
                 senderName = if (isCaravan) "" else cleanName(payload.optString("n")),
                 senderAvatar = if (isCaravan) null else cleanAvatar(payload.optString("a")),
-                body = if (isCaravan) "" else payload.optString("text").take(1000),
+                body = if (isCaravan) "" else if (chatMedia != null) payload.optString("cap").take(500) else payload.optString("text").take(1000),
                 lat = if (!isCaravan && payload.has("lat")) payload.optDouble("lat").takeIf { it in -90.0..90.0 } else null,
                 lon = if (!isCaravan && payload.has("lon")) payload.optDouble("lon").takeIf { it in -180.0..180.0 } else null,
                 landmark = payload.optString("landmark").takeIf { it.isNotBlank() && !isCaravan }?.take(200),
-                refId = refId, extra = null,
+                refId = refId, extra = chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
                 createdAtMs = env.createdAtMs, expiresAtMs = env.expiresAtMs, maxHops = env.maxHops, hopCount = env.hopCount,
                 envelopeJson = json, isMine = false, receivedAtMs = now, handedToPeers = 0,
             )
@@ -433,6 +444,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             if (over > 0) dao.evictOldestForeign(over)
             e
         }
+        if (chatMedia != null) runCatching { media?.expect(chatMedia, null, 0) }
         when {
             kind == "mawkib" -> applyMawkib(env.senderKeyId, payload, now)
             kind == REPORT_KIND -> dao.insertReport(ReportEntity(env.messageId, env.senderKeyId, payload.optString("t"), refId!!,
@@ -446,6 +458,38 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         }
         if (relay) transmit(entity, connected.keys.filter { it != fromEndpoint })
     }
+
+    /**
+     * A media chunk: saved for my own chats (public, or a caravan I belong to), and stored + relayed only within the
+     * media limits (hop limits, non-members carry caravan media at most 2 hops, per-sender hourly quota, total cap).
+     */
+    private suspend fun handleChunk(env: Envelope, payload: JSONObject, json: String, fromEndpoint: String) {
+        val now = System.currentTimeMillis()
+        val gid = payload.optString("gid").takeIf { it.isNotEmpty() }
+        val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
+        if (gid == null && !isPublic) return
+        if (gid != null && env.recipientKeyIds != listOf(CaravanService.groupRecipient(gid))) return
+        val mid = payload.optString("mid").takeIf { Regex("^[0-9a-f]{32}$").matches(it) } ?: return
+        writeLock.withLock {
+            if (dao.seenCount(env.messageId) > 0) return
+            dao.markSeen(SeenIdEntity(env.messageId, now))
+        }
+        val member = gid != null && isCaravanMember(gid)
+        if (gid == null || member) runCatching { media?.onChunk(payload) }.onFailure { Log.w(TAG, "chunk", it) }
+        if (!ir.ashganharam.app.core.media.MediaPolicy.shouldRelay(gid != null, member, env.hopCount, env.maxHops)) return
+        if (!mediaQuota.allow(env.senderKeyId, now)) return
+        val e = MeshMessageEntity(env.messageId, MEDIA_CHUNK, env.senderKeyId, "", "", null, "", null, null, null, mid, null,
+            env.createdAtMs, env.expiresAtMs, env.maxHops, env.hopCount, json, false, now, 0)
+        writeLock.withLock {
+            if (dao.insert(e) == -1L) return
+            val over = dao.foreignCountOf(MEDIA_CHUNK) - ir.ashganharam.app.core.media.MediaPolicy.MAX_FOREIGN_CHUNKS
+            if (over > 0) dao.evictOldestForeignOf(MEDIA_CHUNK, over)
+        }
+        transmit(e, connected.keys.filter { it != fromEndpoint })
+    }
+
+    /** Adds my name/photo to a public payload according to the privacy switches. */
+    fun identityPayload(p: JSONObject): JSONObject = identity(p)
 
     private suspend fun applyMawkib(signer: String, p: JSONObject, now: Long) {
         val id = p.optString("id")

@@ -21,7 +21,7 @@ class AshganApplication : Application() {
     fun setPerfChoice(choice: String) { PerfConfig.setChoice(this, choice); perfState.value = PerfConfig.detect(this) }
     val meshDb: MeshDatabase by lazy { MeshDatabase.create(this) }
     val mesh: MeshManager by lazy {
-        MeshManager(this, meshDb, profile).also { m -> m.freshLocation = { ir.ashganharam.app.core.LocationHelper.current(this, 8000) }
+        MeshManager(this, meshDb, profile).also { m -> m.media = ir.ashganharam.app.mesh.MediaStore(this, m); m.freshLocation = { ir.ashganharam.app.core.LocationHelper.current(this, 8000) }
             m.privacy = { settings.isOn(ir.ashganharam.app.core.Keys.SHARE_NAME, true) to settings.isOn(ir.ashganharam.app.core.Keys.SHARE_PHOTO, true) } }
     }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }

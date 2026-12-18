@@ -142,7 +142,8 @@ interface MeshDao {
     @Query("UPDATE mesh_messages SET body = :body, senderName = :name, senderAvatar = :avatar, extra = :extra WHERE messageId = :id")
     suspend fun setDecrypted(id: String, body: String, name: String, avatar: String?, extra: String)
 
-    @Query("SELECT * FROM mesh_messages WHERE expiresAtMs > :now ORDER BY (kind LIKE 'sos%') DESC, createdAtMs DESC LIMIT 300")
+    /** Text first (SOS first of all), media chunks after, so photos never delay an SOS or a message. */
+    @Query("SELECT * FROM mesh_messages WHERE expiresAtMs > :now ORDER BY (kind LIKE 'sos%') DESC, (kind = 'media-chunk') ASC, createdAtMs DESC LIMIT 500")
     suspend fun forwardable(now: Long): List<MeshMessageEntity>
 
     @Query("UPDATE mesh_messages SET handedToPeers = handedToPeers + 1 WHERE messageId = :id")
@@ -153,6 +154,16 @@ interface MeshDao {
 
     @Query("DELETE FROM mesh_seen WHERE seenAtMs < :before")
     suspend fun pruneSeen(before: Long)
+
+    @Query("SELECT COUNT(*) FROM mesh_messages WHERE isMine = 0 AND kind = :kind")
+    suspend fun foreignCountOf(kind: String): Int
+
+    @Query("DELETE FROM mesh_messages WHERE messageId IN (SELECT messageId FROM mesh_messages WHERE isMine = 0 AND kind = :kind ORDER BY receivedAtMs ASC LIMIT :n)")
+    suspend fun evictOldestForeignOf(kind: String, n: Int)
+
+    /** Delivery of my own media: the least-handed chunk (0 = some chunk has not left this phone yet). */
+    @Query("SELECT MIN(handedToPeers) FROM mesh_messages WHERE kind = 'media-chunk' AND refId = :mediaId AND isMine = 1")
+    fun minHandedOf(mediaId: String): Flow<Int?>
 
     @Query("SELECT COUNT(*) FROM mesh_messages WHERE isMine = 0")
     suspend fun foreignCount(): Int

@@ -51,12 +51,17 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
     init {
         mesh.caravanHandler = { e, p -> onIncoming(e, p) }
         mesh.caravanSos = { sid, text, lat, lon -> sendSos(sid, text, lat, lon) }
+        mesh.isCaravanMember = { gid -> gid in memberGids }
+        mesh.media?.keyFor = { gid, ep -> dao.caravan(gid)?.takeIf { it.status == "active" }?.let { keysOf(it)[ep] } }
         scope.launch { refreshMates() }
     }
 
     /** Signing keys of everyone in my active caravans (their SOS always alerts me, at any distance). */
     @Volatile var mateKeys: Set<String> = emptySet(); private set
+    /** Caravans this phone is an active member of (their media is relayed without the non-member hop limit). */
+    @Volatile var memberGids: Set<String> = emptySet(); private set
     private suspend fun refreshMates() {
+        memberGids = dao.caravansNow().filter { it.status == "active" }.map { it.groupId }.toSet()
         mateKeys = dao.caravansNow().filter { it.status == "active" }.flatMap { c -> members(c).filter { !it.removed }.map { it.key } + c.leaderKeyId }.toSet() - me
     }
 
@@ -130,7 +135,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val c = CaravanEntity(gid, name.trim().take(60), photoB64, true, me, 1, sealKeys(mapOf(1 to CaravanCrypto.newGroupKey())),
             LocalVault.seal(code.toByteArray()), CaravanCrypto.codeTag(code),
             membersJson(listOf(CaravanMember(me, profile.name, b64(myX25519Pub()), false))), "active", now, now)
-        dao.upsertCaravan(c); c
+        dao.upsertCaravan(c); refreshMates(); c
     }
 
     /** Removes a member: new epoch key and new join code; the key goes only to the members who stay. */
@@ -190,6 +195,24 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         return true
     }
 
+    /**
+     * Photo or voice to the caravan: the encrypted message carries the media description (and the small photo preview),
+     * then the file follows as encrypted chunks. Both wait in the queue like text and resume when paths appear.
+     */
+    suspend fun sendMedia(gid: String, meta: ir.ashganharam.app.core.media.MediaMeta, data: ByteArray, caption: String): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        val key = keysOf(c)[c.epoch] ?: return false
+        val store = mesh.media ?: return false
+        val id = Envelope.newId()
+        val plain = JSONObject().put("y", meta.kind.wire).put("t", caption.take(500)).put("n", profile.name).put("m", meta.toJson())
+        val ct = CaravanCrypto.seal(key, plain.toString().toByteArray(), CaravanCrypto.messageAad(gid, c.epoch, id))
+        mesh.publish("caravan-msg", JSONObject().put("gid", gid).put("ep", c.epoch).put("c", b64(ct)), TTL_MS, HOPS,
+            recipients = listOf(groupRecipient(gid)), refId = gid, body = caption.take(500), id = id,
+            extra = JSONObject().put("y", meta.kind.wire).put("dec", true).put("m", meta.toJson()).put("ep", c.epoch).toString())
+        store.sendChunks(meta, data, gid, c.epoch, key, TTL_MS, ir.ashganharam.app.core.media.MediaPolicy.CARAVAN_MEDIA_HOPS, listOf(groupRecipient(gid)))
+        return true
+    }
+
     private suspend fun sendEncrypted(c: CaravanEntity, plain: JSONObject, ttl: Long) {
         val key = keysOf(c)[c.epoch] ?: return
         val id = Envelope.newId()
@@ -218,9 +241,11 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         if (!x.optBoolean("dec")) return@mapNotNull null
         val y = x.optString("y")
         val ids = x.optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+        val media = if (y == "p" || y == "v") x.optJSONObject("m")?.let { JSONObject().put("m", it).put("_g", m.refId ?: "").put("_ep", x.optInt("ep")).toString() } else null
         CaravanRow(m.messageId, m.refId ?: "", m.senderKeyId, m.isMine, m.createdAtMs, m.handedToPeers,
-            if (y == "a") "ack" else if (y == "t") "msg" else if (y == "s") "sos" else "other", ids, if (y == "t" || y == "s") m.body else null,
-            m.senderName.ifBlank { m.senderLabel })
+            if (y == "a") "ack" else if (y == "t" || media != null) "msg" else if (y == "s") "sos" else "other", ids,
+            if (y == "t" || y == "s" || media != null) m.body else null,
+            m.senderName.ifBlank { m.senderLabel }, media)
     }
 
     // ---------------------------------------------------------------- incoming
@@ -264,6 +289,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
                 dao.upsertCaravan(CaravanEntity(gid, bundle.optString("name").take(60), bundle.optString("photo").takeIf { it.length in 16..16000 },
                     false, e.senderKeyId, ep, sealKeys(keys), null, existing?.codeTag ?: tag, membersJson(ms), "active",
                     existing?.createdAtMs ?: now, now))
+                refreshMates()
                 decryptPending(gid)
             }
             "caravan-remove" -> {
@@ -285,6 +311,9 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val plain = CaravanCrypto.open(key, ct, CaravanCrypto.messageAad(gid, ep, e.messageId))?.let { JSONObject(String(it)) } ?: return false
         val y = plain.optString("y")
         val extra = JSONObject().put("y", y).put("dec", true)
+        val media = if (y == "p" || y == "v") ir.ashganharam.app.core.media.MediaMeta.parse(plain.optJSONObject("m")) else null
+        if ((y == "p" || y == "v") && media == null) return false   // malformed or over the limits: ignored
+        media?.let { extra.put("m", it.toJson()).put("ep", ep) }
         when (y) {
             "a" -> extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
             "r" -> if (e.senderKeyId == c.leaderKeyId) {
@@ -294,7 +323,8 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
                 if (!c.isLeader) dao.upsertCaravan(c.copy(membersJson = membersJson(ms), updatedAtMs = System.currentTimeMillis()))
             }
         }
-        dao.setDecrypted(e.messageId, if (y == "t" || y == "s") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString())
+        dao.setDecrypted(e.messageId, if (y == "t" || y == "s" || media != null) plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString())
+        if (media != null) runCatching { mesh.media?.expect(media, gid, ep) }
         if ((y == "l" || y == "s") && plain.has("lat") && plain.has("lon")) {
             val la = plain.optDouble("lat"); val lo = plain.optDouble("lon")
             if (la in -90.0..90.0 && lo in -180.0..180.0) { extra.put("lat", la).put("lon", lo); dao.setDecrypted(e.messageId, if (y == "s") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString()) }
@@ -309,9 +339,10 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             }
         }
         refreshMates()
-        if (y == "t") {
+        if (y == "t" || media != null) {
             scheduleAcks(gid)
-            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, plain.optString("t"), gid)
+            val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("📷 عکس ", "📷 صورة ", "📷 Photo ") else tr("🎤 پیام صوتی ", "🎤 رسالة صوتية ", "🎤 Voice message ")) + plain.optString("t")
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, shown, gid)
         }
         return true
     }

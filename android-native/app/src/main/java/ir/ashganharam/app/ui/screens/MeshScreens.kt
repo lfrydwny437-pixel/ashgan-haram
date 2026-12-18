@@ -54,6 +54,9 @@ import ir.ashganharam.app.mesh.MeshIdentity
 import ir.ashganharam.app.mesh.MeshManager
 import ir.ashganharam.app.mesh.MeshPhase
 import ir.ashganharam.app.mesh.RadioCheck
+import ir.ashganharam.app.ui.components.ChatComposer
+import ir.ashganharam.app.ui.components.MediaContent
+import ir.ashganharam.app.ui.components.mediaRefOf
 import ir.ashganharam.app.ui.components.Avatar
 import ir.ashganharam.app.mesh.MeshMessageEntity
 import ir.ashganharam.app.ui.Navigator
@@ -236,45 +239,28 @@ fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Uni
                     Text("‹", color = Ash.Muted)
                 }
                 Spacer(Modifier.height(8.dp))
-                InfoBanner(tr("کانال عمومی نزدیک: پیام‌ها رمزنگاری نشده‌اند و هر کسی در نزدیکی که برنامه را دارد می‌تواند آن‌ها را ببیند. اطلاعات خصوصی ننویسید. پیام‌ها ۶ ساعت نگه داشته و حداکثر ۴ بار دست‌به‌دست می‌شوند.", "قناة عامة قريبة: الرسائل غير مشفّرة ويمكن لأي شخص قريب لديه التطبيق رؤيتها. لا تكتب معلومات خاصة. تُحفَظ الرسائل ٦ ساعات وتنتقل ٤ مرات كحد أقصى.", "Public nearby channel: messages are not encrypted and anyone nearby with the app can read them. Do not write private information. Messages are kept 6 hours and hop at most 4 times."))
+                InfoBanner(tr("کانال عمومی نزدیک: پیام‌ها رمزنگاری نشده‌اند و هر کسی در نزدیکی که برنامه را دارد می‌تواند آن‌ها را ببیند. اطلاعات خصوصی ننویسید. پیام‌ها ۶ ساعت نگه داشته و حداکثر ۴ بار دست‌به‌دست می‌شوند؛ عکس و صدا فقط تا ۲ گوشی آن‌طرف‌تر می‌رسند. برای عکس و صدای خصوصی از کاروان استفاده کنید.", "قناة عامة قريبة: الرسائل غير مشفّرة ويمكن لأي شخص قريب لديه التطبيق رؤيتها. لا تكتب معلومات خاصة. تُحفَظ الرسائل ٦ ساعات وتنتقل ٤ مرات كحد أقصى؛ والصور والصوت تصل حتى هاتفين فقط. للصور والصوت الخاصة استخدم القافلة.", "Public nearby channel: messages are not encrypted and anyone nearby with the app can read them. Do not write private information. Messages are kept 6 hours and hop at most 4 times; photos and voice reach at most 2 phones away. Use a caravan for private photos and voice."))
             }
             if (messages.isEmpty()) item {
                 EmptyState(R.drawable.ic3d_speech_balloon, tr("هنوز پیامی نیست", "لا رسائل بعد", "No messages yet"), tr("اولین پیام را بنویسید. اگر کسی متصل نباشد، پیام در صف می‌ماند و با اتصال گوشی بعدی ارسال می‌شود.", "اكتب أول رسالة. إن لم يكن أحد متصلًا تبقى الرسالة في الطابور وتُرسَل مع اتصال الهاتف التالي.", "Write the first message. If nobody is connected it waits in the queue and goes out with the next phone that connects."))
             }
-            items(messages, key = { it.messageId }) { m -> ChatBubble(m) }
+            items(messages, key = { it.messageId }) { m -> ChatBubble(m, app) }
         }
         lastResult?.let { Text(it, color = Ash.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
-        Row(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(Ash.Surface)
-                .border(1.dp, Ash.Border, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                if (text.isEmpty()) Text(tr("پیام برای زائران نزدیک...", "رسالة للزوار القريبين...", "Message to nearby pilgrims..."), color = Ash.Muted)
-                BasicTextField(text, { if (it.length <= 500) text = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ash.Cream), cursorBrush = SolidColor(Ash.Gold), modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(if (text.isNotBlank()) Ash.Gold else Ash.Elevated)
-                    .pressable({
-                        val t = text.trim()
-                        if (t.isNotEmpty()) {
-                            text = ""
-                            scope.launch {
-                                val n = app.mesh.send("chat", t)
-                                lastResult = if (n == 0) tr("در صف ذخیره شد؛ هیچ گوشی متصلی نیست.", "حُفظت في الطابور؛ لا يوجد هاتف متصل.", "Saved in the queue; no phone connected.") else tr("در حال تحویل به ", "جارٍ التسليم إلى ", "Delivering to ") + Geo.faDigits("$n") + tr(" گوشی متصل...", " هاتف متصل...", " phones connected...")
-                            }
-                        }
-                    }, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Text("➤", color = if (text.isNotBlank()) Ash.Bg else Ash.Muted) }
+        fun report(n: Int) {
+            lastResult = if (n == 0) tr("در صف ذخیره شد؛ هیچ گوشی متصلی نیست.", "حُفظت في الطابور؛ لا يوجد هاتف متصل.", "Saved in the queue; no phone connected.") else tr("در حال تحویل به ", "جارٍ التسليم إلى ", "Delivering to ") + Geo.faDigits("$n") + tr(" گوشی متصل...", " هاتف متصل...", " phones connected...")
         }
+        ChatComposer(
+            tr("پیام برای زائران نزدیک...", "رسالة للزوار القريبين...", "Message to nearby pilgrims..."), 500,
+            onSendText = { t -> scope.launch { report(app.mesh.send("chat", t)) } },
+            onSendMedia = { pm, cap -> scope.launch { app.mesh.media?.let { report(it.sendPublic(pm.meta, pm.data, cap)) } } },
+        )
         if (!state.running) Spacer(Modifier.height(0.dp))
     }
 }
 
 @Composable
-private fun ChatBubble(m: MeshMessageEntity) {
+private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.isMine) Alignment.Start else Alignment.End) {
         Column(
             Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(if (m.isMine) Ash.Elevated else Ash.Surface)
@@ -285,7 +271,14 @@ private fun ChatBubble(m: MeshMessageEntity) {
                 Text(if (m.isMine) tr("من", "أنا", "Me") else (if (m.senderName.isNotBlank()) m.senderName + " • " + m.senderLabel.removePrefix(tr("زائر ", "زائر ", "Pilgrim ")) else m.senderLabel),
                     color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
             }
-            Text(m.body, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+            val ref = remember(m.extra) { mediaRefOf(m.extra) }
+            if (ref != null) {
+                Spacer(Modifier.height(4.dp))
+                val handedFlow = remember(ref.meta.id) { app.mesh.dao.minHandedOf(ref.meta.id) }
+                val handed by handedFlow.collectAsState(initial = null)
+                app.mesh.media?.let { MediaContent(ref, it, m.isMine, if (m.isMine) handed ?: 0 else null) }
+            }
+            if (m.body.isNotBlank()) Text(m.body, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
             val status = if (m.isMine) {
                 if (m.handedToPeers == 0) tr("در صف — هنوز به هیچ گوشی تحویل نشده", "في الطابور — لم يُسلَّم لأي هاتف بعد", "Queued — not handed to any phone yet") else tr("تحویل به ", "سُلِّم إلى ", "Handed to ") + Geo.faDigits("${m.handedToPeers}") + tr(" گوشی نزدیک (تأیید خواندن ندارد)", " هاتف قريب (لا يوجد تأكيد قراءة)", " nearby phones (no read receipts)")
             } else tr("از طریق ", "عبر ", "via ") + Geo.faDigits("${m.hopCount}") + tr(" واسطه", " وسيط", " relays")

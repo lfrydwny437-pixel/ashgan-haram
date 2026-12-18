@@ -16,6 +16,8 @@ data class CaravanRow(
     val ackedIds: List<String> = emptyList(),
     val text: String? = null,
     val senderName: String = "",
+    /** MediaMeta JSON for a photo/voice message, null for text. */
+    val media: String? = null,
 )
 
 enum class DeliveryStage { QUEUED, SENT_TO_NETWORK, DELIVERED }
@@ -29,6 +31,7 @@ data class CaravanItem(
     val createdAtMs: Long,
     val stage: DeliveryStage,
     val deliveredTo: Int,
+    val media: String? = null,
 )
 
 object CaravanLedger {
@@ -56,7 +59,7 @@ object CaravanLedger {
                     r.handedToPeers > 0 -> DeliveryStage.SENT_TO_NETWORK
                     else -> DeliveryStage.QUEUED
                 }
-                CaravanItem(r.messageId, r.senderKey, r.senderName, r.isMine, r.text!!, r.createdAtMs, stage, n)
+                CaravanItem(r.messageId, r.senderKey, r.senderName, r.isMine, r.text!!, r.createdAtMs, stage, n, r.media)
             }.toList()
     }
 

@@ -66,6 +66,9 @@ import ir.ashganharam.app.ui.Navigator
 import ir.ashganharam.app.ui.Route
 import ir.ashganharam.app.ui.components.AshCard
 import ir.ashganharam.app.ui.components.AshField
+import ir.ashganharam.app.ui.components.ChatComposer
+import ir.ashganharam.app.ui.components.MediaContent
+import ir.ashganharam.app.ui.components.mediaRefOf
 import ir.ashganharam.app.ui.components.Avatar
 import ir.ashganharam.app.ui.components.EmptyState
 import ir.ashganharam.app.ui.components.GoldButton
@@ -282,7 +285,14 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                             .border(1.dp, if (m.isMine) Ash.Gold.copy(alpha = 0.5f) else Ash.Border, RoundedCornerShape(20.dp)).padding(12.dp)
                     ) {
                         Text(if (m.isMine) tr("من", "أنا", "Me") else m.senderName.ifBlank { tr("عضو ", "عضو ", "Member ") + MeshIdentity.fingerprintOf(m.senderKey).take(4) }, color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
-                        Text(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+                        val ref = remember(m.media) { mediaRefOf(m.media) }
+                        if (ref != null) {
+                            Spacer(Modifier.height(4.dp))
+                            val handedFlow = remember(ref.meta.id) { app.mesh.dao.minHandedOf(ref.meta.id) }
+                            val handed by handedFlow.collectAsState(initial = null)
+                            app.mesh.media?.let { MediaContent(ref, it, m.isMine, if (m.isMine) handed ?: 0 else null) }
+                        }
+                        if (m.text.isNotBlank()) Text(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
                         val status = if (!m.isMine) "" else " • " + when (m.stage) {
                             DeliveryStage.QUEUED -> tr("در صف", "في الطابور", "Queued")
                             DeliveryStage.SENT_TO_NETWORK -> tr("ارسال شد به شبکه", "أُرسلت إلى الشبكة", "Sent to the network")
@@ -293,24 +303,10 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                 }
             }
         }
-        if (c.status == "active") Row(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(Ash.Surface)
-                .border(1.dp, Ash.Border, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                if (text.isEmpty()) Text(tr("پیام رمزنگاری‌شده برای کاروان...", "رسالة مشفّرة للقافلة...", "Encrypted message to the caravan..."), color = Ash.Muted)
-                BasicTextField(text, { if (it.length <= 800) text = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ash.Cream), cursorBrush = SolidColor(Ash.Gold), modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(if (text.isNotBlank()) Ash.Gold else Ash.Elevated)
-                    .pressable({
-                        val t = text.trim()
-                        if (t.isNotEmpty()) { text = ""; scope.launch { app.caravan.sendText(groupId, t) } }
-                    }, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Text("➤", color = if (text.isNotBlank()) Ash.Bg else Ash.Muted) }
-        }
+        if (c.status == "active") ChatComposer(
+            tr("پیام رمزنگاری‌شده برای کاروان...", "رسالة مشفّرة للقافلة...", "Encrypted message to the caravan..."), 800,
+            onSendText = { t -> scope.launch { app.caravan.sendText(groupId, t) } },
+            onSendMedia = { pm, cap -> scope.launch { app.caravan.sendMedia(groupId, pm.meta, pm.data, cap) } },
+        )
     }
 }
