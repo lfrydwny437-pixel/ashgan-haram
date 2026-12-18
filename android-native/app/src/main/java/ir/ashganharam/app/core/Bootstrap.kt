@@ -14,11 +14,25 @@ class Bootstrap(private val context: Context, private val content: ContentReposi
     data class Progress(val fraction: Float, val label: String)
 
     companion object {
-        const val MBTILES_ASSET = "map/karbala-najaf.mbtiles"
-        const val STYLE_ASSET = "map/style-eclipse.json"
-        private const val MAP_VERSION = 1
-        fun mbtilesFile(c: Context) = File(c.filesDir, "maps/karbala-najaf-v$MAP_VERSION.mbtiles")
-        fun styleFile(c: Context) = File(c.filesDir, "maps/style-v$MAP_VERSION.json")
+        /** Whole-Iraq vector tiles, merged at build time from the <100 MB parts in app/mapdata. */
+        const val MBTILES_ASSET = "map/iraq-v2.mbtiles"
+        const val STYLE_ASSET = "map/style-iraq.json"
+        const val CORRIDORS_ASSET = "map/arbaeen-corridors.geojson"
+        private const val MAP_VERSION = 2
+        fun mbtilesFile(c: Context) = File(c.filesDir, "maps/iraq-v$MAP_VERSION.mbtiles")
+        fun styleFile(c: Context) = File(c.filesDir, "maps/style-v$MAP_VERSION-" + ir.ashganharam.app.core.i18n.I18n.lang.tag + ".json")
+
+        /** Fills the style placeholders for the current UI language. */
+        fun renderStyle(raw: String, mbtilesPath: String): String {
+            val lang = ir.ashganharam.app.core.i18n.I18n.lang
+            return raw.replace("__MBTILES_URL__", "mbtiles://$mbtilesPath")
+                .replace("__CORRIDORS_URL__", "asset://$CORRIDORS_ASSET")
+                .replace("__CORRIDOR_NAME_FIELD__", "name_" + lang.tag)
+                .replace("__POLE_WORD__", ir.ashganharam.app.core.i18n.tr("عمود", "عمود", "Pole"))
+        }
+
+        /** Map pack status for Settings. */
+        fun packInfo(c: Context): Pair<Boolean, Long> = mbtilesFile(c).let { it.exists() to it.length() }
     }
 
     // Weights add up to 1.0
@@ -31,9 +45,10 @@ class Bootstrap(private val context: Context, private val content: ContentReposi
         base += wMap
 
         report(Progress(base, "در حال آماده‌سازی سبک نقشه..."))
-        val style = context.assets.open(STYLE_ASSET).bufferedReader().use { it.readText() }
-            .replace("__MBTILES_URL__", "mbtiles://" + mbtilesFile(context).absolutePath)
+        val style = renderStyle(context.assets.open(STYLE_ASSET).bufferedReader().use { it.readText() }, mbtilesFile(context).absolutePath)
         styleFile(context).writeText(style)
+        // Old per-language/old-version styles are tiny; remove the stale ones.
+        styleFile(context).parentFile?.listFiles()?.filter { it.name.startsWith("style-") && it.name != styleFile(context).name && !it.name.startsWith("style-v$MAP_VERSION-") }?.forEach { it.delete() }
         base += wStyle
 
         report(Progress(base, "در حال بارگذاری خدمات و مکان‌ها..."))

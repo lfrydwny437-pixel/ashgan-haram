@@ -17,9 +17,13 @@ class AshganApplication : Application() {
     lateinit var profile: ProfileStore; private set
     lateinit var perf: PerfConfig; private set
     val meshDb: MeshDatabase by lazy { MeshDatabase.create(this) }
-    val mesh: MeshManager by lazy { MeshManager(this, meshDb, profile) }
+    val mesh: MeshManager by lazy {
+        MeshManager(this, meshDb, profile).also { m -> m.freshLocation = { ir.ashganharam.app.core.LocationHelper.current(this, 8000) } }
+    }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }
     val routing: RoutingService by lazy { RoutingService(this) }
+    /** Route requested by a notification tap ("sos", "caravan:<id>"), consumed by the UI. */
+    @Volatile var pendingIntentRoute: String? = null
 
     override fun onCreate() {
         super.onCreate()

@@ -96,7 +96,10 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         const val SOS_MAX_HOPS = 8
         const val MAWKIB_MAX_HOPS = 6
         private const val MAX_ATTEMPTS = 6
-        val SOS_KINDS = setOf("sos", "sos-claim", "sos-release", "sos-found", "sos-cancel")
+        val SOS_KINDS = setOf("sos", "sos-claim", "sos-release", "sos-found", "sos-cancel", SosRepo.PING)
+        const val REPORT_KIND = "report"
+        const val REPORT_TTL_MS = 23L * 60 * 60 * 1000
+        const val REPORT_MAX_HOPS = 6
         val CARAVAN_KINDS = setOf("caravan-msg", "caravan-join", "caravan-key", "caravan-remove")
 
         fun requiredPermissions(): Array<String> = buildList {
@@ -130,6 +133,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
 
     /** Set by the app; receives every verified caravan envelope after it is stored. */
     var caravanHandler: (suspend (MeshMessageEntity, JSONObject) -> Unit)? = null
+    /** Set by CaravanService: sends an SOS (same sosId) to every caravan of mine, encrypted, BEFORE the public broadcast. */
+    var caravanSos: (suspend (sosId: String, text: String, lat: Double?, lon: Double?) -> Unit)? = null
+    /** Returns a fresh GPS fix for SOS re-announcements (null = keep the last one). Set by the app. */
+    var freshLocation: (suspend () -> android.location.Location?)? = null
+    val reports by lazy { dao.reports() }
+    private var reannounceJob: Job? = null
 
     // Single Flow instances so Compose collectors are not restarted on every recomposition.
     val chat by lazy { dao.chat() }
@@ -151,6 +160,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         dao.pruneExpired(now)
         dao.pruneSeen(now - 48L * 60 * 60 * 1000)
         dao.pruneMawkibs(now - 10L * 24 * 60 * 60 * 1000)
+        dao.pruneReports(now - 7L * 24 * 60 * 60 * 1000)
     }
 
     private fun publishPeers() {
@@ -359,7 +369,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val closed = SosRepo.closedIds(dao.sosNow(), now)
         dao.forwardable(now).forEach { m ->
             if (m.kind in SOS_KINDS && !SosRepo.isTerminal(m.kind)) {
-                val sid = if (m.kind == "sos") m.messageId else m.refId
+                val sid = m.refId ?: m.messageId
                 if (sid in closed) return@forEach
             }
             transmit(m, listOf(endpointId))
@@ -386,15 +396,16 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         if (env.senderKeyId == MeshIdentity.senderKeyId) return // our own message echoed back
         val payload = runCatching { JSONObject(String(env.payloadBytes(), Charsets.UTF_8)) }.getOrNull() ?: return
         val kind = payload.optString("kind")
-        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS
+        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND
         if (!known) return
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
-        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib") && !isPublic) return
+        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND) && !isPublic) return
         val now = System.currentTimeMillis()
         val refId = when {
             kind == "sos" -> env.messageId
             kind in SOS_KINDS -> payload.optString("sid").takeIf { it.length in 16..128 } ?: return
             kind == "mawkib" -> payload.optString("id").takeIf { it.length in 8..64 } ?: return
+            kind == REPORT_KIND -> payload.optString("id").takeIf { ir.ashganharam.app.core.abuse.Abuse.valid(payload.optString("t"), it, env.createdAtMs, now) } ?: return
             kind in CARAVAN_KINDS -> payload.optString("gid").takeIf { it.length in 8..64 } ?: payload.optString("tag")
             else -> null
         }
@@ -422,6 +433,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         }
         when {
             kind == "mawkib" -> applyMawkib(env.senderKeyId, payload, now)
+            kind == REPORT_KIND -> dao.insertReport(ReportEntity(env.messageId, env.senderKeyId, payload.optString("t"), refId!!,
+                ir.ashganharam.app.core.abuse.Abuse.Reason.of(payload.optString("r")).wire, env.createdAtMs))
             isCaravan -> runCatching { caravanHandler?.invoke(entity, payload) }.onFailure { Log.w(TAG, "caravan", it) }
         }
         var relay = true
@@ -494,6 +507,15 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
 
     /** Public chat or SOS-family message. */
     suspend fun send(kind: String, text: String, lat: Double? = null, lon: Double? = null, landmark: String? = null, sosId: String? = null): Int {
+        if (kind == "sos") {
+            // Caravan first: the same sosId goes to my caravans (encrypted) before the public broadcast, so members who
+            // also receive the public copy see ONE request.
+            val id = Envelope.newId()
+            runCatching { caravanSos?.invoke(id, text, lat, lon) }.onFailure { Log.w(TAG, "caravan sos", it) }
+            val n = sendSos(id, text, lat, lon, landmark)
+            ensureReannounce()
+            return n
+        }
         val payload = identity(JSONObject().put("text", text.take(1000)))
         if (lat != null && lon != null) { payload.put("lat", lat); payload.put("lon", lon) }
         if (!landmark.isNullOrBlank()) payload.put("landmark", landmark.take(200))
@@ -506,6 +528,62 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             _events.tryEmit(MeshEvent.SosChanged(row.refId ?: row.messageId, kind, false))
         }
         return n
+    }
+
+    private suspend fun sendSos(id: String, text: String, lat: Double?, lon: Double?, landmark: String?): Int {
+        val payload = identity(JSONObject().put("text", text.take(1000)))
+        if (lat != null && lon != null) { payload.put("lat", lat); payload.put("lon", lon) }
+        if (!landmark.isNullOrBlank()) payload.put("landmark", landmark.take(200))
+        val (row, n) = publish("sos", payload, SOS_TTL_MS, SOS_MAX_HOPS, refId = id, body = text.take(1000), lat = lat, lon = lon, landmark = landmark, id = id)
+        _events.tryEmit(MeshEvent.SosChanged(row.messageId, "sos", false))
+        return n
+    }
+
+    /**
+     * While one of MY requests is open, re-announce it every 3 minutes (SosPolicy) with the same sosId and the latest
+     * position, as kind "sos-ping" (v1.1 phones ignore that kind, so they never show a duplicate). Runs as long as the
+     * process lives (the foreground service keeps it alive with the app closed).
+     */
+    fun ensureReannounce() {
+        if (reannounceJob?.isActive == true) return
+        reannounceJob = scope.launch {
+            while (isActive) {
+                delay(20_000)
+                val now = System.currentTimeMillis()
+                val rows = dao.sosNow()
+                val mine = SosRepo.cards(rows, now).filter { it.view.requesterKey == MeshIdentity.senderKeyId && !it.view.isClosed }
+                if (mine.isEmpty()) {
+                    // nothing open any more; stop when no request of mine is still alive
+                    if (rows.none { it.isMine && SosRepo.isOpen(it.kind) && it.expiresAtMs > now }) break else continue
+                }
+                for (c in mine) {
+                    val last = rows.filter { it.isMine && SosRepo.isOpen(it.kind) && (it.refId ?: it.messageId) == c.view.sosId }.maxOfOrNull { it.createdAtMs } ?: 0L
+                    if (!ir.ashganharam.app.core.sos.SosPolicy.reannounceDue(c.view, last, now)) continue
+                    val loc = runCatching { freshLocation?.invoke() }.getOrNull()
+                    val lat = loc?.latitude ?: c.view.lat; val lon = loc?.longitude ?: c.view.lon
+                    val p = identity(JSONObject().put("text", c.open.body.take(1000)).put("sid", c.view.sosId))
+                    if (lat != null && lon != null) { p.put("lat", lat); p.put("lon", lon) }
+                    c.open.landmark?.let { p.put("landmark", it.take(200)) }
+                    publish(SosRepo.PING, p, ir.ashganharam.app.core.sos.SosPolicy.ANNOUNCE_TTL_MS, SOS_MAX_HOPS, refId = c.view.sosId,
+                        body = c.open.body, lat = lat, lon = lon, landmark = c.open.landmark)
+                }
+            }
+        }
+    }
+
+    /** A signed public report. One per (target, phone): a repeat by the same phone counts once everywhere. */
+    suspend fun report(type: ir.ashganharam.app.core.abuse.Abuse.TargetType, targetId: String, reason: ir.ashganharam.app.core.abuse.Abuse.Reason) {
+        val p = JSONObject().put("t", type.wire).put("id", targetId).put("r", reason.wire)
+        val (row, _) = publish(REPORT_KIND, p, REPORT_TTL_MS, REPORT_MAX_HOPS, refId = targetId)
+        dao.insertReport(ReportEntity(row.messageId, row.senderKeyId, type.wire, targetId, reason.wire, row.createdAtMs))
+    }
+
+    /** Inserts a local, non-relayed copy (maxHops 0) of an SOS that reached us inside a caravan. */
+    suspend fun storeCaravanSos(src: MeshMessageEntity, sosId: String, text: String, name: String, lat: Double?, lon: Double?) {
+        val e = src.copy(messageId = "cv-" + src.messageId, kind = SosRepo.PING, refId = sosId, body = text.take(1000), senderName = name.take(40),
+            lat = lat, lon = lon, maxHops = 0, extra = null)
+        writeLock.withLock { dao.insert(e) }
+        _events.tryEmit(MeshEvent.SosChanged(sosId, SosRepo.PING, true))
     }
 
     // ------------------------------------------------------------------ mawkibs

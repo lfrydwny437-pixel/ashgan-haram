@@ -95,18 +95,18 @@ fun rememberSosCards(app: AshganApplication): Pair<List<SosCard>, Long> {
     return cards to now
 }
 
-/** Vibrates once when a new SOS that targets this phone arrives (app open, any screen). */
+/** Starts the app-wide SOS alerter (vibration + notification, once per request round) and opens SOS from a notification tap. */
 @Composable
 fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
-    val context = LocalContext.current
     LaunchedEffect(Unit) {
-        app.mesh.events.collect { ev ->
-            if (ev is MeshEvent.SosChanged && ev.fromOther && (ev.kind == "sos" || ev.kind == "sos-release")) {
-                val cards = SosRepo.cards(app.mesh.dao.sosNow(), System.currentTimeMillis())
-                val c = cards.firstOrNull { it.view.sosId == ev.sosId } ?: return@collect
-                val me = LocationHelper.lastKnown(context)
-                if (SosTargeting.shouldAlert(c.view, MeshIdentity.senderKeyId, me?.latitude, me?.longitude, System.currentTimeMillis())) vibrate(context)
+        ir.ashganharam.app.service.SosAlerter.start(app)
+        while (true) {
+            when (app.pendingIntentRoute) {
+                "sos" -> { app.pendingIntentRoute = null; nav.go(ir.ashganharam.app.ui.Route.Emergency) }
+                null -> {}
+                else -> app.pendingIntentRoute = null
             }
+            delay(400)
         }
     }
 }
@@ -123,7 +123,7 @@ fun statusLabel(s: SosStatus): Pair<String, Color> = when (s) {
     is SosStatus.Claimed -> ("کمک‌رسان در راه است: " + s.responderName) to Ash.Gold
     is SosStatus.Found -> (if (s.byRequester) "پیدا شد (تأیید خودِ زائر)" else "پیدا شد — " + s.byName) to Ash.Green
     is SosStatus.Cancelled -> "لغو شد توسط درخواست‌کننده" to Ash.Muted
-    SosStatus.Expired -> "منقضی شد (۲ ساعت)" to Ash.Muted
+    SosStatus.Expired -> "بدون سیگنال: مدتی است از گوشی درخواست‌کننده خبری نرسیده" to Ash.Muted
 }
 
 @Composable
@@ -186,7 +186,8 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                         "Consent" -> AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Red) {
                             Text("پیش از ارسال درخواست کمک", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(6.dp))
-                            Text("• درخواست شما بدون اینترنت اول به نزدیک‌ترین گوشی‌هایی که این برنامه را باز دارند می‌رسد و دست‌به‌دست دورتر می‌رود (حداکثر ۸ بار، به مدت ۲ ساعت).\n" +
+                            Text("• درخواست شما بدون اینترنت اول به نزدیک‌ترین گوشی‌هایی که این برنامه را باز دارند می‌رسد و دست‌به‌دست دورتر می‌رود (تا ۸ بار). تا وقتی درخواست باز است، گوشی شما هر ۳ دقیقه آن را دوباره اعلام می‌کند؛ محدودیتی برای تعداد درخواست نیست.\n" +
+                                "• اول به اعضای کاروان‌های شما (رمزنگاری‌شده) و هم‌زمان به همهٔ گوشی‌های نزدیک می‌رسد.\n" +
                                 "• وقتی کسی «قبول می‌کنم» بزند، نام او را می‌بینید و دیگران می‌فهمند کسی در راه است.\n" +
                                 "• نام و عکس پروفایل شما همراه درخواست می‌رود. پیام رمزنگاری نشده است؛ هر کسی که برنامه را دارد آن را و موقعیت شما را (اگر اجازه دهید) می‌بیند.\n" +
                                 "• هیچ تضمینی برای رسیدن پیام یا کمک وجود ندارد.", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)

@@ -46,7 +46,26 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         fun groupRecipient(gid: String) = "grp-$gid"
     }
 
-    init { mesh.caravanHandler = { e, p -> onIncoming(e, p) } }
+    init {
+        mesh.caravanHandler = { e, p -> onIncoming(e, p) }
+        mesh.caravanSos = { sid, text, lat, lon -> sendSos(sid, text, lat, lon) }
+        scope.launch { refreshMates() }
+    }
+
+    /** Signing keys of everyone in my active caravans (their SOS always alerts me, at any distance). */
+    @Volatile var mateKeys: Set<String> = emptySet(); private set
+    private suspend fun refreshMates() {
+        mateKeys = dao.caravansNow().filter { it.status == "active" }.flatMap { c -> members(c).filter { !it.removed }.map { it.key } + c.leaderKeyId }.toSet() - me
+    }
+
+    /** SOS to every active caravan of mine, encrypted, with the SAME sosId as the public request (caravan first). */
+    suspend fun sendSos(sid: String, text: String, lat: Double?, lon: Double?) {
+        dao.caravansNow().filter { it.status == "active" }.forEach { c ->
+            val p = JSONObject().put("y", "s").put("sid", sid).put("t", text.take(1000)).put("n", profile.name)
+            if (lat != null && lon != null) p.put("lat", lat).put("lon", lon)
+            runCatching { sendEncrypted(c, p, MeshManager.SOS_TTL_MS) }
+        }
+    }
 
     // ---------------------------------------------------------------- identity (X25519, sealed in Keystore)
     private fun myX25519Priv(): ByteArray {
@@ -175,7 +194,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val y = x.optString("y")
         val ids = x.optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         CaravanRow(m.messageId, m.refId ?: "", m.senderKeyId, m.isMine, m.createdAtMs, m.handedToPeers,
-            if (y == "a") "ack" else if (y == "t") "msg" else "other", ids, if (y == "t") m.body else null,
+            if (y == "a") "ack" else if (y == "t") "msg" else if (y == "s") "sos" else "other", ids, if (y == "t" || y == "s") m.body else null,
             m.senderName.ifBlank { m.senderLabel })
     }
 
@@ -250,7 +269,17 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
                 if (!c.isLeader) dao.upsertCaravan(c.copy(membersJson = membersJson(ms), updatedAtMs = System.currentTimeMillis()))
             }
         }
-        dao.setDecrypted(e.messageId, if (y == "t") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString())
+        dao.setDecrypted(e.messageId, if (y == "t" || y == "s") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString())
+        if (y == "s") {
+            val sid = plain.optString("sid")
+            if (sid.length in 16..128) {
+                extra.put("sid", sid)
+                val la = plain.optDouble("lat", Double.NaN).takeIf { !it.isNaN() && it in -90.0..90.0 }
+                val lo = plain.optDouble("lon", Double.NaN).takeIf { !it.isNaN() && it in -180.0..180.0 }
+                mesh.storeCaravanSos(e, sid, plain.optString("t"), plain.optString("n"), la, lo)
+            }
+        }
+        refreshMates()
         if (y == "t") scheduleAcks(gid)
         return true
     }

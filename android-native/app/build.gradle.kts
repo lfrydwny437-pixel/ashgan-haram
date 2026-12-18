@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -110,7 +111,7 @@ val mergeIraqMap = tasks.register("mergeIraqMap") {
     doLast {
         val out = outDir.get().file("map/iraq-v2.mbtiles").asFile
         out.parentFile.mkdirs()
-        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val md = MessageDigest.getInstance("SHA-256")
         out.outputStream().use { o ->
             parts.files.sortedBy { it.name }.forEach { p ->
                 p.inputStream().use { input ->

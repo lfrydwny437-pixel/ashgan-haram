@@ -4,9 +4,21 @@ import android.content.Context
 import android.util.JsonReader
 import org.json.JSONObject
 import java.io.InputStreamReader
+import ir.ashganharam.app.core.i18n.tr
+import ir.ashganharam.app.core.search.SearchIndex
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/** A fixed, well-known holy place. Coordinates supplied by the project owner. */
-data class HolyPlace(val id: String, val nameFa: String, val city: String, val lat: Double, val lon: Double, val photoRes: Int?)
+/** A well-known holy place (assets/map/holy-places.json; coordinates supplied by the owner or OSM). */
+data class HolyPlace(
+    val id: String, val nameFaRaw: String, val nameAr: String, val nameEn: String,
+    val cityFa: String, val cityAr: String, val cityEn: String,
+    val lat: Double, val lon: Double, val major: Boolean, val photoRes: Int?,
+) {
+    /** Name in the current UI language. */
+    val nameFa: String get() = tr(nameFaRaw, nameAr, nameEn)
+    val city: String get() = tr(cityFa, cityAr, cityEn)
+}
 
 data class ServiceCategory(val id: String, val labelFa: String, val priority: String)
 
@@ -19,13 +31,36 @@ data class Dhikr(val id: String, val arabic: String, val translationEn: String, 
 data class NameOfAllah(val number: Int, val arabic: String, val transliteration: String, val meaningEn: String)
 
 class ContentRepository(private val context: Context) {
-    val holyPlaces: List<HolyPlace> = listOf(
-        HolyPlace("holy-husayn", "حرم امام حسین (ع)", "کربلا", 32.6164, 44.0324, ir.ashganharam.app.R.drawable.hero_husayn_night),
-        HolyPlace("holy-abbas", "حرم حضرت عباس (ع)", "کربلا", 32.6172, 44.0358, ir.ashganharam.app.R.drawable.hero_abbas_night),
-        // Midpoint between the two shrines (the Bayn al-Haramayn esplanade).
-        HolyPlace("holy-bayn", "بین‌الحرمین", "کربلا", 32.6168, 44.0341, ir.ashganharam.app.R.drawable.hero_bayn_dusk),
-        HolyPlace("holy-ali", "حرم امیرالمؤمنین (ع)", "نجف", 31.9958, 44.3146, ir.ashganharam.app.R.drawable.photo_shrine_ali_najaf),
+    private val photos = mapOf(
+        "holy-husayn" to ir.ashganharam.app.R.drawable.hero_husayn_night,
+        "holy-abbas" to ir.ashganharam.app.R.drawable.hero_abbas_night,
+        "holy-bayn" to ir.ashganharam.app.R.drawable.hero_bayn_dusk,
+        "holy-ali" to ir.ashganharam.app.R.drawable.photo_shrine_ali_najaf,
     )
+
+    /** All holy places of Iraq the app knows (17); the four first ones are Karbala/Najaf. */
+    val holyPlaces: List<HolyPlace> by lazy {
+        runCatching {
+            val arr = org.json.JSONArray(readAsset("map/holy-places.json"))
+            (0 until arr.length()).map { i ->
+                arr.getJSONObject(i).let { o ->
+                    HolyPlace(o.getString("id"), o.getString("fa"), o.optString("ar"), o.optString("en"),
+                        o.optString("cityFa"), o.optString("cityAr"), o.optString("cityEn"),
+                        o.getDouble("lat"), o.getDouble("lon"), o.optBoolean("major"), photos[o.getString("id")])
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private val searchLock = Mutex()
+    @Volatile private var search: SearchIndex? = null
+    /** Offline search over all of Iraq (~127k names) plus holy places; loaded on first use (~1 s). */
+    suspend fun searchIndex(): SearchIndex = searchLock.withLock {
+        search ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val extras = holyPlaces.map { SearchIndex.Companion.Extra("holy", it.lat, it.lon, listOf(it.nameFa, it.nameFaRaw, it.nameAr, it.nameEn).distinct()) }
+            context.assets.open("search/search-index.tsv").use { SearchIndex.load(it, extras) }
+        }.also { search = it }
+    }
 
     @Volatile var categories: List<ServiceCategory> = emptyList(); private set
     @Volatile var servicePoints: List<ServicePoint> = emptyList(); private set
@@ -44,11 +79,12 @@ class ContentRepository(private val context: Context) {
         categories = (0 until cats.length()).map { i ->
             cats.getJSONObject(i).let { ServiceCategory(it.getString("id"), it.getString("labelFa"), it.optString("priority")) }
         } + listOf(ServiceCategory("police", "پلیس", "safety"))
-        val osm = JSONObject(readAsset("osm/service-points.json"))
+        // schemaVersion 2: {"fields":["id","cat","lat","lon","name"], "rows":[[…], …]} for all of Iraq (~32k points)
+        val osm = JSONObject(readAsset("osm/service-points-iraq.json"))
         serviceSource = osm.optString("source")
-        val pts = osm.getJSONArray("points")
-        servicePoints = (0 until pts.length()).map { i ->
-            pts.getJSONObject(i).let { ServicePoint(it.getString("id"), it.getString("cat"), it.getDouble("lat"), it.getDouble("lon"), it.optString("name")) }
+        val rows = osm.getJSONArray("rows")
+        servicePoints = (0 until rows.length()).map { i ->
+            rows.getJSONArray(i).let { r -> ServicePoint(r.getString(0), r.getString(1), r.getDouble(2), r.getDouble(3), r.optString(4)) }
         }
         val mk = JSONObject(readAsset("mawkib-catalog.json"))
         mawkibSourceStatus = mk.optString("sourceStatus")

@@ -84,8 +84,31 @@ data class CaravanEntity(
     val updatedAtMs: Long,
 )
 
+/** A signed public report (fake/spam/offensive…) about a mawkib, sender, SOS or message, collected from the mesh. */
+@Entity(tableName = "reports")
+data class ReportEntity(
+    @PrimaryKey val messageId: String,
+    val reporterKey: String,
+    val targetType: String,
+    val targetId: String,
+    val reason: String,
+    val atMs: Long,
+)
+
 @Dao
 interface MeshDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertReport(r: ReportEntity): Long
+
+    @Query("SELECT * FROM reports")
+    fun reports(): Flow<List<ReportEntity>>
+
+    @Query("SELECT * FROM reports")
+    suspend fun reportsNow(): List<ReportEntity>
+
+    @Query("DELETE FROM reports WHERE atMs < :before")
+    suspend fun pruneReports(before: Long)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(e: MeshMessageEntity): Long
 
@@ -170,7 +193,7 @@ interface MeshDao {
     suspend fun deleteCaravan(gid: String)
 }
 
-@Database(entities = [MeshMessageEntity::class, SeenIdEntity::class, MawkibEntity::class, CaravanEntity::class], version = 2, exportSchema = false)
+@Database(entities = [MeshMessageEntity::class, SeenIdEntity::class, MawkibEntity::class, CaravanEntity::class, ReportEntity::class], version = 3, exportSchema = false)
 abstract class MeshDatabase : RoomDatabase() {
     abstract fun dao(): MeshDao
 
@@ -179,8 +202,18 @@ abstract class MeshDatabase : RoomDatabase() {
          * v1 → v2 changes the message table. v1 only held short-lived public chat/SOS rows (≤ 6 h TTL),
          * so the old queue is dropped instead of migrated.
          */
+        /** v2 → v3 only ADDS the reports table: caravans (and their sealed keys), mawkibs and queued messages are kept. */
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(CREATE_REPORTS_SQL)
+            }
+        }
+        const val CREATE_REPORTS_SQL = "CREATE TABLE IF NOT EXISTS `reports` (`messageId` TEXT NOT NULL, `reporterKey` TEXT NOT NULL, " +
+            "`targetType` TEXT NOT NULL, `targetId` TEXT NOT NULL, `reason` TEXT NOT NULL, `atMs` INTEGER NOT NULL, PRIMARY KEY(`messageId`))"
+
         fun create(context: Context): MeshDatabase =
             Room.databaseBuilder(context.applicationContext, MeshDatabase::class.java, "mesh.db")
+                .addMigrations(MIGRATION_2_3)
                 .fallbackToDestructiveMigrationFrom(true, 1)
                 .build()
     }

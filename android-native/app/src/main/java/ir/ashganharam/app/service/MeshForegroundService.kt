@@ -1,0 +1,129 @@
+package ir.ashganharam.app.service
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import ir.ashganharam.app.AshganApplication
+import ir.ashganharam.app.MainActivity
+import ir.ashganharam.app.R
+import ir.ashganharam.app.core.Keys
+import ir.ashganharam.app.core.i18n.LanguageManager
+import ir.ashganharam.app.core.i18n.tr
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the offline network (mesh relay, SOS re-announce and alerts, caravan messages) running with the app closed.
+ * Started only when the user turns on "background service" in Settings; restarts after reboot while that setting is on.
+ * Types: connectedDevice (Nearby over Bluetooth/Wi-Fi) + location (only when location permission is granted, so the
+ * SOS re-announcements can carry a fresh position).
+ */
+class MeshForegroundService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var watch: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val app = application as AshganApplication
+        LanguageManager.apply(app.settings)
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        Notifications.ensureChannels(this)
+        val fromBoot = intent?.getBooleanExtra(EXTRA_FROM_BOOT, false) == true
+        val type = serviceTypes(this, allowLocation = !fromBoot)
+        val ok = runCatching {
+            ServiceCompat.startForeground(this, Notifications.ID_SERVICE, buildNotification(0), type)
+        }.isSuccess
+        if (!ok) { stopSelf(); return START_NOT_STICKY }
+        if (app.mesh.hasPermissions() && !app.mesh.state.value.running) app.mesh.start()
+        app.caravan // caravan handler registered before traffic
+        app.mesh.ensureReannounce()
+        SosAlerter.start(app)
+        watch?.cancel()
+        watch = scope.launch {
+            app.mesh.state.collectLatest { st ->
+                val nm = getSystemService(NotificationManager::class.java)
+                runCatching { nm.notify(Notifications.ID_SERVICE, buildNotification(st.connectedCount)) }
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun buildNotification(peers: Int): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val stop = PendingIntent.getService(this, 1, Intent(this, MeshForegroundService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+        val text = if (peers > 0) tr("$peers گوشی نزدیک متصل است؛ کمک‌رسانی و کاروان فعال است.", "$peers هاتف قريب متصل؛ المساعدة والقافلة فعّالتان.", "$peers nearby phones connected; SOS and caravan are active.")
+        else tr("در حال جست‌وجوی گوشی‌های نزدیک (بدون اینترنت)", "جارٍ البحث عن هواتف قريبة (دون إنترنت)", "Looking for nearby phones (no internet)")
+        return NotificationCompat.Builder(this, Notifications.CH_SERVICE)
+            .setSmallIcon(R.drawable.ic_stat_mesh)
+            .setContentTitle(tr("شبکهٔ آفلاین عاشقان حرم روشن است", "شبكة عشّاق الحرم دون إنترنت تعمل", "Ashgan Haram offline network is on"))
+            .setContentText(text)
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setContentIntent(open)
+            .addAction(0, tr("خاموش کردن", "إيقاف", "Turn off"), stop)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_STOP = "ir.ashganharam.app.STOP_MESH"
+        const val EXTRA_FROM_BOOT = "from_boot"
+
+        fun serviceTypes(c: Context, allowLocation: Boolean): Int {
+            if (Build.VERSION.SDK_INT < 29) return 0
+            var t = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            val loc = ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (allowLocation && loc) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            return t
+        }
+
+        fun start(c: Context, fromBoot: Boolean = false) {
+            runCatching { ContextCompat.startForegroundService(c, Intent(c, MeshForegroundService::class.java).putExtra(EXTRA_FROM_BOOT, fromBoot)) }
+        }
+
+        fun stop(c: Context) { runCatching { c.stopService(Intent(c, MeshForegroundService::class.java)) } }
+
+        fun ignoringBatteryOptimizations(c: Context): Boolean =
+            Build.VERSION.SDK_INT < 23 || (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(c.packageName)
+
+        @android.annotation.SuppressLint("BatteryLife")
+        fun batteryOptimizationIntent(c: Context): Intent =
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.packageName))
+    }
+}
+
+/** Restarts the background service after a reboot or an app update, only when the user turned it on. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Intent.ACTION_BOOT_COMPLETED && i.action != Intent.ACTION_MY_PACKAGE_REPLACED && i.action != "android.intent.action.QUICKBOOT_POWERON") return
+        val app = c.applicationContext as? AshganApplication ?: return
+        if (app.settings.isOn(Keys.BG_SERVICE, false)) MeshForegroundService.start(c, fromBoot = true)
+    }
+}
