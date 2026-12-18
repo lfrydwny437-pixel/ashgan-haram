@@ -1,75 +1,90 @@
 package ir.ashganharam.app.core.routing
 
-import java.io.DataInputStream
+import java.io.File
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.IntBuffer
+import java.nio.channels.FileChannel
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Offline pedestrian graph for Karbala–Najaf built from OpenStreetMap ways (tools/build_ped_graph.py).
- * Pure Kotlin (no Android types) so it is unit-tested on the JVM.
+ * Offline pedestrian graph built from OpenStreetMap ways (tools/build_iraq_graph.py). Pure Kotlin (no Android types),
+ * unit-tested on the JVM.
  *
- * File format "AHRG" v1, little-endian:
+ * File format "AHRG", little-endian (v1: Karbala–Najaf only; v2: all of Iraq + Arbaeen corridor class):
  *   magic[4] "AHRG", u16 version, u16 reserved, i32 nodeCount N, i32 edgeCount E,
  *   i32 minLatE6, minLonE6, maxLatE6, maxLonE6,
  *   i32 latE6[N], i32 lonE6[N], i32 firstEdge[N+1], i32 target[E], i32 packed[E]
- *   packed = (class << 24) | lengthInDecimetres. Class selects a walking cost factor (see [CLASS_FACTOR]).
+ *   packed = (class << 24) | lengthInDecimetres. Class selects a walking cost factor ([CLASS_FACTOR]); class 6 =
+ *   Arbaeen pilgrim corridor (preferred).
+ *
+ * v2 is ~55 MB, so on the phone it is memory-mapped straight from the (uncompressed) APK asset: it never sits on the
+ * Java heap. Per-query search state (~21 MB for all of Iraq) is allocated once and reused.
  */
 class PedGraph(
-    val latE6: IntArray,
-    val lonE6: IntArray,
-    val first: IntArray,
-    val target: IntArray,
-    val packed: IntArray,
+    private val latB: IntBuffer,
+    private val lonB: IntBuffer,
+    private val firstB: IntBuffer,
+    private val targetB: IntBuffer,
+    private val packedB: IntBuffer,
 ) {
-    val nodeCount get() = latE6.size
-    val edgeCount get() = target.size
+    constructor(latE6: IntArray, lonE6: IntArray, first: IntArray, target: IntArray, packed: IntArray) :
+        this(IntBuffer.wrap(latE6), IntBuffer.wrap(lonE6), IntBuffer.wrap(first), IntBuffer.wrap(target), IntBuffer.wrap(packed))
 
-    // Uniform grid over the nodes for nearest-node lookup (~550 m cells).
-    private val cellDeg = 0.005
-    private val minLat: Double = (latE6.minOrNull() ?: 0) / 1e6
-    private val minLon: Double = (lonE6.minOrNull() ?: 0) / 1e6
+    val nodeCount = latB.limit()
+    val edgeCount = targetB.limit()
+
+    fun lat(i: Int) = latB.get(i) / 1e6
+    fun lon(i: Int) = lonB.get(i) / 1e6
+    fun first(i: Int) = firstB.get(i)
+    fun target(e: Int) = targetB.get(e)
+    fun edgeClass(e: Int) = (packedB.get(e) ushr 24) and 7
+    fun edgeLengthM(e: Int) = (packedB.get(e) and 0xFFFFFF) / 10.0
+
+    // ---- uniform grid for nearest-node lookup (~2.2 km cells over all of Iraq: ~200k cells)
+    private val cellDeg = 0.02
+    private val minLat: Double
+    private val minLon: Double
     private val cols: Int
     private val rows: Int
     private val cellStart: IntArray
     private val cellNodes: IntArray
 
     init {
-        val maxLat = (latE6.maxOrNull() ?: 0) / 1e6
-        val maxLon = (lonE6.maxOrNull() ?: 0) / 1e6
-        cols = ((maxLon - minLon) / cellDeg).toInt() + 1
-        rows = ((maxLat - minLat) / cellDeg).toInt() + 1
-        val counts = IntArray(cols * rows + 1)
-        val cellOf = IntArray(nodeCount)
+        var mnLa = Int.MAX_VALUE; var mxLa = Int.MIN_VALUE; var mnLo = Int.MAX_VALUE; var mxLo = Int.MIN_VALUE
         for (i in 0 until nodeCount) {
-            val c = cell(latE6[i] / 1e6, lonE6[i] / 1e6)
-            cellOf[i] = c; counts[c + 1]++
+            val a = latB.get(i); val o = lonB.get(i)
+            if (a < mnLa) mnLa = a; if (a > mxLa) mxLa = a; if (o < mnLo) mnLo = o; if (o > mxLo) mxLo = o
         }
+        minLat = mnLa / 1e6; minLon = mnLo / 1e6
+        cols = ((mxLo / 1e6 - minLon) / cellDeg).toInt() + 1
+        rows = ((mxLa / 1e6 - minLat) / cellDeg).toInt() + 1
+        val counts = IntArray(cols * rows + 1)
+        for (i in 0 until nodeCount) counts[cell(lat(i), lon(i)) + 1]++
         for (i in 1 until counts.size) counts[i] += counts[i - 1]
-        cellStart = counts.copyOf()
+        cellStart = counts
         val fill = counts.copyOf()
         cellNodes = IntArray(nodeCount)
-        for (i in 0 until nodeCount) cellNodes[fill[cellOf[i]]++] = i
+        for (i in 0 until nodeCount) cellNodes[fill[cell(lat(i), lon(i))]++] = i
     }
 
-    private fun cell(lat: Double, lon: Double): Int {
-        val cx = ((lon - minLon) / cellDeg).toInt().coerceIn(0, cols - 1)
-        val cy = ((lat - minLat) / cellDeg).toInt().coerceIn(0, rows - 1)
+    private fun cell(la: Double, lo: Double): Int {
+        val cx = ((lo - minLon) / cellDeg).toInt().coerceIn(0, cols - 1)
+        val cy = ((la - minLat) / cellDeg).toInt().coerceIn(0, rows - 1)
         return cy * cols + cx
     }
 
-    fun lat(i: Int) = latE6[i] / 1e6
-    fun lon(i: Int) = lonE6[i] / 1e6
-
     /** Nearest graph node within [maxRadiusM], or -1. */
-    fun nearest(lat: Double, lon: Double, maxRadiusM: Double = 1500.0): Int {
-        val cx = ((lon - minLon) / cellDeg).toInt()
-        val cy = ((lat - minLat) / cellDeg).toInt()
-        val ring = (maxRadiusM / 450.0).toInt() + 1
+    fun nearest(la: Double, lo: Double, maxRadiusM: Double = 1500.0): Int {
+        val cx = ((lo - minLon) / cellDeg).toInt()
+        val cy = ((la - minLat) / cellDeg).toInt()
+        val cellM = cellDeg * 111_000 * cos(Math.toRadians(la)).coerceAtLeast(0.5)
+        val ring = (maxRadiusM / cellM).toInt() + 1
         var best = -1
         var bestD = Double.MAX_VALUE
         for (r in 0..ring) {
@@ -79,59 +94,77 @@ class PedGraph(
                 val c = y * cols + x
                 for (k in cellStart[c] until cellStart[c + 1]) {
                     val n = cellNodes[k]
-                    val d = distanceM(lat, lon, lat(n), lon(n))
+                    val d = distanceM(la, lo, lat(n), lon(n))
                     if (d < bestD) { bestD = d; best = n }
                 }
             }
-            // Once something is found, one more ring guarantees the true nearest.
-            if (best >= 0 && bestD < (r) * 450.0) break
+            if (best >= 0 && bestD < r * cellM) break
         }
         return if (bestD <= maxRadiusM) best else -1
     }
 
+    // ---- reusable A* state (one query at a time)
+    private var g: FloatArray? = null
+    private var prev: IntArray? = null
+    private var prevEdge: IntArray? = null
+    private var stamp: IntArray? = null
+    private var closedStamp: IntArray? = null
+    private var gen = 0
+
     /** A* over the graph. Cost = length × class factor (≥ 1), so the straight-line heuristic stays admissible. */
-    fun route(from: Int, to: Int, maxExpanded: Int = 400_000): Route? {
+    @Synchronized
+    fun route(from: Int, to: Int, maxExpanded: Int = 3_000_000): Route? {
         if (from < 0 || to < 0) return null
-        if (from == to) return Route(intArrayOf(from), 0.0)
+        if (from == to) return Route(intArrayOf(from), IntArray(1), 0.0)
         val n = nodeCount
-        val g = DoubleArray(n) { Double.MAX_VALUE }
-        val prev = IntArray(n) { -1 }
-        val closed = BooleanArray(n)
-        val heap = MinHeap(1024)
+        val g = g ?: FloatArray(n).also { g = it }
+        val prev = prev ?: IntArray(n).also { prev = it }
+        val prevEdge = prevEdge ?: IntArray(n).also { prevEdge = it }
+        val stamp = stamp ?: IntArray(n).also { stamp = it }
+        val closed = closedStamp ?: IntArray(n).also { closedStamp = it }
+        gen++
+        if (gen == Int.MAX_VALUE) { stamp.fill(0); closed.fill(0); gen = 1 }
+        val heap = MinHeap(4096)
         val tLat = lat(to); val tLon = lon(to)
-        g[from] = 0.0
+        stamp[from] = gen; g[from] = 0f; prev[from] = -1; prevEdge[from] = -1
         heap.push(from, distanceM(lat(from), lon(from), tLat, tLon))
         var expanded = 0
+        var found = false
         while (heap.size > 0) {
             val u = heap.pop()
-            if (closed[u]) continue
-            if (u == to) break
-            closed[u] = true
+            if (closed[u] == gen) continue
+            if (u == to) { found = true; break }
+            closed[u] = gen
             if (++expanded > maxExpanded) return null
-            for (e in first[u] until first[u + 1]) {
-                val v = target[e]
-                if (closed[v]) continue
-                val p = packed[e]
-                val len = (p and 0xFFFFFF) / 10.0
-                val ng = g[u] + len * CLASS_FACTOR[(p ushr 24) and 7]
-                if (ng < g[v]) {
-                    g[v] = ng; prev[v] = u
+            val gu = g[u]
+            for (e in first(u) until first(u + 1)) {
+                val v = target(e)
+                if (closed[v] == gen) continue
+                val p = packedB.get(e)
+                val ng = gu + ((p and 0xFFFFFF) / 10.0 * CLASS_FACTOR[(p ushr 24) and 7]).toFloat()
+                if (stamp[v] != gen || ng < g[v]) {
+                    stamp[v] = gen; g[v] = ng; prev[v] = u; prevEdge[v] = e
                     heap.push(v, ng + distanceM(lat(v), lon(v), tLat, tLon))
                 }
             }
         }
-        if (prev[to] == -1) return null
-        val path = ArrayList<Int>()
+        if (!found) return null
+        val path = ArrayList<Int>(); val cls = ArrayList<Int>()
         var c = to
-        while (c != -1) { path.add(c); if (c == from) break; c = prev[c] }
+        while (c != -1) {
+            path.add(c); cls.add(if (prevEdge[c] >= 0) edgeClass(prevEdge[c]) else 0)
+            if (c == from) break
+            c = prev[c]
+        }
         if (path.last() != from) return null
-        path.reverse()
+        path.reverse(); cls.reverse()
         var length = 0.0
         for (i in 1 until path.size) length += distanceM(lat(path[i - 1]), lon(path[i - 1]), lat(path[i]), lon(path[i]))
-        return Route(path.toIntArray(), length)
+        return Route(path.toIntArray(), cls.toIntArray(), length)
     }
 
-    data class Route(val nodes: IntArray, val lengthM: Double) {
+    /** [edgeClass] of each node is the class of the edge that reached it (0 for the start). */
+    class Route(val nodes: IntArray, val edgeClass: IntArray, val lengthM: Double) {
         /** Walking time at a pilgrim's pace (4.5 km/h), in minutes. */
         val walkMinutes: Int get() = kotlin.math.ceil(lengthM / (4500.0 / 60.0)).toInt()
     }
@@ -170,8 +203,9 @@ class PedGraph(
     }
 
     companion object {
-        /** footway/pedestrian, steps, residential/service, tertiary/track, secondary/primary, trunk, -, - */
-        val CLASS_FACTOR = doubleArrayOf(1.0, 1.15, 1.05, 1.1, 1.1, 1.15, 1.2, 1.3)
+        const val CLASS_CORRIDOR = 6
+        /** footway/pedestrian, steps, residential/service, tertiary, secondary/primary, trunk, Arbaeen corridor, - */
+        val CLASS_FACTOR = doubleArrayOf(1.0, 1.15, 1.05, 1.1, 1.1, 1.15, 1.0, 1.3)
 
         fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
             val r = 6371008.8
@@ -181,32 +215,36 @@ class PedGraph(
             return 2 * r * asin(sqrt(a.coerceIn(0.0, 1.0)))
         }
 
-        fun read(input: InputStream): PedGraph {
-            val din = DataInputStream(input.buffered(1 shl 16))
-            val head = ByteArray(32)
-            din.readFully(head)
-            val hb = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
-            val magic = String(head, 0, 4, Charsets.US_ASCII)
-            require(magic == "AHRG") { "not a routing graph" }
-            val version = hb.getShort(4).toInt()
-            require(version == 1) { "unsupported graph version $version" }
-            val n = hb.getInt(8); val e = hb.getInt(12)
-            require(n in 1..5_000_000 && e in 0..20_000_000) { "bad graph size" }
-            fun ints(count: Int): IntArray {
-                val out = IntArray(count)
-                val buf = ByteArray(64 * 1024)
-                var done = 0
-                while (done < count) {
-                    val take = minOf(buf.size / 4, count - done)
-                    din.readFully(buf, 0, take * 4)
-                    ByteBuffer.wrap(buf, 0, take * 4).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(out, done, take)
-                    done += take
-                }
-                return out
+        /** Reads a graph from a little-endian buffer positioned at the magic (heap or memory-mapped). */
+        fun fromBuffer(buf: ByteBuffer): PedGraph {
+            val b = buf.slice().order(ByteOrder.LITTLE_ENDIAN)
+            val magic = ByteArray(4).also { b.get(it) }
+            require(String(magic, Charsets.US_ASCII) == "AHRG") { "not a routing graph" }
+            val version = b.getShort(4).toInt()
+            require(version == 1 || version == 2) { "unsupported graph version $version" }
+            val n = b.getInt(8); val e = b.getInt(12)
+            require(n in 1..8_000_000 && e in 0..30_000_000) { "bad graph size" }
+            fun ints(offset: Int, count: Int): IntBuffer {
+                val d = b.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+                d.position(offset); d.limit(offset + count * 4)
+                return d.slice().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
             }
-            val lat = ints(n); val lon = ints(n); val first = ints(n + 1); val tgt = ints(e); val packed = ints(e)
-            require(first[n] == e) { "corrupt graph" }
+            var off = 32
+            val lat = ints(off, n); off += n * 4
+            val lon = ints(off, n); off += n * 4
+            val first = ints(off, n + 1); off += (n + 1) * 4
+            val tgt = ints(off, e); off += e * 4
+            val packed = ints(off, e)
+            require(first.get(n) == e) { "corrupt graph" }
             return PedGraph(lat, lon, first, tgt, packed)
         }
+
+        /** Maps [length] bytes of [file] starting at [offset] (an uncompressed APK asset, or a plain file). */
+        fun map(file: File, offset: Long = 0, length: Long = file.length() - offset): PedGraph =
+            RandomAccessFile(file, "r").use { raf ->
+                fromBuffer(raf.channel.map(FileChannel.MapMode.READ_ONLY, offset, length))
+            }
+
+        fun read(input: InputStream): PedGraph = fromBuffer(ByteBuffer.wrap(input.readBytes()))
     }
 }

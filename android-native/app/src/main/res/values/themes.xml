@@ -2,10 +2,13 @@
 <resources>
     <color name="bg">#080807</color>
     <color name="gold">#C99A43</color>
-    <style name="Theme.AshganHaram" parent="android:Theme.Material.NoActionBar">
+    <!-- AppCompat parent: required by AppCompatActivity (per-app language). Everything visible is drawn by Compose. -->
+    <style name="Theme.AshganHaram" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:colorAccent">@color/gold</item>
+        <item name="colorAccent">@color/gold</item>
+        <item name="colorPrimary">@color/bg</item>
+        <item name="colorPrimaryDark">@color/bg</item>
     </style>
 </resources>

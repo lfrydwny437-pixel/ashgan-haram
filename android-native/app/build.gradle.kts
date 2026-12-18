@@ -18,26 +18,41 @@ android {
         // CI passes VERSION_CODE (github.run_number + 100) so every pushed build is a strictly newer update.
         val vc = (System.getenv("VERSION_CODE") ?: project.findProperty("versionCodeOverride")?.toString())?.toIntOrNull() ?: 2
         versionCode = vc
-        versionName = "1.1.$vc-preview"
+        versionName = "1.2.$vc-preview"
         // Public, unauthenticated URL of the update manifest (update.json). Empty = auto-update not configured.
         // Set it with the repository variable UPDATE_MANIFEST_URL (see DIAGNOSTIC_REPORT_FA.md). Never put a token here.
         val manifestUrl = System.getenv("UPDATE_MANIFEST_URL") ?: project.findProperty("updateManifestUrl")?.toString() ?: ""
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"" + manifestUrl.replace("\"", "") + "\"")
         vectorDrawables { useSupportLibrary = true }
+        // UI languages: Persian (default), Arabic, English. Drops the other locales AppCompat/Play libraries ship.
+        @Suppress("DEPRECATION")
+        resourceConfigurations += listOf("fa", "ar", "en")
         // Real phones only (keeps the APK ~27 MB smaller; x86 emulators are not packaged).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
-        // Shared, NON-SECRET debug key (password "android") so that each CI preview
-        // APK installs over the previous one. Never use it for a store release.
+        // Shared, NON-SECRET debug key (password "android"): local debug builds only.
         getByName("debug") {
             storeFile = file("debug-shared.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // PRIVATE release key. It never lives in the repository: CI decodes it from the GitHub Actions secret
+        // RELEASE_KEYSTORE_BASE64 into a temp file and passes the path + passwords as environment variables.
+        val ks = System.getenv("RELEASE_KEYSTORE_PATH")
+        if (!ks.isNullOrBlank() && file(ks).exists()) {
+            create("release") {
+                storeFile = file(ks)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "ashgan-release"
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                enableV1Signing = true; enableV2Signing = true; enableV3Signing = true
+            }
+        }
     }
+    val releaseSigning = signingConfigs.findByName("release")
 
     buildTypes {
         debug {
@@ -47,13 +62,14 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseSigning != null) signingConfig = releaseSigning
         }
-        // Release-like build for the public preview: R8 + resource shrinking, not debuggable,
-        // signed with the shared debug key so it installs over earlier previews.
+        // Release-like build for the public preview: R8 + resource shrinking, not debuggable. Signed with the private
+        // release key when CI provides it; otherwise (local builds, or before the owner adds the secrets) with the debug key.
         create("preview") {
             initWith(getByName("release"))
             isDebuggable = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
     }
@@ -69,7 +85,9 @@ android {
 
     androidResources {
         // The map package is copied to internal storage with byte-accurate progress.
-        noCompress += listOf("mbtiles")
+        // The map is copied to internal storage with byte-accurate progress; the routing graph is memory-mapped
+        // straight from the APK, so both must be stored uncompressed.
+        noCompress += listOf("mbtiles", "bin")
     }
 
     packaging {
@@ -79,7 +97,34 @@ android {
     // Reuse the reviewed repository datasets; no second Quran/adhkar copy.
     sourceSets.getByName("main").assets.srcDir(file("../../assets/islamic"))
     sourceSets.getByName("main").assets.srcDir(file("../../assets/data"))
+    // All-Iraq vector tiles, merged from <100 MB parts at build time (GitHub's per-file limit).
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/mapassets"))
 }
+
+val mergeIraqMap = tasks.register("mergeIraqMap") {
+    val parts = fileTree("mapdata") { include("iraq-v2.mbtiles.part-*") }
+    val shaFile = file("mapdata/iraq-v2.mbtiles.sha256")
+    val outDir = layout.buildDirectory.dir("generated/mapassets")
+    inputs.files(parts, shaFile)
+    outputs.dir(outDir)
+    doLast {
+        val out = outDir.get().file("map/iraq-v2.mbtiles").asFile
+        out.parentFile.mkdirs()
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        out.outputStream().use { o ->
+            parts.files.sortedBy { it.name }.forEach { p ->
+                p.inputStream().use { input ->
+                    val buf = ByteArray(1 shl 20)
+                    while (true) { val n = input.read(buf); if (n < 0) break; o.write(buf, 0, n); md.update(buf, 0, n) }
+                }
+            }
+        }
+        val got = md.digest().joinToString("") { "%02x".format(it) }
+        val want = shaFile.readText().trim().split(" ").first()
+        check(got == want) { "Iraq map parts are corrupt: sha256 $got != $want" }
+    }
+}
+tasks.named("preBuild") { dependsOn(mergeIraqMap) }
 
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -111,6 +156,13 @@ dependencies {
     implementation(libs.zxing.core)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.mlkit.barcode)          // bundled model: QR scanning works fully offline
+    implementation(libs.androidx.metrics.performance)
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")

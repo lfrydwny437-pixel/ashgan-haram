@@ -18,18 +18,33 @@ object SosRepo {
 
     fun toEvent(m: MeshMessageEntity): SosEvent? {
         val k = SosKind.of(m.kind) ?: return null
-        val sid = if (k == SosKind.OPEN) m.messageId else m.refId ?: return null
+        // Re-announcements of an open SOS carry the original sosId in refId.
+        val sid = if (k == SosKind.OPEN) (m.refId ?: m.messageId) else m.refId ?: return null
         return SosEvent(m.messageId, k, sid, m.senderKeyId, displayName(m), m.createdAtMs, m.body.ifBlank { null }, m.lat, m.lon)
     }
 
     /** Folds all SOS rows into one card per request. */
     fun cards(rows: List<MeshMessageEntity>, now: Long): List<SosCard> {
-        val opens = rows.filter { it.kind == SosKind.OPEN.wire }
+        val openGroups = rows.filter { it.kind == SosKind.OPEN.wire }.groupBy { it.refId ?: it.messageId }
         val bySos = rows.filter { it.kind != SosKind.OPEN.wire }.groupBy { it.refId }
-        return opens.mapNotNull { o ->
-            val oe = toEvent(o) ?: return@mapNotNull null
-            val evRows = bySos[o.messageId].orEmpty()
-            val view = SosReducer.reduce(oe, evRows.mapNotNull { toEvent(it) }, o.expiresAtMs, now)
+        return openGroups.mapNotNull { (sid, all) ->
+            // Only copies signed by the original requester count (the original's messageId IS the sosId); a copy with
+            // the same id signed by anyone else is ignored, so nobody can hijack or suppress someone else's SOS.
+            val owner = (all.firstOrNull { it.messageId == sid } ?: all.minByOrNull { it.createdAtMs }!!).senderKeyId
+            val copies = all.filter { it.senderKeyId == owner }
+            // The original request (or the earliest copy we have) defines the card; the newest copy gives the latest
+            // position; the request stays alive as long as any copy is alive.
+            val first = copies.minByOrNull { it.createdAtMs }!!
+            val latest = copies.maxByOrNull { it.createdAtMs }!!
+            val withLoc = copies.filter { it.lat != null && it.lon != null }.maxByOrNull { it.createdAtMs }
+            val o = first.copy(
+                messageId = sid, lat = withLoc?.lat ?: first.lat, lon = withLoc?.lon ?: first.lon,
+                body = first.body, landmark = latest.landmark ?: first.landmark,
+                handedToPeers = copies.sumOf { it.handedToPeers }, hopCount = copies.minOf { it.hopCount },
+            )
+            val oe = toEvent(o)?.copy(sosId = sid, atMs = first.createdAtMs) ?: return@mapNotNull null
+            val evRows = bySos[sid].orEmpty()
+            val view = SosReducer.reduce(oe, evRows.mapNotNull { toEvent(it) }, copies.maxOf { it.expiresAtMs }, now)
             val responderKey = (view.status as? ir.ashganharam.app.core.sos.SosStatus.Claimed)?.responderKey
             val avatar = evRows.lastOrNull { it.senderKeyId == responderKey && it.kind == SosKind.CLAIM.wire }?.senderAvatar
             SosCard(view, o, avatar, o.handedToPeers)

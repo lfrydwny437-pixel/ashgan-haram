@@ -1,0 +1,21 @@
+package ir.ashganharam.app.core
+
+/** Keys and defaults of the boolean settings (AppSettings.flag). */
+object Keys {
+    const val NOTIF_SOS = "notif_sos"                 // default true
+    const val NOTIF_CARAVAN = "notif_caravan"         // default true
+    const val NOTIF_MAWKIB = "notif_mawkib"           // default false
+    const val NOTIF_SOUND = "notif_sound"             // default true
+    const val NOTIF_VIBRATE = "notif_vibrate"         // default true
+    const val SHARE_NAME = "privacy_share_name"       // default true
+    const val SHARE_PHOTO = "privacy_share_photo"     // default true
+    const val SOS_LOCATION = "privacy_sos_location"   // default true (pre-ticks "send my GPS" on the SOS form)
+    const val BG_SERVICE = "bg_service"               // default false (user turns it on)
+    const val LAYER_CORRIDORS = "layer_corridors"     // default true
+    const val LAYER_SERVICES = "layer_services"       // default true
+    const val LAYER_MAWKIBS = "layer_mawkibs"         // default true
+    const val THEME_AMOLED = "theme_amoled"           // default false
+    const val DIAGNOSTICS = "diagnostics_unlocked"    // default false
+    const val PERF_OVERLAY = "perf_overlay"           // default false
+    const val CARAVAN_AUTO_LOCATION = "caravan_share_location_on_sos" // default true
+}

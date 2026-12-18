@@ -24,6 +24,35 @@ class AppSettings(context: Context) {
     private val _essentials = MutableStateFlow(loadEssentials())
     val essentials: StateFlow<List<EssentialItem>> = _essentials
 
+    // ---- v1.2 settings (all local; nothing leaves the phone)
+    private val flags = HashMap<String, MutableStateFlow<Boolean>>()
+    /** A boolean setting as a StateFlow (created on first use with its default). */
+    fun flag(key: String, default: Boolean): StateFlow<Boolean> = synchronized(flags) {
+        flags.getOrPut(key) { MutableStateFlow(prefs.getBoolean(key, default)) }
+    }
+    fun setFlag(key: String, value: Boolean) {
+        synchronized(flags) { flags.getOrPut(key) { MutableStateFlow(value) } }.value = value
+        prefs.edit().putBoolean(key, value).apply()
+    }
+    fun isOn(key: String, default: Boolean) = flag(key, default).value
+
+    private val _blocked = MutableStateFlow(prefs.getStringSet("blocked_keys", emptySet())!!.toSet())
+    /** Locally blocked senders (mesh signing-key ids) and mawkib ids. Their content is hidden on this phone only. */
+    val blocked: StateFlow<Set<String>> = _blocked
+    fun block(id: String) { _blocked.value = _blocked.value + id; prefs.edit().putStringSet("blocked_keys", _blocked.value).apply() }
+    fun unblock(id: String) { _blocked.value = _blocked.value - id; prefs.edit().putStringSet("blocked_keys", _blocked.value).apply() }
+    private val _blockedNames = MutableStateFlow(runCatching { JSONObject(prefs.getString("blocked_names", "{}")!!) }.getOrDefault(JSONObject()))
+    fun blockedName(id: String): String = _blockedNames.value.optString(id)
+    fun block(id: String, label: String) {
+        _blockedNames.value = JSONObject(_blockedNames.value.toString()).put(id, label.take(60))
+        prefs.edit().putString("blocked_names", _blockedNames.value.toString()).apply()
+        block(id)
+    }
+
+    private val _langChoice = MutableStateFlow(prefs.getString("lang_choice", "system") ?: "system")
+    val langChoice: StateFlow<String> = _langChoice
+    fun setLangChoice(v: String) { _langChoice.value = v; prefs.edit().putString("lang_choice", v).apply() }
+
     fun setTextScale(v: Float) { _textScale.value = v; prefs.edit().putFloat("text_scale", v).apply() }
     fun setReduceMotion(v: Boolean) { _reduceMotion.value = v; prefs.edit().putBoolean("reduce_motion", v).apply() }
 

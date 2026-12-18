@@ -1,0 +1,19 @@
+[
+ {"id":"holy-husayn","fa":"حرم امام حسین (ع)","ar":"مرقد الإمام الحسين (ع)","en":"Imam Husayn Shrine","cityFa":"کربلا","cityAr":"كربلاء","cityEn":"Karbala","lat":32.6164,"lon":44.0324,"major":true,"src":"owner"},
+ {"id":"holy-abbas","fa":"حرم حضرت عباس (ع)","ar":"مرقد أبي الفضل العباس (ع)","en":"Al-Abbas Shrine","cityFa":"کربلا","cityAr":"كربلاء","cityEn":"Karbala","lat":32.6172,"lon":44.0358,"major":true,"src":"owner"},
+ {"id":"holy-bayn","fa":"بین‌الحرمین","ar":"بين الحرمين","en":"Bayn al-Haramayn","cityFa":"کربلا","cityAr":"كربلاء","cityEn":"Karbala","lat":32.6168,"lon":44.0341,"major":false,"src":"owner"},
+ {"id":"holy-ali","fa":"حرم امیرالمؤمنین (ع)","ar":"مرقد أمير المؤمنين (ع)","en":"Imam Ali Shrine","cityFa":"نجف","cityAr":"النجف","cityEn":"Najaf","lat":31.9958,"lon":44.3146,"major":true,"src":"owner"},
+ {"id":"holy-kadhimiya","fa":"حرم کاظمین (ع)","ar":"العتبة الكاظمية المقدسة","en":"Al-Kadhimiya Shrine","cityFa":"کاظمین، بغداد","cityAr":"الكاظمية، بغداد","cityEn":"Kadhimiya, Baghdad","lat":33.38003,"lon":44.3381,"major":true,"src":"osm"},
+ {"id":"holy-askari","fa":"حرم عسکریین (ع)","ar":"مرقد الإمامين العسكريين (ع)","en":"Al-Askari Shrine","cityFa":"سامرا","cityAr":"سامراء","cityEn":"Samarra","lat":34.19893,"lon":43.87353,"major":true,"src":"osm"},
+ {"id":"holy-kufa","fa":"مسجد کوفه","ar":"مسجد الكوفة المعظم","en":"Great Mosque of Kufa","cityFa":"کوفه","cityAr":"الكوفة","cityEn":"Kufa","lat":32.02913,"lon":44.40074,"major":true,"src":"osm"},
+ {"id":"holy-muslim","fa":"حرم مسلم بن عقیل (ع)","ar":"مرقد مسلم بن عقيل (ع)","en":"Shrine of Muslim ibn Aqil","cityFa":"کوفه","cityAr":"الكوفة","cityEn":"Kufa","lat":32.02862,"lon":44.40153,"major":false,"src":"osm"},
+ {"id":"holy-sahla","fa":"مسجد سهله","ar":"مسجد السهلة المعظم","en":"Al-Sahlah Mosque","cityFa":"کوفه","cityAr":"الكوفة","cityEn":"Kufa","lat":32.03897,"lon":44.37975,"major":false,"src":"osm"},
+ {"id":"holy-maytham","fa":"مرقد میثم تمار","ar":"مرقد ميثم التمار","en":"Shrine of Maytham al-Tammar","cityFa":"کوفه","cityAr":"الكوفة","cityEn":"Kufa","lat":32.02646,"lon":44.39517,"major":false,"src":"osm"},
+ {"id":"holy-kumayl","fa":"مرقد کمیل بن زیاد","ar":"مرقد كميل بن زياد","en":"Shrine of Kumayl ibn Ziyad","cityFa":"نجف","cityAr":"النجف","cityEn":"Najaf","lat":32.00677,"lon":44.3388,"major":false,"src":"osm"},
+ {"id":"holy-salman","fa":"مرقد سلمان فارسی","ar":"مرقد سلمان المحمدي","en":"Shrine of Salman al-Farsi","cityFa":"مدائن","cityAr":"المدائن","cityEn":"Al-Mada'in","lat":33.09835,"lon":44.58152,"major":true,"src":"osm"},
+ {"id":"holy-sabaa-dujail","fa":"حرم سید محمد (سبع الدجیل)","ar":"مرقد السيد محمد بن الإمام الهادي (ع)","en":"Shrine of Sayyid Muhammad","cityFa":"بلد","cityAr":"بلد","cityEn":"Balad","lat":33.99585,"lon":44.19315,"major":false,"src":"osm"},
+ {"id":"holy-qasim","fa":"حرم قاسم بن امام کاظم (ع)","ar":"مرقد الإمام القاسم (ع)","en":"Shrine of al-Qasim","cityFa":"قاسم، بابل","cityAr":"القاسم، بابل","cityEn":"Al-Qasim, Babil","lat":32.29774,"lon":44.68433,"major":false,"src":"osm"},
+ {"id":"holy-zayd","fa":"مرقد زید بن علی","ar":"مرقد زيد بن علي","en":"Shrine of Zayd ibn Ali","cityFa":"کفل، بابل","cityAr":"الكفل، بابل","cityEn":"Al-Kifl, Babil","lat":32.21783,"lon":44.44745,"major":false,"src":"osm"},
+ {"id":"holy-awn","fa":"مرقد عون بن عبدالله","ar":"مرقد عون بن عبد الله","en":"Shrine of Awn ibn Abdullah","cityFa":"کربلا","cityAr":"كربلاء","cityEn":"Karbala","lat":32.68832,"lon":44.11065,"major":false,"src":"osm"},
+ {"id":"holy-tiflan","fa":"مرقد طفلان مسلم","ar":"مرقد أولاد مسلم بن عقيل","en":"Shrine of the sons of Muslim","cityFa":"مسیب","cityAr":"المسيب","cityEn":"Al-Musayyib","lat":32.78532,"lon":44.3129,"major":false,"src":"osm"}
+]

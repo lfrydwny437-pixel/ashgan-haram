@@ -38,6 +38,7 @@ sealed interface SosStatus {
     data class Claimed(val responderKey: String, val responderName: String, val atMs: Long, val lat: Double?, val lon: Double?) : SosStatus
     data class Found(val byKey: String, val byName: String, val byRequester: Boolean, val atMs: Long) : SosStatus
     data class Cancelled(val atMs: Long) : SosStatus
+    /** No re-announcement heard for [SosPolicy.ANNOUNCE_TTL_MS]: the requester's phone went silent (NOT closed). */
     data object Expired : SosStatus
 }
 
@@ -110,6 +111,33 @@ object SosReducer {
 }
 
 /**
+ * No limits on asking for help: a pilgrim may send SOS as many times as needed (getting lost 20 times is normal in a
+ * crowd of millions), there is no cooldown and no per-time quota. While a request is open the requester's phone
+ * re-announces it every [ANNOUNCE_EVERY_MS] with the SAME sosId (receivers merge the copies; nothing is shown twice),
+ * each copy living [ANNOUNCE_TTL_MS]; so an open SOS never expires while the requester's phone is on, and if that phone
+ * goes silent the request shows "no signal" instead of disappearing.
+ */
+object SosPolicy {
+    const val ANNOUNCE_EVERY_MS = 3L * 60 * 1000
+    const val ANNOUNCE_TTL_MS = 30L * 60 * 1000
+    /** Claim / release / found / cancel live long so late joiners still learn the state. */
+    const val FOLLOWUP_TTL_MS = 23L * 60 * 60 * 1000
+
+    /** Always true: sending help requests is never rate-limited. Kept as a function so tests pin the rule. */
+    @Suppress("UNUSED_PARAMETER")
+    fun canSend(previousSendsMs: List<Long>, nowMs: Long): Boolean = true
+
+    fun reannounceDue(view: SosView, lastAnnounceMs: Long, nowMs: Long): Boolean =
+        !view.isClosed && nowMs - lastAnnounceMs >= ANNOUNCE_EVERY_MS
+
+    /**
+     * Dispatch order for a new SOS: every caravan of the requester first (encrypted, high priority), then the public
+     * nearby broadcast. Both go out in the same moment; the order decides which bytes leave the radio first.
+     */
+    fun dispatchOrder(caravanIds: List<String>): List<String> = caravanIds.map { "caravan:$it" } + "public"
+}
+
+/**
  * Who gets alerted. Everyone relays an SOS, but only phones inside an alert ring around the requester are
  * alerted (vibration + red banner); the ring doubles each 4 minutes without a responder and after every
  * "couldn't find" release, so the request moves outward to the next-nearest people.
@@ -127,9 +155,15 @@ object SosTargeting {
         return BASE_RADIUS_M * 2.0.pow(steps)
     }
 
-    fun shouldAlert(view: SosView, myKey: String, myLat: Double?, myLon: Double?, nowMs: Long): Boolean {
-        if (view.status !is SosStatus.Open) return false
+    /**
+     * [caravanMate]: the requester is in one of my caravans. Caravan members are ALWAYS alerted (any distance, any
+     * round, also while a stranger has claimed it) until the request is closed: the caravan is the first place an
+     * SOS goes.
+     */
+    fun shouldAlert(view: SosView, myKey: String, myLat: Double?, myLon: Double?, nowMs: Long, caravanMate: Boolean = false): Boolean {
         if (view.requesterKey == myKey) return false
+        if (caravanMate) return !view.isClosed
+        if (view.status !is SosStatus.Open) return false
         if (view.releases.any { it.responderKey == myKey }) return false   // already tried; do not nag them
         val r = radiusM(view, nowMs) ?: return true
         if (view.lat == null || view.lon == null || myLat == null || myLon == null) return true

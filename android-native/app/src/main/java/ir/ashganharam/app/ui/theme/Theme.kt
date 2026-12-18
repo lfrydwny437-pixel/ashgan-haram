@@ -6,6 +6,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import ir.ashganharam.app.core.i18n.I18n
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -19,9 +22,11 @@ import androidx.compose.ui.unit.sp
 import ir.ashganharam.app.R
 
 object Ash {
-    val Bg = Color(0xFF080807)
-    val Surface = Color(0xFF151310)
-    val Elevated = Color(0xFF201B15)
+    /** "Pure black (AMOLED)" appearance: same gold, deeper blacks. State-backed so the whole UI recomposes. */
+    var amoled by androidx.compose.runtime.mutableStateOf(false)
+    val Bg get() = if (amoled) Color(0xFF000000) else Color(0xFF080807)
+    val Surface get() = if (amoled) Color(0xFF0C0B09) else Color(0xFF151310)
+    val Elevated get() = if (amoled) Color(0xFF16130F) else Color(0xFF201B15)
     val Border = Color(0xFF3B3020)
     val Gold = Color(0xFFC99A43)
     val GoldLight = Color(0xFFE5B65D)
@@ -53,7 +58,8 @@ private fun typography(): Typography {
 }
 
 @Composable
-fun AshganTheme(textScale: Float, reduceMotion: Boolean, content: @Composable () -> Unit) {
+fun AshganTheme(textScale: Float, reduceMotion: Boolean, amoled: Boolean = false, content: @Composable () -> Unit) {
+    Ash.amoled = amoled
     val colors = darkColorScheme(
         primary = Ash.Gold, onPrimary = Color(0xFF1A1206), secondary = Ash.GoldLight,
         background = Ash.Bg, onBackground = Ash.Cream, surface = Ash.Surface, onSurface = Ash.Cream,
@@ -62,7 +68,8 @@ fun AshganTheme(textScale: Float, reduceMotion: Boolean, content: @Composable ()
     )
     val density = LocalDensity.current
     CompositionLocalProvider(
-        LocalLayoutDirection provides LayoutDirection.Rtl,
+        // Persian and Arabic are right-to-left; English is left-to-right.
+        LocalLayoutDirection provides (if (I18n.lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr),
         LocalReduceMotion provides reduceMotion,
         LocalDensity provides Density(density.density, density.fontScale * textScale),
     ) {
