@@ -57,7 +57,7 @@ class MeshForegroundService : Service() {
         }.isSuccess
         if (!ok) { stopSelf(); return START_NOT_STICKY }
         if (app.mesh.hasPermissions() && !app.mesh.state.value.running) app.mesh.start()
-        app.caravan // caravan handler registered before traffic
+        app.meshServices() // caravan, private chat and lost & found handlers registered before traffic
         app.mesh.ensureReannounce()
         SosAlerter.start(app)
         watch?.cancel()

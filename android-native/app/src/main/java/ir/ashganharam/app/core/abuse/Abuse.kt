@@ -14,7 +14,7 @@ object Abuse {
     const val HIDE_THRESHOLD = 3
 
     enum class TargetType(val wire: String) {
-        MAWKIB("mawkib"), SENDER("sender"), SOS("sos"), MESSAGE("msg");
+        MAWKIB("mawkib"), SENDER("sender"), SOS("sos"), MESSAGE("msg"), LOSTFOUND("lostfound");
         companion object { fun of(w: String) = entries.firstOrNull { it.wire == w } }
     }
 

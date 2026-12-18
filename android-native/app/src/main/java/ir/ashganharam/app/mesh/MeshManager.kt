@@ -53,7 +53,8 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
-data class MeshPeer(val endpointId: String, val name: String, val connected: Boolean)
+/** A nearby phone. [key]/[displayName]/[avatar] are filled once its signed "hello" arrived (v1.4+ phones). */
+data class MeshPeer(val endpointId: String, val name: String, val connected: Boolean, val key: String? = null, val displayName: String = "", val avatar: String? = null)
 
 enum class MeshPhase { OFF, CHECKING, STARTING, ACTIVE, PARTIAL, WAITING_RADIO, FAILED }
 
@@ -105,6 +106,15 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val CARAVAN_KINDS = setOf("caravan-msg", "caravan-join", "caravan-key", "caravan-remove")
         /** A piece of a photo or voice message (see core/media). */
         const val MEDIA_CHUNK = "media-chunk"
+        /** Private 1:1 messages (end-to-end encrypted, see core/dm) and the X25519 key exchange for them. */
+        const val DM_MSG = "dm-msg"
+        const val DM_KEY = "dm-key"
+        val DM_KINDS = setOf(DM_MSG, DM_KEY)
+        /** Lost & found board post (public, signed, see core/lostfound). */
+        const val LOST_FOUND = "lostfound"
+        /** Signed hello sent once to each directly connected phone: who I am (name/photo per privacy, X25519 key). Never stored or relayed. */
+        const val HELLO = "hello"
+        const val HELLO_RCPT = "direct-hello-channel-v1"
 
         fun requiredPermissions(): Array<String> = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -150,6 +160,28 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     val reports by lazy { dao.reports() }
     private var reannounceJob: Job? = null
 
+    /** Set by DmService: every verified private-message envelope addressed to ME, after it is stored. */
+    var dmHandler: (suspend (MeshMessageEntity, JSONObject) -> Unit)? = null
+    /** Set by LostFoundService: every verified lost & found post, after it is stored. */
+    var lostFoundHandler: (suspend (MeshMessageEntity, org.json.JSONObject) -> Unit)? = null
+    /** Set by DmService: a signed sighting of (signing key, X25519 key, name, photo). */
+    var keyLearned: ((key: String, xB64: String?, name: String, avatar: String?, atMs: Long) -> Unit)? = null
+    /** My X25519 public key (base64) for private messages; set by DmService. */
+    var myXPub: () -> String? = { null }
+    /** Runs on every new neighbour, after the queue sync (lost & found re-announcements). */
+    var extraSync: (suspend () -> Unit)? = null
+    /** Low-power settings: (manual switch, automatic below 20 %). Set by the app. */
+    var powerPrefs: () -> Pair<Boolean, Boolean> = { false to true }
+    private val _power = MutableStateFlow(ir.ashganharam.app.core.power.MeshPower.NORMAL)
+    /** Current power mode of the mesh (shown in Settings). */
+    val power: StateFlow<ir.ashganharam.app.core.power.MeshPower.Mode> = _power
+    private val _battery = MutableStateFlow(ir.ashganharam.app.core.power.Battery.Status(null, false))
+    val battery: StateFlow<ir.ashganharam.app.core.power.Battery.Status> = _battery
+    private var powerJob: Job? = null
+    private val powerKick = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    @Volatile private var discoveryPaused = false
+    private val helloInfo = ConcurrentHashMap<String, Triple<String, String, String?>>()   // endpointId -> (key, name, avatar)
+
     // Single Flow instances so Compose collectors are not restarted on every recomposition.
     val chat by lazy { dao.chat() }
     val sos by lazy { dao.sos() }
@@ -176,7 +208,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
 
     private fun publishPeers() {
         val list = (found.keys + connected.keys).toSet().map { id ->
-            MeshPeer(id, connected[id] ?: found[id] ?: id, connected.containsKey(id))
+            val h = helloInfo[id]
+            MeshPeer(id, connected[id] ?: found[id] ?: id, connected.containsKey(id), h?.first, h?.second.orEmpty(), h?.third)
         }.sortedByDescending { it.connected }
         _state.update { it.copy(peers = list) }
     }
@@ -233,7 +266,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             _state.update { it.copy(phase = MeshPhase.STARTING, attempt = attempt) }
             stopRadios()
             delay(if (attempt == 1) 250 else 600)
-            val lowPower = attempt >= 3
+            val lowPower = attempt >= 3 || _power.value.lowPower
+            discoveryPaused = false
             val strategy = Strategy.P2P_CLUSTER
             val adv = client.startAdvertising(localName, SERVICE_ID, lifecycle,
                 AdvertisingOptions.Builder().setStrategy(strategy).setLowPower(lowPower).build()).awaitCode()
@@ -244,11 +278,13 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             Log.i(TAG, "start attempt $attempt adv=$adv disc=$disc lowPower=$lowPower")
             if (advOk && discOk) {
                 _state.update { it.copy(phase = MeshPhase.ACTIVE, lastError = null, errorCode = null) }
+                ensurePowerLoop()
                 return
             }
             lastCode = if (!advOk) adv else disc
             if (discOk && attempt >= 3) {
                 // Others cannot find us, but we can still find and connect to them.
+                ensurePowerLoop()
                 _state.update { it.copy(phase = MeshPhase.PARTIAL, errorCode = adv,
                     lastError = tr("فقط جست‌وجو فعال است: گوشی شما گوشی‌های نزدیک را پیدا می‌کند ولی خودش دیده نمی‌شود. برنامه هر دقیقه دوباره امتحان می‌کند.", "البحث فقط يعمل: هاتفك يجد الهواتف القريبة لكنه غير مرئي لها. يعيد التطبيق المحاولة كل دقيقة.", "Only searching works: your phone finds nearby phones but they cannot see it. The app retries every minute.")) }
                 delay(60_000)
@@ -343,14 +379,14 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 ConnectionsStatusCodes.STATUS_OK -> {
                     connected[endpointId] = found[endpointId] ?: endpointId
                     publishPeers()
-                    scope.launch { syncTo(endpointId) }
+                    scope.launch { runCatching { sendHello(endpointId) }; syncTo(endpointId) }
                 }
                 else -> publishPeers()
             }
         }
 
         override fun onDisconnected(endpointId: String) {
-            connected.remove(endpointId); publishPeers()
+            connected.remove(endpointId); helloInfo.remove(endpointId); publishPeers()
         }
     }
 
@@ -385,6 +421,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             }
             transmit(m, listOf(endpointId))
         }
+        runCatching { extraSync?.invoke() }
     }
 
     private fun transmit(m: MeshMessageEntity, targets: List<String>) {
@@ -407,21 +444,30 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         if (env.senderKeyId == MeshIdentity.senderKeyId) return // our own message echoed back
         val payload = runCatching { JSONObject(String(env.payloadBytes(), Charsets.UTF_8)) }.getOrNull() ?: return
         val kind = payload.optString("kind")
-        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND || kind == MEDIA_CHUNK
+        if (kind == HELLO) { onHello(env, payload, fromEndpoint); return }
+        val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND || kind == MEDIA_CHUNK ||
+            kind in DM_KINDS || kind == LOST_FOUND
         if (!known) return
         if (kind == MEDIA_CHUNK) { handleChunk(env, payload, json, fromEndpoint); return }
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
-        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND) && !isPublic) return
+        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND || kind == LOST_FOUND) && !isPublic) return
         val now = System.currentTimeMillis()
+        val isDm = kind in DM_KINDS
+        if (isDm && (env.recipientKeyIds.size != 1 || isPublic)) return
+        val dmForMe = isDm && env.recipientKeyIds[0] == MeshIdentity.senderKeyId
+        if (kind == LOST_FOUND && ir.ashganharam.app.core.lostfound.LostFound.parse(payload, env.senderKeyId, now) == null) return
         val refId = when {
             kind == "sos" -> env.messageId
             kind in SOS_KINDS -> payload.optString("sid").takeIf { it.length in 16..128 } ?: return
             kind == "mawkib" -> payload.optString("id").takeIf { it.length in 8..64 } ?: return
             kind == REPORT_KIND -> payload.optString("id").takeIf { ir.ashganharam.app.core.abuse.Abuse.valid(payload.optString("t"), it, env.createdAtMs, now) } ?: return
             kind in CARAVAN_KINDS -> payload.optString("gid").takeIf { it.length in 8..64 } ?: payload.optString("tag")
+            kind == LOST_FOUND -> payload.optString("id")
+            isDm -> if (dmForMe) env.senderKeyId else "relay"
             else -> null
         }
-        val isCaravan = kind in CARAVAN_KINDS
+        val isCaravan = kind in CARAVAN_KINDS || isDm
+        val lfTitle = if (kind == LOST_FOUND) payload.optString("ti").take(80) else null
         val chatMedia = if (kind == "chat") ir.ashganharam.app.core.media.MediaMeta.parse(payload.optJSONObject("m")) else null
         val entity = writeLock.withLock {
             if (dao.seenCount(env.messageId) > 0) return
@@ -431,11 +477,11 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 senderLabel = tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(env.senderKeyId).take(4),
                 senderName = if (isCaravan) "" else cleanName(payload.optString("n")),
                 senderAvatar = if (isCaravan) null else cleanAvatar(payload.optString("a")),
-                body = if (isCaravan) "" else if (chatMedia != null) payload.optString("cap").take(500) else payload.optString("text").take(1000),
+                body = if (isCaravan) "" else lfTitle ?: if (chatMedia != null) payload.optString("cap").take(500) else payload.optString("text").take(1000),
                 lat = if (!isCaravan && payload.has("lat")) payload.optDouble("lat").takeIf { it in -90.0..90.0 } else null,
                 lon = if (!isCaravan && payload.has("lon")) payload.optDouble("lon").takeIf { it in -180.0..180.0 } else null,
                 landmark = payload.optString("landmark").takeIf { it.isNotBlank() && !isCaravan }?.take(200),
-                refId = refId, extra = chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
+                refId = refId, extra = if (kind == LOST_FOUND) payload.toString() else chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
                 createdAtMs = env.createdAtMs, expiresAtMs = env.expiresAtMs, maxHops = env.maxHops, hopCount = env.hopCount,
                 envelopeJson = json, isMine = false, receivedAtMs = now, handedToPeers = 0,
             )
@@ -449,9 +495,15 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             kind == "mawkib" -> applyMawkib(env.senderKeyId, payload, now)
             kind == REPORT_KIND -> dao.insertReport(ReportEntity(env.messageId, env.senderKeyId, payload.optString("t"), refId!!,
                 ir.ashganharam.app.core.abuse.Abuse.Reason.of(payload.optString("r")).wire, env.createdAtMs))
+            isDm -> if (dmForMe) runCatching { dmHandler?.invoke(entity, payload) }.onFailure { Log.w(TAG, "dm", it) }
             isCaravan -> runCatching { caravanHandler?.invoke(entity, payload) }.onFailure { Log.w(TAG, "caravan", it) }
+            kind == LOST_FOUND -> runCatching { lostFoundHandler?.invoke(entity, payload) }.onFailure { Log.w(TAG, "lostfound", it) }
         }
-        var relay = true
+        // A signed public post can carry the sender's X25519 key: remember it so a private message can be started.
+        if (kind == "chat" || kind == LOST_FOUND) runCatching {
+            keyLearned?.invoke(env.senderKeyId, payload.optString("x").takeIf { it.isNotEmpty() }, cleanName(payload.optString("n")), cleanAvatar(payload.optString("a")), env.createdAtMs)
+        }
+        var relay = !dmForMe   // a private message that reached its recipient travels no further
         if (kind in SOS_KINDS) {
             _events.tryEmit(MeshEvent.SosChanged(refId!!, kind, true))
             if (!SosRepo.isTerminal(kind) && refId in SosRepo.closedIds(dao.sosNow(), now)) relay = false  // stop relaying closed SOS
@@ -468,15 +520,20 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val gid = payload.optString("gid").takeIf { it.isNotEmpty() }
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
         if (gid == null && !isPublic) return
-        if (gid != null && env.recipientKeyIds != listOf(CaravanService.groupRecipient(gid))) return
+        val dmChunk = gid != null && gid.startsWith("dm-")
+        if (dmChunk) { if (env.recipientKeyIds.size != 1 || isPublic) return }
+        else if (gid != null && env.recipientKeyIds != listOf(CaravanService.groupRecipient(gid))) return
         val mid = payload.optString("mid").takeIf { Regex("^[0-9a-f]{32}$").matches(it) } ?: return
         writeLock.withLock {
             if (dao.seenCount(env.messageId) > 0) return
             dao.markSeen(SeenIdEntity(env.messageId, now))
         }
-        val member = gid != null && isCaravanMember(gid)
+        val mine = dmChunk && env.recipientKeyIds[0] == MeshIdentity.senderKeyId
+        val member = gid != null && (if (dmChunk) mine else isCaravanMember(gid))
         if (gid == null || member) runCatching { media?.onChunk(payload) }.onFailure { Log.w(TAG, "chunk", it) }
-        if (!ir.ashganharam.app.core.media.MediaPolicy.shouldRelay(gid != null, member, env.hopCount, env.maxHops)) return
+        if (mine) return   // reached its recipient
+        val relayOk = if (dmChunk) env.hopCount < env.maxHops else ir.ashganharam.app.core.media.MediaPolicy.shouldRelay(gid != null, member, env.hopCount, env.maxHops)
+        if (!relayOk) return
         if (!mediaQuota.allow(env.senderKeyId, now)) return
         val e = MeshMessageEntity(env.messageId, MEDIA_CHUNK, env.senderKeyId, "", "", null, "", null, null, null, mid, null,
             env.createdAtMs, env.expiresAtMs, env.maxHops, env.hopCount, json, false, now, 0)
@@ -552,6 +609,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val (name, photo) = privacy()
         if (name && profile.name.isNotBlank()) p.put("n", profile.name)
         if (photo) profile.thumbB64?.let { p.put("a", it) }
+        myXPub()?.let { p.put("x", it) }
         return p
     }
 
@@ -561,6 +619,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             // Caravan first: the same sosId goes to my caravans (encrypted) before the public broadcast, so members who
             // also receive the public copy see ONE request.
             val id = Envelope.newId()
+            sosWake()
             runCatching { caravanSos?.invoke(id, text, lat, lon) }.onFailure { Log.w(TAG, "caravan sos", it) }
             val n = sendSos(id, text, lat, lon, landmark)
             ensureReannounce()
@@ -634,6 +693,74 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             lat = lat, lon = lon, maxHops = 0, extra = null)
         writeLock.withLock { dao.insert(e) }
         _events.tryEmit(MeshEvent.SosChanged(sosId, SosRepo.PING, true))
+    }
+
+    // ------------------------------------------------------------------ hello (direct neighbours only)
+
+    /** Tells a directly connected phone who I am (name/photo per the privacy switches, X25519 key). Not stored, not relayed. */
+    private fun sendHello(endpointId: String) {
+        val p = identity(JSONObject()).put("v", 1).put("kind", HELLO)
+        val env = Envelope.create(p, 10 * 60_000L, 1, recipients = listOf(HELLO_RCPT))
+        client.sendPayload(endpointId, Payload.fromBytes(env.toJson().toByteArray(Charsets.UTF_8)))
+    }
+
+    private fun onHello(env: Envelope, p: JSONObject, fromEndpoint: String) {
+        if (env.recipientKeyIds != listOf(HELLO_RCPT) || env.hopCount > 0) return
+        val name = cleanName(p.optString("n")); val avatar = cleanAvatar(p.optString("a"))
+        helloInfo[fromEndpoint] = Triple(env.senderKeyId, name, avatar)
+        publishPeers()
+        runCatching { keyLearned?.invoke(env.senderKeyId, p.optString("x").takeIf { it.isNotEmpty() }, name, avatar, env.createdAtMs) }
+    }
+
+    // ------------------------------------------------------------------ low-power mode (see core/power/MeshPower)
+
+    /** An SOS was just sent: leave low-power mode at once (the loop re-checks immediately). */
+    fun sosWake() { powerKick.trySend(Unit) }
+    /** Settings changed: re-evaluate now. */
+    fun powerChanged() { powerKick.trySend(Unit); if (_state.value.working) ensurePowerLoop() }
+
+    private suspend fun sosActiveNow(): Boolean = runCatching {
+        val now = System.currentTimeMillis()
+        SosRepo.cards(dao.sosNow(), now).any { !it.view.isClosed }
+    }.getOrDefault(false)
+
+    private fun ensurePowerLoop() {
+        if (powerJob?.isActive == true) return
+        powerJob = scope.launch {
+            var wasBattery = false
+            var phaseUntil = 0L
+            while (isActive) {
+                val st = _state.value
+                if (st.phase == MeshPhase.OFF) { _power.value = ir.ashganharam.app.core.power.MeshPower.NORMAL; break }
+                val b = ir.ashganharam.app.core.power.Battery.read(context); _battery.value = b
+                val (manual, auto) = powerPrefs()
+                val mode = ir.ashganharam.app.core.power.MeshPower.decide(manual, auto, b.pct, b.charging, sosActiveNow(), wasBattery)
+                wasBattery = mode.reason == ir.ashganharam.app.core.power.MeshPower.Reason.BATTERY
+                val prev = _power.value
+                _power.value = mode
+                if (st.working) {
+                    if (prev.lowPower != mode.lowPower && st.phase == MeshPhase.ACTIVE) {
+                        // Re-advertise in the new power mode (low power = BLE only). Connections stay up.
+                        runCatching { client.stopAdvertising() }
+                        client.startAdvertising(localName, SERVICE_ID, lifecycle,
+                            AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).setLowPower(mode.lowPower).build()).awaitCode()
+                    }
+                    val now = System.currentTimeMillis()
+                    if (!mode.dutyCycled) {
+                        if (discoveryPaused) { startDiscoveryNow(); discoveryPaused = false }
+                        phaseUntil = 0L
+                    } else if (now >= phaseUntil) {
+                        if (!discoveryPaused) { runCatching { client.stopDiscovery() }; discoveryPaused = true; phaseUntil = now + mode.discoveryOffMs }
+                        else { startDiscoveryNow(); discoveryPaused = false; phaseUntil = now + mode.discoveryOnMs }
+                    }
+                }
+                kotlinx.coroutines.withTimeoutOrNull(5_000) { powerKick.receive() }
+            }
+        }
+    }
+
+    private suspend fun startDiscoveryNow() {
+        client.startDiscovery(SERVICE_ID, discovery, DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()).awaitCode()
     }
 
     // ------------------------------------------------------------------ mawkibs

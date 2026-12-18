@@ -120,7 +120,7 @@ fun AppRoot(app: AshganApplication) {
         runCatching {
             Bootstrap(context.applicationContext, app.content) {
                 app.mesh.housekeeping(); ir.ashganharam.app.mesh.MeshIdentity.fingerprint
-                app.caravan // registers the caravan handler before any mesh traffic
+                app.meshServices() // registers the caravan, private-chat and lost & found handlers before any mesh traffic
                 app.mesh.ensureReannounce() // an SOS of mine that is still open keeps being re-announced
                 if (app.settings.isOn(ir.ashganharam.app.core.Keys.BG_SERVICE, false)) ir.ashganharam.app.service.MeshForegroundService.start(context.applicationContext)
             }.run { p ->

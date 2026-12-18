@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Durable store-and-forward queue. Survives process death; expired rows are pruned.
- * kind: chat | sos | sos-claim | sos-release | sos-found | sos-cancel | mawkib | caravan-msg | caravan-join | caravan-key | caravan-remove
+ * kind: chat | sos | sos-claim | sos-release | sos-found | sos-cancel | mawkib | caravan-msg | caravan-join | caravan-key | caravan-remove | media-chunk | dm-msg | dm-key | lostfound
  */
 @Entity(tableName = "mesh_messages")
 data class MeshMessageEntity(
@@ -170,6 +170,20 @@ interface MeshDao {
 
     @Query("DELETE FROM mesh_messages WHERE messageId IN (SELECT messageId FROM mesh_messages WHERE isMine = 0 AND kind NOT LIKE 'sos%' ORDER BY receivedAtMs ASC LIMIT :n)")
     suspend fun evictOldestForeign(n: Int)
+
+    // ---- private 1:1 messages (refId = the other person's signing key; "relay" = carried for others, not shown)
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'dm-msg' AND refId IS NOT NULL AND refId != 'relay' ORDER BY createdAtMs ASC")
+    fun dmAll(): Flow<List<MeshMessageEntity>>
+
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'dm-msg' AND refId = :peer ORDER BY createdAtMs ASC")
+    fun dmRows(peer: String): Flow<List<MeshMessageEntity>>
+
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'dm-msg' AND refId = :peer")
+    suspend fun dmRowsNow(peer: String): List<MeshMessageEntity>
+
+    // ---- lost & found posts (every received version; the board keeps the newest per post id)
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'lostfound' ORDER BY createdAtMs DESC")
+    fun lostFound(): Flow<List<MeshMessageEntity>>
 
     // ---- mawkibs
     @Query("SELECT * FROM mawkibs WHERE deleted = 0 ORDER BY isMine DESC, updatedAtMs DESC")

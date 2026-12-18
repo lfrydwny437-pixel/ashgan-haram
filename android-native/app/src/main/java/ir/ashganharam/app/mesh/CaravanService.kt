@@ -54,7 +54,88 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         mesh.isCaravanMember = { gid -> gid in memberGids }
         mesh.media?.keyFor = { gid, ep -> dao.caravan(gid)?.takeIf { it.status == "active" }?.let { keysOf(it)[ep] } }
         scope.launch { refreshMates() }
+        scope.launch { autoLocationLoop() }
     }
+
+    // ---------------------------------------------------------------- automatic location sharing (opt-in per caravan)
+    private val _autoShare = kotlinx.coroutines.flow.MutableStateFlow(prefs.getStringSet("auto_loc", emptySet())!!.toSet())
+    /** Caravans in which I share my position automatically (my own choice, per caravan). */
+    val autoShare: kotlinx.coroutines.flow.StateFlow<Set<String>> = _autoShare
+    private val _lastAuto = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** When my last automatic share went out, per caravan (shown under the switch). */
+    val lastAuto: kotlinx.coroutines.flow.StateFlow<Map<String, Long>> = _lastAuto
+    private val lastAnswer = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun setAutoShare(gid: String, on: Boolean) {
+        _autoShare.value = if (on) _autoShare.value + gid else _autoShare.value - gid
+        prefs.edit().putStringSet("auto_loc", _autoShare.value).apply()
+        if (on) prefs.edit().remove("auto_t_$gid").apply()   // first share goes out at the next tick
+    }
+
+    private fun app() = context.applicationContext as? ir.ashganharam.app.AshganApplication
+
+    private suspend fun autoLocationLoop() {
+        while (true) {
+            delay(30_000)
+            runCatching { autoTick() }.onFailure { android.util.Log.w("AshganCaravan", "auto location", it) }
+        }
+    }
+
+    private suspend fun autoTick() {
+        val gids = _autoShare.value
+        if (gids.isEmpty()) return
+        val active = dao.caravansNow().filter { it.status == "active" && it.groupId in gids }
+        if (active.isEmpty()) return
+        val tier = app()?.perf?.tier ?: ir.ashganharam.app.core.perf.Tier.MEDIUM
+        val b = ir.ashganharam.app.core.power.Battery.read(context)
+        val interval = ir.ashganharam.app.core.power.LocationSharePolicy.intervalMs(tier, b.pct, b.charging, mesh.power.value.lowPower)
+        val now = System.currentTimeMillis()
+        val due = active.filter { now - prefs.getLong("auto_t_${it.groupId}", 0) >= interval }
+        if (due.isEmpty()) return
+        val loc = ir.ashganharam.app.core.LocationHelper.current(context, 10_000) ?: return
+        for (c in due) {
+            val last = prefs.getLong("auto_t_${c.groupId}", 0)
+            val plat = prefs.getFloat("auto_lat_${c.groupId}", Float.NaN); val plon = prefs.getFloat("auto_lon_${c.groupId}", Float.NaN)
+            val moved = if (plat.isNaN() || plon.isNaN()) null else ir.ashganharam.app.core.Geo.distanceM(plat.toDouble(), plon.toDouble(), loc.latitude, loc.longitude)
+            if (!ir.ashganharam.app.core.power.LocationSharePolicy.shouldSend(last, now, interval, moved)) continue
+            if (shareLocation(c.groupId, loc.latitude, loc.longitude, ir.ashganharam.app.core.power.LocationSharePolicy.AUTO_TTL_MS)) {
+                prefs.edit().putLong("auto_t_${c.groupId}", now).putFloat("auto_lat_${c.groupId}", loc.latitude.toFloat())
+                    .putFloat("auto_lon_${c.groupId}", loc.longitude.toFloat()).apply()
+                _lastAuto.value = _lastAuto.value + (c.groupId to now)
+            }
+        }
+    }
+
+    /** Leader: asks every member for their position (encrypted). Opted-in members answer automatically. */
+    suspend fun requestLocations(gid: String): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (!c.isLeader || keysOf(c)[c.epoch] == null) return false
+        sendEncrypted(c, JSONObject().put("y", "lr").put("n", profile.name), ir.ashganharam.app.core.power.LocationSharePolicy.REQUEST_VISIBLE_MS)
+        return true
+    }
+
+    /** The newest location request from the leader that is still recent, or null. */
+    fun pendingRequest(c: CaravanEntity, rows: List<MeshMessageEntity>, now: Long): Long? = rows.filter { m ->
+        !m.isMine && m.senderKeyId == c.leaderKeyId && m.extra?.contains("\"lr\"") == true
+    }.maxOfOrNull { it.createdAtMs }?.takeIf { now - it in 0..ir.ashganharam.app.core.power.LocationSharePolicy.REQUEST_VISIBLE_MS }
+
+    private suspend fun answerRequest(c: CaravanEntity, requestAt: Long) {
+        val now = System.currentTimeMillis()
+        if (!ir.ashganharam.app.core.power.LocationSharePolicy.answerRequest(c.groupId in _autoShare.value, lastAnswer[c.groupId] ?: 0L, requestAt, now)) {
+            if (c.groupId !in _autoShare.value) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, tr("مدیر کاروان", "قائد القافلة", "Caravan leader"),
+                tr("📍 مدیر کاروان موقعیت شما را خواسته است. برای ارسال، صفحهٔ کاروان را باز کنید.", "📍 طلب قائد القافلة موقعك. افتح صفحة القافلة للإرسال.", "📍 The caravan leader asked for your position. Open the caravan page to send it."), c.groupId)
+            return
+        }
+        lastAnswer[c.groupId] = now
+        scope.launch {
+            val loc = ir.ashganharam.app.core.LocationHelper.current(context, 12_000) ?: return@launch
+            shareLocation(c.groupId, loc.latitude, loc.longitude, ir.ashganharam.app.core.power.LocationSharePolicy.AUTO_TTL_MS)
+        }
+    }
+
+    /** My X25519 key pair is also my private-message identity (one key per phone). */
+    internal fun xPrivate(): ByteArray = myX25519Priv()
+    fun xPublicB64(): String = b64(myX25519Pub())
 
     /** Signing keys of everyone in my active caravans (their SOS always alerts me, at any distance). */
     @Volatile var mateKeys: Set<String> = emptySet(); private set
@@ -68,10 +149,10 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
     data class MemberLocation(val groupId: String, val caravanName: String, val key: String, val name: String, val lat: Double, val lon: Double, val atMs: Long)
 
     /** Shares my current position with one caravan (encrypted; members see it on the map under "caravan members"). */
-    suspend fun shareLocation(gid: String, lat: Double, lon: Double): Boolean {
+    suspend fun shareLocation(gid: String, lat: Double, lon: Double, ttlMs: Long = 6L * 60 * 60 * 1000): Boolean {
         val c = dao.caravan(gid) ?: return false
         if (keysOf(c)[c.epoch] == null) return false
-        sendEncrypted(c, JSONObject().put("y", "l").put("lat", lat).put("lon", lon).put("n", profile.name), 6L * 60 * 60 * 1000)
+        sendEncrypted(c, JSONObject().put("y", "l").put("lat", lat).put("lon", lon).put("n", profile.name), ttlMs)
         return true
     }
 
@@ -176,7 +257,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         c.photoB64?.let { bundle.put("photo", it) }
         val k = JSONObject(); keys.forEach { (e, v) -> k.put(e.toString(), b64(v)) }
         bundle.put("keys", k)
-        bundle.put("m", JSONArray().apply { members(c).filter { !it.removed }.forEach { put(JSONObject().put("k", it.key).put("n", it.name)) } })
+        bundle.put("m", JSONArray().apply { members(c).filter { !it.removed }.forEach { put(JSONObject().put("k", it.key).put("n", it.name).apply { if (it.xpub.isNotBlank()) put("x", it.xpub) }) } })
         val wrapped = CaravanCrypto.wrapTo(unb64(m.xpub), bundle.toString().toByteArray(), "${c.groupId}|${m.key}")
         mesh.publish("caravan-key", JSONObject().put("gid", c.groupId).put("ep", c.epoch).put("w", b64(wrapped)), TTL_MS, HOPS,
             recipients = listOf(m.key), refId = c.groupId)
@@ -283,7 +364,8 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
                 sendKeyBundle(updated, ms.last(), keysOf(updated))
                 // tell the group who is in it now (names for the member list)
                 sendEncrypted(updated, JSONObject().put("y", "r").put("m", JSONArray().apply {
-                    ms.filter { !it.removed }.forEach { put(JSONObject().put("k", it.key).put("n", it.name)) } }), TTL_MS)
+                    ms.filter { !it.removed }.forEach { put(JSONObject().put("k", it.key).put("n", it.name).apply { if (it.xpub.isNotBlank()) put("x", it.xpub) }) } }), TTL_MS)
+                runCatching { mesh.keyLearned?.invoke(e.senderKeyId, b64(x), name, null, e.createdAtMs) }
             }
             "caravan-key" -> {
                 val env = JSONObject(e.envelopeJson)
@@ -300,6 +382,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
                 val keys = (existing?.let { keysOf(it) } ?: emptyMap()) + kj.keys().asSequence().associate { it.toInt() to unb64(kj.getString(it)) }
                 val ma = bundle.optJSONArray("m") ?: JSONArray()
                 val ms = (0 until ma.length()).map { ma.getJSONObject(it).let { o -> CaravanMember(o.getString("k"), o.optString("n"), "", false) } }
+                learnRoster(ma, e.createdAtMs)
                 val now = System.currentTimeMillis()
                 // drop the matching pending placeholder
                 val tag = bundle.optString("tag")
@@ -320,6 +403,15 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         }
     }
 
+    /** Roster entries signed (inside the leader's encrypted message) carry members' X25519 keys for private messages. */
+    private fun learnRoster(ma: JSONArray, at: Long) {
+        for (i in 0 until ma.length()) runCatching {
+            val o = ma.getJSONObject(i)
+            val k = o.getString("k"); if (k == me) return@runCatching
+            mesh.keyLearned?.invoke(k, o.optString("x").takeIf { it.isNotEmpty() }, o.optString("n").take(40), null, at)
+        }
+    }
+
     private suspend fun tryDecrypt(e: MeshMessageEntity, p: JSONObject): Boolean {
         val gid = p.optString("gid")
         val c = dao.caravan(gid) ?: return false
@@ -336,6 +428,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             "a" -> extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
             "r" -> if (e.senderKeyId == c.leaderKeyId) {
                 val ma = plain.optJSONArray("m") ?: JSONArray()
+                learnRoster(ma, e.createdAtMs)
                 val known = members(c).associateBy { it.key }
                 val ms = (0 until ma.length()).map { ma.getJSONObject(it).let { o -> known[o.getString("k")]?.copy(name = o.optString("n")) ?: CaravanMember(o.getString("k"), o.optString("n"), "", false) } }
                 if (!c.isLeader) dao.upsertCaravan(c.copy(membersJson = membersJson(ms), updatedAtMs = System.currentTimeMillis()))
@@ -358,6 +451,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             }
         }
         refreshMates()
+        if (y == "lr" && e.senderKeyId == c.leaderKeyId && !c.isLeader) answerRequest(c, e.createdAtMs)
         if (y == "mp" && plain.has("lat")) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel },
             tr("📍 محل قرار کاروان: ", "📍 مكان لقاء القافلة: ", "📍 Caravan meeting point: ") + plain.optString("lb").take(80), gid)
         if (y == "t" || media != null) {

@@ -18,4 +18,8 @@ object Keys {
     const val DIAGNOSTICS = "diagnostics_unlocked"    // default false
     const val PERF_OVERLAY = "perf_overlay"           // default false
     const val CARAVAN_AUTO_LOCATION = "caravan_share_location_on_sos" // default true
+    const val LOW_POWER_MESH = "mesh_low_power"           // default false (user switch)
+    const val LOW_POWER_AUTO = "mesh_low_power_auto"      // default true (automatic below 20 % battery)
+    const val NOTIF_DM = "notif_private"                  // default true
+    const val NOTIF_LOSTFOUND = "notif_lostfound"         // default false
 }

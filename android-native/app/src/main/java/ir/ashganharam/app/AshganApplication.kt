@@ -22,9 +22,15 @@ class AshganApplication : Application() {
     val meshDb: MeshDatabase by lazy { MeshDatabase.create(this) }
     val mesh: MeshManager by lazy {
         MeshManager(this, meshDb, profile).also { m -> m.media = ir.ashganharam.app.mesh.MediaStore(this, m); m.freshLocation = { ir.ashganharam.app.core.LocationHelper.current(this, 8000) }
-            m.privacy = { settings.isOn(ir.ashganharam.app.core.Keys.SHARE_NAME, true) to settings.isOn(ir.ashganharam.app.core.Keys.SHARE_PHOTO, true) } }
+            m.privacy = { settings.isOn(ir.ashganharam.app.core.Keys.SHARE_NAME, true) to settings.isOn(ir.ashganharam.app.core.Keys.SHARE_PHOTO, true) }
+            m.powerPrefs = { settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_MESH, false) to settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_AUTO, true) } }
     }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }
+    /** Private 1:1 chat (end-to-end encrypted). Created after the caravan service (shares its X25519 identity). */
+    val dm: ir.ashganharam.app.mesh.DmService by lazy { ir.ashganharam.app.mesh.DmService(this, mesh, profile, caravan) { it in settings.blocked.value } }
+    val lostFound: ir.ashganharam.app.mesh.LostFoundService by lazy { ir.ashganharam.app.mesh.LostFoundService(this, mesh, profile) { runCatching { caravan.xPublicB64() }.getOrNull() } }
+    /** Registers every mesh handler (caravan, private chat, lost & found) before any traffic arrives. */
+    fun meshServices() { caravan; dm; lostFound }
     val routing: RoutingService by lazy { RoutingService(this) }
     /** Route requested by a notification tap ("sos", "caravan:<id>"), consumed by the UI. */
     @Volatile var pendingIntentRoute: String? = null

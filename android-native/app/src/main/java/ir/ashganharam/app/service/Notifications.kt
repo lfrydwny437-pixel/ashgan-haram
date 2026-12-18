@@ -25,6 +25,39 @@ object Notifications {
         runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_CARAVAN + (gid.hashCode() and 0xff), n) }
     }
 
+    /** A private message arrived while its conversation is not on screen. */
+    fun privateMessage(c: android.content.Context, from: String, text: String, peer: String) {
+        if (AppVisibility.foreground && ir.ashganharam.app.mesh.DmService.openPeer == peer) return
+        val app = c.applicationContext as? ir.ashganharam.app.AshganApplication ?: return
+        if (!app.settings.isOn(ir.ashganharam.app.core.Keys.NOTIF_DM, true)) return
+        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        ensureChannels(c)
+        val pi = android.app.PendingIntent.getActivity(c, peer.hashCode(), android.content.Intent(c, ir.ashganharam.app.MainActivity::class.java)
+            .putExtra(ir.ashganharam.app.MainActivity.EXTRA_ROUTE, "dm:$peer").addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = androidx.core.app.NotificationCompat.Builder(c, CH_DM).setSmallIcon(ir.ashganharam.app.R.drawable.ic_stat_mesh)
+            .setContentTitle("🔒 $from").setContentText(text.take(200)).setAutoCancel(true).setContentIntent(pi).build()
+        runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_DM + (peer.hashCode() and 0xff), n) }
+    }
+
+    /** A new lost & found post arrived (only when the user turned this on). */
+    fun lostFound(c: android.content.Context, title: String, text: String) {
+        if (AppVisibility.foreground) return
+        val app = c.applicationContext as? ir.ashganharam.app.AshganApplication ?: return
+        if (!app.settings.isOn(ir.ashganharam.app.core.Keys.NOTIF_LOSTFOUND, false)) return
+        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        ensureChannels(c)
+        val pi = android.app.PendingIntent.getActivity(c, 77, android.content.Intent(c, ir.ashganharam.app.MainActivity::class.java)
+            .putExtra(ir.ashganharam.app.MainActivity.EXTRA_ROUTE, "lostfound").addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = androidx.core.app.NotificationCompat.Builder(c, CH_CARAVAN).setSmallIcon(ir.ashganharam.app.R.drawable.ic_stat_mesh)
+            .setContentTitle(title).setContentText(text.take(200)).setAutoCancel(true).setContentIntent(pi).build()
+        runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_LOSTFOUND, n) }
+    }
+
+    const val CH_DM = "private_messages"
+    const val ID_DM = 4400
+    const val ID_LOSTFOUND = 4600
     const val CH_SERVICE = "mesh_service"
     const val CH_SOS = "sos_alerts_v2"
     const val CH_CARAVAN = "caravan_messages"
@@ -40,5 +73,6 @@ object Notifications {
             enableVibration(true); vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
         })
         nm.createNotificationChannel(NotificationChannel(CH_CARAVAN, tr("پیام‌های کاروان", "رسائل القافلة", "Caravan messages"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_DM, tr("پیام‌های خصوصی", "الرسائل الخاصة", "Private messages"), NotificationManager.IMPORTANCE_DEFAULT))
     }
 }
