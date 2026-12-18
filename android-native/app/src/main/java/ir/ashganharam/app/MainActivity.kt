@@ -34,6 +34,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() { super.onResume(); ir.ashganharam.app.service.AppVisibility.foreground = true }
+    override fun onPause() { ir.ashganharam.app.service.AppVisibility.foreground = false; super.onPause() }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         (application as AshganApplication).pendingIntentRoute = intent.getStringExtra(EXTRA_ROUTE)

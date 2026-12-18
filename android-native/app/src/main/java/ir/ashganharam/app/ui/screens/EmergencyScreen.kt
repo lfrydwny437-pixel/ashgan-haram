@@ -106,7 +106,10 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
             when (app.pendingIntentRoute) {
                 "sos" -> { app.pendingIntentRoute = null; nav.go(ir.ashganharam.app.ui.Route.Emergency) }
                 null -> {}
-                else -> app.pendingIntentRoute = null
+                else -> {
+                    val r = app.pendingIntentRoute.orEmpty(); app.pendingIntentRoute = null
+                    if (r.startsWith("caravan:")) nav.go(ir.ashganharam.app.ui.Route.CaravanChat(r.removePrefix("caravan:")))
+                }
             }
             delay(400)
         }
@@ -145,7 +148,8 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
     val myActive = mine != null && !mine.view.isClosed
     var me by remember { mutableStateOf(LocationHelper.lastKnown(context)) }
     LaunchedEffect(cards.size) { me = LocationHelper.lastKnown(context) }
-    val others = remember(cards, me) { SosTargeting.sortForList(cards.filter { it.view.requesterKey != myKey }.map { it.view }, me?.latitude, me?.longitude)
+    val blockedKeys by app.settings.blocked.collectAsState()
+    val others = remember(cards, me, blockedKeys) { SosTargeting.sortForList(cards.filter { it.view.requesterKey != myKey && it.view.requesterKey !in blockedKeys }.map { it.view }, me?.latitude, me?.longitude)
         .mapNotNull { v -> cards.firstOrNull { it.view.sosId == v.sosId } } }
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { me = LocationHelper.lastKnown(context) }
 
@@ -382,9 +386,16 @@ private fun SosButton(onClick: () -> Unit) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp)) {
         if (reduce) Box(Modifier.size(180.dp).clip(CircleShape).background(Ash.Red.copy(alpha = 0.18f)))
         else {
+            // Heartbeat pulse: two rings ripple outward and fade, offset by half a beat; the core breathes slightly.
             val t = rememberInfiniteTransition(label = "pulse")
-            val pulse by t.animateFloat(1f, 1.12f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "p")
-            Box(Modifier.size(180.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(CircleShape).background(Ash.Red.copy(alpha = 0.18f)))
+            val p1 by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearOutSlowInEasing)), label = "p1")
+            val p2 by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearOutSlowInEasing), initialStartOffset = androidx.compose.animation.core.StartOffset(900)), label = "p2")
+            val breathe by t.animateFloat(1f, 1.05f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
+            listOf(p1, p2).forEach { p ->
+                Box(Modifier.size(150.dp).graphicsLayer { val sc = 1f + 0.38f * p; scaleX = sc; scaleY = sc; alpha = (1f - p) * 0.55f }
+                    .clip(CircleShape).background(Ash.Red))
+            }
+            Box(Modifier.size(170.dp).graphicsLayer { scaleX = breathe; scaleY = breathe }.clip(CircleShape).background(Ash.Red.copy(alpha = 0.18f)))
         }
         Box(
             Modifier.size(150.dp).clip(CircleShape).background(Ash.Red).border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape).pressable(onClick, CircleShape),

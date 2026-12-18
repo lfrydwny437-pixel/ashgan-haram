@@ -309,7 +309,10 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             }
         }
         refreshMates()
-        if (y == "t") scheduleAcks(gid)
+        if (y == "t") {
+            scheduleAcks(gid)
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, plain.optString("t"), gid)
+        }
         return true
     }
 
