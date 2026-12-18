@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -43,6 +44,7 @@ import ir.ashganharam.app.ui.components.InfoBanner
 import ir.ashganharam.app.ui.components.ScreenScaffold
 import ir.ashganharam.app.ui.components.enterStagger
 import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.components.sharedContainer
 import ir.ashganharam.app.ui.theme.Ash
 
 fun categoryIcon(id: String): Int = when (id) {
@@ -73,7 +75,7 @@ fun ServicesScreen(app: AshganApplication, nav: Navigator) {
             itemsIndexed(cats) { i, c ->
                 val n = counts[c.id] ?: 0
                 Column(
-                    Modifier.enterStagger(i).clip(RoundedCornerShape(22.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(22.dp))
+                    Modifier.enterStagger(i).sharedContainer("svc-" + c.id).clip(RoundedCornerShape(22.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(22.dp))
                         .pressable({ if (c.id == "mawkib") nav.go(Route.Mawkibs) else nav.go(Route.ServiceList(c.id)) }, RoundedCornerShape(22.dp)).padding(14.dp),
                 ) {
                     Icon3D(categoryIcon(c.id), 40.dp)
@@ -94,7 +96,7 @@ fun ServiceListScreen(app: AshganApplication, categoryId: String, nav: Navigator
         val list = app.content.servicePoints.filter { it.category == categoryId }
         if (me != null) list.sortedBy { Geo.distanceM(me.latitude, me.longitude, it.lat, it.lon) } else list.sortedBy { it.name.isBlank() }
     }
-    ScreenScaffold(app.content.categoryLabel(categoryId), onBack) {
+    ScreenScaffold(app.content.categoryLabel(categoryId), onBack, Modifier.sharedContainer("svc-$categoryId")) {
         if (items.isEmpty()) {
             EmptyState(categoryIcon(categoryId), "داده‌ای وجود ندارد", "برای این دسته هنوز نقطهٔ تأییدشده یا دادهٔ OSM در محدودهٔ نقشه نداریم.")
             return@ScreenScaffold
@@ -103,9 +105,9 @@ fun ServiceListScreen(app: AshganApplication, categoryId: String, nav: Navigator
             item {
                 InfoBanner(if (me == null) "برای مرتب‌سازی بر اساس فاصله، در نقشه «موقعیت من» را فعال کنید." else "مرتب‌شده بر اساس فاصلهٔ مستقیم از آخرین موقعیت شما.")
             }
-            items(items.take(300), key = { it.id }) { p ->
+            itemsIndexed(items.take(300), key = { _, it -> it.id }) { i, p ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
+                    Modifier.animateItem().enterStagger(i).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
                         .pressable({ nav.go(Route.MapR(lat = p.lat, lon = p.lon, category = categoryId)) }, RoundedCornerShape(18.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

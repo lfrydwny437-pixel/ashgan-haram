@@ -58,6 +58,28 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         mateKeys = dao.caravansNow().filter { it.status == "active" }.flatMap { c -> members(c).filter { !it.removed }.map { it.key } + c.leaderKeyId }.toSet() - me
     }
 
+    data class MemberLocation(val groupId: String, val caravanName: String, val key: String, val name: String, val lat: Double, val lon: Double, val atMs: Long)
+
+    /** Shares my current position with one caravan (encrypted; members see it on the map under "caravan members"). */
+    suspend fun shareLocation(gid: String, lat: Double, lon: Double): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (keysOf(c)[c.epoch] == null) return false
+        sendEncrypted(c, JSONObject().put("y", "l").put("lat", lat).put("lon", lon).put("n", profile.name), 6L * 60 * 60 * 1000)
+        return true
+    }
+
+    /** Latest shared position of every member of my caravans (location shares and caravan SOS). */
+    suspend fun memberLocations(): List<MemberLocation> {
+        val cs = dao.caravansNow().associateBy { it.groupId }
+        return dao.caravanLocationRowsNow().mapNotNull { m ->
+            val x = m.extra?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@mapNotNull null
+            if (!x.has("lat")) return@mapNotNull null
+            val c = cs[m.refId] ?: return@mapNotNull null
+            MemberLocation(c.groupId, c.name, m.senderKeyId, if (m.isMine) profile.name.ifBlank { "من" } else m.senderName.ifBlank { m.senderLabel },
+                x.getDouble("lat"), x.getDouble("lon"), m.createdAtMs)
+        }.groupBy { it.groupId + it.key }.map { (_, l) -> l.maxByOrNull { it.atMs }!! }
+    }
+
     /** SOS to every active caravan of mine, encrypted, with the SAME sosId as the public request (caravan first). */
     suspend fun sendSos(sid: String, text: String, lat: Double?, lon: Double?) {
         dao.caravansNow().filter { it.status == "active" }.forEach { c ->
@@ -172,6 +194,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val ct = CaravanCrypto.seal(key, plain.toString().toByteArray(), CaravanCrypto.messageAad(c.groupId, c.epoch, id))
         val extra = JSONObject().put("y", plain.getString("y")).put("dec", true)
         plain.optJSONArray("ids")?.let { extra.put("ids", it) }
+        if (plain.has("lat") && plain.has("lon")) extra.put("lat", plain.getDouble("lat")).put("lon", plain.getDouble("lon"))
         mesh.publish("caravan-msg", JSONObject().put("gid", c.groupId).put("ep", c.epoch).put("c", b64(ct)), ttl, HOPS,
             recipients = listOf(groupRecipient(c.groupId)), refId = c.groupId, id = id, extra = extra.toString())
     }
@@ -270,6 +293,10 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             }
         }
         dao.setDecrypted(e.messageId, if (y == "t" || y == "s") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString())
+        if ((y == "l" || y == "s") && plain.has("lat") && plain.has("lon")) {
+            val la = plain.optDouble("lat"); val lo = plain.optDouble("lon")
+            if (la in -90.0..90.0 && lo in -180.0..180.0) { extra.put("lat", la).put("lon", lo); dao.setDecrypted(e.messageId, if (y == "s") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString()) }
+        }
         if (y == "s") {
             val sid = plain.optString("sid")
             if (sid.length in 16..128) {

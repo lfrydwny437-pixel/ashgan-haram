@@ -133,6 +133,9 @@ interface MeshDao {
     @Query("SELECT * FROM mesh_messages WHERE kind = 'caravan-msg' AND refId = :gid")
     suspend fun caravanRowsNow(gid: String): List<MeshMessageEntity>
 
+    @Query("SELECT * FROM mesh_messages WHERE kind = 'caravan-msg' AND extra LIKE '%\"lat\"%'")
+    suspend fun caravanLocationRowsNow(): List<MeshMessageEntity>
+
     @Query("SELECT * FROM mesh_messages WHERE kind = :kind AND refId = :ref ORDER BY createdAtMs DESC LIMIT 1")
     suspend fun latest(kind: String, ref: String): MeshMessageEntity?
 

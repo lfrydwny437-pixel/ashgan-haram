@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -79,6 +80,7 @@ import ir.ashganharam.app.ui.components.Pill
 import ir.ashganharam.app.ui.components.ScreenScaffold
 import ir.ashganharam.app.ui.components.enterStagger
 import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.components.sharedContainer
 import ir.ashganharam.app.ui.components.sharedHero
 import ir.ashganharam.app.ui.theme.Ash
 
@@ -227,7 +229,7 @@ fun SavedScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
             return@ScreenScaffold
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(saved, key = { it.id }) { s: SavedPlace ->
+            itemsIndexed(saved, key = { _, it -> it.id }) { i, s: SavedPlace ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
                         .pressable({ nav.go(Route.MapR(lat = s.lat, lon = s.lon)) }, RoundedCornerShape(18.dp)).padding(14.dp),

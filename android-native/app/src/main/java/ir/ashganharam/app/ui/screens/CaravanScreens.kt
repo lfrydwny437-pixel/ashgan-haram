@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -70,6 +71,8 @@ import ir.ashganharam.app.ui.components.InfoBanner
 import ir.ashganharam.app.ui.components.Pill
 import ir.ashganharam.app.ui.components.ScreenScaffold
 import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.components.sharedContainer
+import ir.ashganharam.app.ui.components.enterStagger
 import ir.ashganharam.app.ui.theme.Ash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -147,9 +150,9 @@ fun CaravansScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
             if (list.isEmpty()) item(key = "empty") {
                 EmptyState(R.drawable.ic3d_busts_in_silhouette, "هنوز عضو کاروانی نیستید", "یک کاروان بسازید یا با کدی که مدیر کاروان می‌دهد عضو شوید.")
             }
-            items(list, key = { it.groupId }) { c ->
+            itemsIndexed(list, key = { _, it -> it.groupId }) { i, c ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
+                    Modifier.animateItem().enterStagger(i).sharedContainer("caravan-" + c.groupId).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
                         .pressable({ if (c.status != "pending") nav.go(Route.CaravanChat(c.groupId)) }, RoundedCornerShape(18.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -195,7 +198,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
     var confirmRemove by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.size) }
-    ScreenScaffold(c?.name ?: "کاروان", onBack, actions = {
+    ScreenScaffold(c?.name ?: "کاروان", onBack, Modifier.sharedContainer("caravan-$groupId"), actions = {
         TextButtonSmall(if (showInfo) "پیام‌ها" else "اعضا و کد") { showInfo = !showInfo }
     }) {
         if (c == null) { EmptyState(R.drawable.ic3d_busts_in_silhouette, "این کاروان پیدا نشد", ""); return@ScreenScaffold }

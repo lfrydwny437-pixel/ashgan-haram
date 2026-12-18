@@ -73,6 +73,27 @@ fun Modifier.sharedHero(key: String): Modifier {
     return with(shared) { this@sharedHero.sharedElement(state, anim) }
 }
 
+/**
+ * Container transform: a list card grows into its detail screen (and shrinks back). Same key on the card and on the
+ * detail screen's root. Off with reduce motion and on low-RAM phones.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedContainer(key: String): Modifier {
+    val shared = LocalSharedScope.current ?: return this
+    val anim = LocalAnimScope.current ?: return this
+    if (LocalReduceMotion.current || ir.ashganharam.app.core.LocalPerf.current.lite) return this
+    val state = with(shared) { rememberSharedContentState("c-$key") }
+    return with(shared) {
+        this@sharedContainer.sharedBounds(
+            state, anim,
+            boundsTransform = { _, _ -> spring(dampingRatio = 0.86f, stiffness = 380f) },
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(24.dp)),
+        )
+    }
+}
+
 /** Slight scale-down while pressed. */
 @Composable
 fun Modifier.pressable(onClick: () -> Unit, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp)): Modifier {
@@ -90,10 +111,10 @@ fun Modifier.pressable(onClick: () -> Unit, shape: androidx.compose.ui.graphics.
 @Composable
 fun Modifier.enterStagger(index: Int): Modifier {
     val reduce = LocalReduceMotion.current || ir.ashganharam.app.core.LocalPerf.current.lite
-    if (reduce) return this
+    if (reduce || index > 14) return this
     val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(40L * index); a.animateTo(1f, tween(380)) }
-    return graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 36f }
+    LaunchedEffect(Unit) { delay(45L * index); a.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 220f)) }
+    return graphicsLayer { alpha = a.value.coerceIn(0f, 1f); translationY = (1f - a.value) * 48f; val sc = 0.96f + 0.04f * a.value; scaleX = sc; scaleY = sc }
 }
 
 @Composable

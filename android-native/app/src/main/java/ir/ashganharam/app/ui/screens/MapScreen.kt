@@ -62,6 +62,16 @@ import ir.ashganharam.app.AshganApplication
 import ir.ashganharam.app.R
 import ir.ashganharam.app.core.Bootstrap
 import ir.ashganharam.app.core.Geo
+import ir.ashganharam.app.core.IraqArea
+import ir.ashganharam.app.core.Keys
+import ir.ashganharam.app.core.i18n.tr
+import ir.ashganharam.app.core.routing.NavProgress
+import ir.ashganharam.app.core.routing.RouteStep
+import ir.ashganharam.app.core.routing.StepType
+import ir.ashganharam.app.core.search.SearchIndex
+import ir.ashganharam.app.ui.theme.LocalReduceMotion
+import org.maplibre.android.location.LocationComponentOptions
+import org.maplibre.android.style.sources.GeoJsonOptions
 import ir.ashganharam.app.core.LocalPerf
 import ir.ashganharam.app.core.LocationHelper
 import ir.ashganharam.app.core.SavedPlace
@@ -74,6 +84,11 @@ import ir.ashganharam.app.ui.components.GoldButton
 import ir.ashganharam.app.ui.components.InfoBanner
 import ir.ashganharam.app.ui.components.Pill
 import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.components.enterStagger
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.focusRequester
 import ir.ashganharam.app.ui.theme.Ash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,12 +121,13 @@ val categoryColors = mapOf(
     "rest" to "#8FB8A8", "transport" to "#B5AA98",
 )
 
-/** Area covered by the bundled detailed tiles (z11–14) and the walking graph. */
+/** Area covered by the bundled tiles, search and walking graph: the whole of Iraq. */
 object MapArea {
-    val bounds: LatLngBounds = LatLngBounds.from(32.85, 44.65, 31.75, 43.75)
-    const val KARBALA_LAT = 32.6168
-    const val KARBALA_LON = 44.0341
-    fun contains(lat: Double, lon: Double) = lat in 31.8..32.8 && lon in 43.8..44.6
+    val bounds: LatLngBounds = LatLngBounds.from(IraqArea.CAM_MAX_LAT, IraqArea.CAM_MAX_LON, IraqArea.CAM_MIN_LAT, IraqArea.CAM_MIN_LON)
+    const val KARBALA_LAT = IraqArea.KARBALA_LAT
+    const val KARBALA_LON = IraqArea.KARBALA_LON
+    /** Inside Iraq (or within GPS accuracy of the border). */
+    fun contains(lat: Double, lon: Double) = IraqArea.classify(lat, lon) != IraqArea.Where.OUTSIDE
 }
 
 data class MapSelection(val id: String, val name: String, val kind: String, val lat: Double, val lon: Double, val sourceNote: String)
@@ -157,15 +173,56 @@ fun rememberOfflineMapView(): MapView {
     return mapView
 }
 
-/** Common camera limits: the camera stays over the bundled area (so it never shows an empty map). */
+/** Common camera limits: the camera stays over Iraq (so it never shows an empty map). */
 fun configureMap(m: MapLibreMap) {
     m.uiSettings.isLogoEnabled = false
     m.uiSettings.isAttributionEnabled = false
     m.uiSettings.isCompassEnabled = true
     m.uiSettings.isTiltGesturesEnabled = false
-    m.setMinZoomPreference(8.0)
+    m.setMinZoomPreference(5.2)
     m.setMaxZoomPreference(18.5)
     m.setLatLngBoundsForCameraTarget(MapArea.bounds)
+}
+
+/** What the GPS button found. */
+enum class GpsState { NONE, WAITING, INSIDE, NEAR_BORDER, OUTSIDE, NO_FIX }
+
+/** A quick destination in the search panel. */
+private data class QuickPick(val id: String, val label: String, val icon: Int)
+
+/** Text of one manoeuvre in the current language. */
+fun stepText(s: RouteStep): String {
+    val dir = Geo.compassFa(s.bearingDeg)
+    val dist = Geo.formatDistance(s.distanceM)
+    val head = when (s.type) {
+        StepType.DEPART -> tr("حرکت به سمت $dir", "انطلق باتجاه $dir", "Head $dir")
+        StepType.CONTINUE -> tr("مستقیم ادامه دهید", "تابع مباشرةً", "Continue straight")
+        StepType.SLIGHT_LEFT -> tr("کمی به چپ", "انعطف قليلًا يسارًا", "Bear left")
+        StepType.LEFT -> tr("به چپ بپیچید", "انعطف يسارًا", "Turn left")
+        StepType.SHARP_LEFT -> tr("تند به چپ بپیچید", "انعطف بحدة يسارًا", "Sharp left")
+        StepType.SLIGHT_RIGHT -> tr("کمی به راست", "انعطف قليلًا يمينًا", "Bear right")
+        StepType.RIGHT -> tr("به راست بپیچید", "انعطف يمينًا", "Turn right")
+        StepType.SHARP_RIGHT -> tr("تند به راست بپیچید", "انعطف بحدة يمينًا", "Sharp right")
+        StepType.U_TURN -> tr("دور بزنید", "استدر للخلف", "Make a U-turn")
+        StepType.ENTER_CORRIDOR -> tr("وارد مسیر پیاده‌روی اربعین شوید", "ادخل طريق مشاية الأربعين", "Join the Arbaeen walking route")
+        StepType.ARRIVE -> return tr("به مقصد رسیدید", "وصلت إلى الوجهة", "You have arrived")
+    }
+    return head + tr("، سپس $dist", "، ثم $dist", ", then $dist") + (if (s.corridor) tr(" (مسیر اربعین)", " (طريق الأربعين)", " (Arbaeen route)") else "")
+}
+
+private fun stepArrow(t: StepType) = when (t) {
+    StepType.LEFT, StepType.SHARP_LEFT -> "↰"; StepType.SLIGHT_LEFT -> "↖"
+    StepType.RIGHT, StepType.SHARP_RIGHT -> "↱"; StepType.SLIGHT_RIGHT -> "↗"
+    StepType.U_TURN -> "↶"; StepType.ARRIVE -> "◎"; StepType.ENTER_CORRIDOR -> "⇡"; else -> "↑"
+}
+
+private fun kindLabel(app: AshganApplication, kind: String) = when (kind) {
+    "holy" -> tr("زیارتی", "مزار", "Shrine"); "mawkib" -> tr("موکب", "موكب", "Mawkib"); "sos" -> "SOS"
+    "caravan" -> tr("کاروان", "القافلة", "Caravan"); "pin" -> tr("نقطه", "نقطة", "Point")
+    "city" -> tr("شهر", "مدينة", "City"); "town" -> tr("شهرک", "بلدة", "Town"); "village" -> tr("روستا", "قرية", "Village")
+    "street" -> tr("خیابان", "شارع", "Street"); "suburb", "hood" -> tr("محله", "حي", "District")
+    "religious" -> tr("مذهبی", "ديني", "Religious")
+    else -> app.content.categoryLabel(kind)
 }
 
 @SuppressLint("MissingPermission")
@@ -174,59 +231,169 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val perf = LocalPerf.current
+    val reduce = LocalReduceMotion.current
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var selection by remember { mutableStateOf<MapSelection?>(null) }
     var filter by remember { mutableStateOf(route.category) }
     var locationOn by remember { mutableStateOf(false) }
-    var outside by remember { mutableStateOf(false) }
+    var gps by remember { mutableStateOf(GpsState.NONE) }
     var styleError by remember { mutableStateOf<String?>(null) }
     val saved by app.settings.saved.collectAsState()
     val mawkibs by app.mesh.mawkibs.collectAsState(initial = emptyList())
     val sosRows by app.mesh.sos.collectAsState(initial = emptyList())
+    val showCorridors by app.settings.flag(Keys.LAYER_CORRIDORS, true).collectAsState()
+    val showServices by app.settings.flag(Keys.LAYER_SERVICES, true).collectAsState()
+    val showMawkibs by app.settings.flag(Keys.LAYER_MAWKIBS, true).collectAsState()
+    // search
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SearchIndex.Hit>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var pickList by remember { mutableStateOf<Pair<String, List<MapSelection>>?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
     // routing
     var routeTarget by remember { mutableStateOf(if (route.routeTo && route.lat != null && route.lon != null) PickedPoint(route.lat, route.lon) else null) }
-    var routeLabel by remember { mutableStateOf(route.label ?: "مقصد") }
+    var routeLabel by remember { mutableStateOf(route.label ?: tr("مقصد", "الوجهة", "Destination")) }
     var routeStart by remember { mutableStateOf(if (route.fromLat != null && route.fromLon != null) PickedPoint(route.fromLat, route.fromLon) else null) }
     var routeStartIsMe by remember { mutableStateOf(false) }
     var routeResult by remember { mutableStateOf<RouteOutcome?>(null) }
     var routing by remember { mutableStateOf(false) }
+    var stepsOpen by remember { mutableStateOf(false) }
+    var follow by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<NavProgress?>(null) }
 
     val mapView = rememberOfflineMapView()
 
-    fun myLocationInside(): PickedPoint? = LocationHelper.lastKnown(context)?.let { if (MapArea.contains(it.latitude, it.longitude)) PickedPoint(it.latitude, it.longitude) else null }
+    fun myLocationInside(): PickedPoint? = (map?.locationComponent?.takeIf { it.isLocationComponentActivated }?.lastKnownLocation ?: LocationHelper.lastKnown(context))
+        ?.let { if (MapArea.contains(it.latitude, it.longitude)) PickedPoint(it.latitude, it.longitude) else null }
 
-    fun enableLocation(track: Boolean) {
-        val m = map ?: return
-        val s = style ?: return
-        if (!LocationHelper.hasPermission(context)) return
-        runCatching {
+    /** Reference point for "nearest …": my position inside Iraq, else the map centre. */
+    fun reference(): PickedPoint = myLocationInside() ?: map?.cameraPosition?.target?.let { PickedPoint(it.latitude, it.longitude) }
+        ?: PickedPoint(MapArea.KARBALA_LAT, MapArea.KARBALA_LON)
+
+    fun activateLocation(): Boolean {
+        val m = map ?: return false
+        val s = style ?: return false
+        if (!LocationHelper.hasPermission(context)) return false
+        return runCatching {
             val lc = m.locationComponent
             if (!lc.isLocationComponentActivated) {
-                lc.activateLocationComponent(LocationComponentActivationOptions.builder(context, s).useDefaultLocationEngine(true).build())
+                val opts = LocationComponentOptions.builder(context)
+                    .accuracyAlpha(0.18f).accuracyColor(0xFFC99A43.toInt())
+                    .foregroundTintColor(0xFFE5B65D.toInt()).backgroundTintColor(0xFF080807.toInt())
+                    .bearingTintColor(0xFFE5B65D.toInt())
+                    .pulseEnabled(!perf.lite && !reduce).pulseColor(0xFFC99A43.toInt())
+                    .build()
+                lc.activateLocationComponent(LocationComponentActivationOptions.builder(context, s)
+                    .locationComponentOptions(opts).useDefaultLocationEngine(true).build())
             }
             lc.isLocationComponentEnabled = true
-            lc.renderMode = RenderMode.COMPASS
-            val last = LocationHelper.lastKnown(context)
-            outside = last != null && !MapArea.contains(last.latitude, last.longitude)
-            // Never follow a GPS fix outside the offline area: the map would be empty there.
-            lc.cameraMode = if (track && !outside) CameraMode.TRACKING else CameraMode.NONE
+            lc.renderMode = RenderMode.COMPASS   // heading arrow + accuracy circle
             locationOn = true
+            true
+        }.getOrDefault(false)
+    }
+
+    /** GPS button: inside Iraq → centre on me with accuracy circle and heading; outside → say so, keep the map. */
+    fun locateMe() {
+        if (!activateLocation()) return
+        gps = GpsState.WAITING
+        scope.launch {
+            val lc = map?.locationComponent
+            val loc = lc?.lastKnownLocation?.takeIf { System.currentTimeMillis() - it.time < 120_000 } ?: LocationHelper.current(context, 15000) ?: lc?.lastKnownLocation
+            if (loc == null) { gps = GpsState.NO_FIX; return@launch }
+            when (IraqArea.classify(loc.latitude, loc.longitude, loc.accuracy.toDouble())) {
+                IraqArea.Where.OUTSIDE -> { gps = GpsState.OUTSIDE; runCatching { lc?.cameraMode = CameraMode.NONE } }
+                IraqArea.Where.NEAR_BORDER -> gps = GpsState.NEAR_BORDER
+                IraqArea.Where.INSIDE -> gps = GpsState.INSIDE
+            }
+            if (gps != GpsState.OUTSIDE) {
+                runCatching { lc?.forceLocationUpdate(loc) }
+                runCatching { lc?.cameraMode = CameraMode.TRACKING; lc?.zoomWhileTracking(16.5, if (reduce) 0 else 900) }
+                    .onFailure { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16.5)) }
+            }
         }
     }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res.values.any { it }) enableLocation(true)
+        if (res.values.any { it }) locateMe()
     }
 
-    fun computeRoute() {
+    fun computeRoute(fromMeForce: Boolean = false) {
         val t = routeTarget ?: return
-        val start = routeStart ?: myLocationInside()?.also { routeStartIsMe = true }
-        if (start == null) { routeResult = RouteOutcome.Failed("نقطهٔ شروع را انتخاب کنید: روی نقشه انگشت را نگه دارید (لمس طولانی)."); return }
+        val start = (if (fromMeForce) null else routeStart) ?: myLocationInside()?.also { routeStartIsMe = true; routeStart = null }
+        if (start == null) {
+            routeResult = RouteOutcome.Failed(tr("نقطهٔ شروع را انتخاب کنید: روی نقشه انگشت را نگه دارید (لمس طولانی). موقعیت GPS شما داخل عراق نیست یا هنوز پیدا نشده.",
+                "اختر نقطة البداية: اضغط مطولًا على الخريطة. موقعك ليس داخل العراق أو لم يُحدَّد بعد.",
+                "Choose a start point: long-press the map. Your GPS position is not inside Iraq or not found yet."))
+            return
+        }
         routing = true
         scope.launch {
             routeResult = app.routing.route(start.lat, start.lon, t.lat, t.lon)
             routing = false
+        }
+    }
+
+    fun routeTo(sel: MapSelection) {
+        routeTarget = PickedPoint(sel.lat, sel.lon); routeLabel = sel.name; routeResult = null; follow = false; progress = null
+        selection = null; computeRoute()
+    }
+
+    fun select(sel: MapSelection, zoom: Double = 16.0) {
+        selection = sel; searchOpen = false; pickList = null
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(sel.lat, sel.lon), zoom), if (reduce) 1 else 900)
+    }
+
+    fun sourceNote(kind: String) = when (kind) {
+        "holy" -> tr("مختصات تعیین‌شده توسط تیم پروژه / OSM", "إحداثيات من فريق المشروع / OSM", "Coordinates from the project team / OSM")
+        "mawkib" -> tr("ثبت‌شده توسط کاربر، تأییدنشده", "سجّله مستخدم، غير موثَّق", "Registered by a user, unverified")
+        "sos" -> tr("درخواست کمک از شبکهٔ آفلاین", "طلب مساعدة من الشبكة دون إنترنت", "Help request from the offline network")
+        "caravan" -> tr("آخرین موقعیتی که این همسفر در کاروان فرستاده", "آخر موقع أرسله هذا الرفيق في القافلة", "Last position this member shared in the caravan")
+        "pin" -> tr("نقطه‌ای که روی نقشه انتخاب کردید", "نقطة اخترتها على الخريطة", "A point you picked on the map")
+        else -> tr("دادهٔ OpenStreetMap — روی زمین تأیید نشده", "بيانات OpenStreetMap — غير موثَّقة ميدانيًا", "OpenStreetMap data — not verified on the ground")
+    }
+
+    fun nearestService(cats: Set<String>, label: String) {
+        val r = reference()
+        val best = app.content.servicePoints.asSequence().filter { it.category in cats }
+            .minByOrNull { Geo.distanceM(r.lat, r.lon, it.lat, it.lon) }
+        if (best == null) { info = tr("موردی پیدا نشد.", "لم يُعثر على شيء.", "Nothing found."); return }
+        val sel = MapSelection(best.id, best.name.ifBlank { label }, best.category, best.lat, best.lon, sourceNote(best.category))
+        select(sel); routeTo(sel)
+    }
+
+    fun quick(id: String) {
+        val holy = app.content.holyPlaces.firstOrNull { it.id == id }
+        if (holy != null) { val sel = MapSelection(holy.id, holy.nameFa, "holy", holy.lat, holy.lon, sourceNote("holy")); select(sel); routeTo(sel); return }
+        when (id) {
+            "water" -> nearestService(setOf("water"), tr("آب", "ماء", "Water"))
+            "medical" -> nearestService(setOf("medical"), tr("درمانگاه", "مستوصف", "Clinic"))
+            "mawkib" -> {
+                val r = reference()
+                val best = mawkibs.filter { !it.deleted }.minByOrNull { Geo.distanceM(r.lat, r.lon, it.lat, it.lon) }
+                if (best == null) info = tr("هنوز موکبی از شبکهٔ آفلاین دریافت نشده است. موکب‌ها را صاحبانشان ثبت می‌کنند و با نزدیک شدن به آن‌ها می‌رسند.",
+                    "لم يصل أي موكب عبر الشبكة بعد. يسجّل أصحاب المواكب مواكبهم وتصل عند الاقتراب منها.",
+                    "No mawkib has arrived over the offline network yet. Owners register them; they arrive as you get near.")
+                else { val sel = MapSelection(best.id, best.name, "mawkib", best.lat, best.lon, sourceNote("mawkib")); select(sel); routeTo(sel) }
+            }
+            "caravan" -> scope.launch {
+                val list = app.caravan.memberLocations().map {
+                    MapSelection("cv-" + it.key, it.name + " • " + it.caravanName, "caravan", it.lat, it.lon, sourceNote("caravan"))
+                }
+                if (list.isEmpty()) info = tr("هنوز هیچ همسفری موقعیتش را در کاروان نفرستاده. در صفحهٔ کاروان «ارسال موقعیت من» را بزنید.",
+                    "لم يشارك أي رفيق موقعه في القافلة بعد. اضغط «أرسل موقعي» في صفحة القافلة.",
+                    "No member has shared a position in the caravan yet. Tap \"Share my location\" on the caravan page.")
+                else pickList = tr("اعضای کاروان", "أفراد القافلة", "Caravan members") to list
+            }
+            "sos" -> {
+                val open = SosRepo.cards(sosRows, System.currentTimeMillis()).filter { !it.view.isClosed && it.view.lat != null && it.view.lon != null }
+                if (open.isEmpty()) info = tr("درخواست کمک فعالی با موقعیت وجود ندارد.", "لا توجد طلبات مساعدة نشطة بموقع.", "No active help request with a location.")
+                else pickList = tr("درخواست‌های کمک فعال", "طلبات المساعدة النشطة", "Active help requests") to open.map {
+                    MapSelection(it.view.sosId, tr("کمک: ", "مساعدة: ", "Help: ") + it.view.requesterName, "sos", it.view.lat!!, it.view.lon!!, sourceNote("sos"))
+                }
+            }
         }
     }
 
@@ -240,21 +407,27 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                 focus != null -> LatLng(focus.lat, focus.lon)
                 else -> LatLng(MapArea.KARBALA_LAT, MapArea.KARBALA_LON)
             }
-            m.cameraPosition = CameraPosition.Builder().target(target).zoom(if (route.lat != null || focus != null) 16.0 else 14.6).build()
+            m.cameraPosition = CameraPosition.Builder().target(target).zoom(if (route.lat != null || focus != null) 16.0 else 13.8).build()
             val json = runCatching { Bootstrap.styleFile(context).readText() }.getOrNull()
-            if (json == null) { styleError = "سبک نقشه پیدا نشد"; return@getMapAsync }
+                ?: runCatching { Bootstrap.renderStyle(context.assets.open(Bootstrap.STYLE_ASSET).bufferedReader().use { it.readText() }, Bootstrap.mbtilesFile(context).absolutePath) }.getOrNull()
+            if (json == null) { styleError = tr("سبک نقشه پیدا نشد", "لم يُعثر على نمط الخريطة", "Map style not found"); return@getMapAsync }
             m.setStyle(Style.Builder().fromJson(json)) { s ->
                 s.addImage("holy-icon", bitmapFromRes(context, R.drawable.ic3d_mosque, 96))
                 s.addImage("mawkib-icon", bitmapFromRes(context, R.drawable.ic3d_tent, 84, 0xFF4F9B70.toInt()))
                 s.addImage("sos-icon", bitmapFromRes(context, R.drawable.ic3d_police_car_light, 84, 0xFFD94848.toInt()))
-                s.addSource(GeoJsonSource("svc-src"))
+                s.addImage("caravan-icon", bitmapFromRes(context, R.drawable.ic3d_busts_in_silhouette, 84, 0xFFE5B65D.toInt()))
+                // Service points are clustered: 32k points of all Iraq stay smooth at every zoom.
+                s.addSource(GeoJsonSource("svc-src", GeoJsonOptions().withCluster(true).withClusterMaxZoom(15)
+                    .withClusterRadius(if (perf.lite) 60 else 48)))
                 s.addSource(GeoJsonSource("holy-src", FeatureCollection.fromFeatures(app.content.holyPlaces.map { p ->
                     Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
                         addStringProperty("id", p.id); addStringProperty("name", p.nameFa); addStringProperty("kind", "holy")
+                        addNumberProperty("major", if (p.major) 1 else 0)
                     }
                 })))
                 s.addSource(GeoJsonSource("mawkib-src"))
                 s.addSource(GeoJsonSource("sos-src"))
+                s.addSource(GeoJsonSource("caravan-src"))
                 s.addSource(GeoJsonSource("route-src"))
                 s.addSource(GeoJsonSource("start-src"))
                 val colorExpr = Expression.match(
@@ -262,18 +435,29 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     *categoryColors.flatMap { (k, v) -> listOf(Expression.stop(k, Expression.color(android.graphics.Color.parseColor(v)))) }.toTypedArray(),
                 )
                 s.addLayer(LineLayer("route-casing", "route-src").withProperties(
-                    PropertyFactory.lineColor("#080807"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 5f), Expression.stop(17, 11f))),
+                    PropertyFactory.lineColor("#080807"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, 4f), Expression.stop(17, 11f))),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
                 s.addLayer(LineLayer("route-line", "route-src").withProperties(
-                    PropertyFactory.lineColor("#E5B65D"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 3f), Expression.stop(17, 7f))),
+                    PropertyFactory.lineColor("#E5B65D"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, 2.5f), Expression.stop(17, 7f))),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+                s.addLayer(CircleLayer("svc-cluster", "svc-src").withProperties(
+                    PropertyFactory.circleColor(Expression.step(Expression.get("point_count"), Expression.color(0xCC8C6A2E.toInt()),
+                        Expression.stop(50, Expression.color(0xDDAA8036.toInt())), Expression.stop(500, Expression.color(0xEEC99A43.toInt())))),
+                    PropertyFactory.circleRadius(Expression.step(Expression.get("point_count"), Expression.literal(13f),
+                        Expression.stop(50, 17f), Expression.stop(500, 22f))),
+                    PropertyFactory.circleStrokeColor("#080807"), PropertyFactory.circleStrokeWidth(1.5f),
+                ).withFilter(Expression.has("point_count")).apply { minZoom = 8f })
+                s.addLayer(SymbolLayer("svc-cluster-count", "svc-src").withProperties(
+                    PropertyFactory.textField(Expression.toString(Expression.get("point_count_abbreviated"))), PropertyFactory.textFont(arrayOf("noto_sans_bold")),
+                    PropertyFactory.textSize(11f), PropertyFactory.textColor("#080807"), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true),
+                ).withFilter(Expression.has("point_count")).apply { minZoom = 8f })
                 s.addLayer(
                     CircleLayer("svc-layer", "svc-src").withProperties(
                         PropertyFactory.circleColor(colorExpr),
-                        PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(12, 2.5f), Expression.stop(17, 8f))),
+                        PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(12, 3.5f), Expression.stop(17, 8f))),
                         PropertyFactory.circleStrokeColor("#080807"),
                         PropertyFactory.circleStrokeWidth(1.2f),
-                    ).apply { minZoom = if (perf.lite) 13.5f else 12f }
+                    ).withFilter(Expression.not(Expression.has("point_count"))).apply { minZoom = 8f }
                 )
                 s.addLayer(CircleLayer("start-layer", "start-src").withProperties(
                     PropertyFactory.circleColor("#4F9B70"), PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#F1E9D9"), PropertyFactory.circleStrokeWidth(2f)))
@@ -285,68 +469,105 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     PropertyFactory.textOptional(true),
                 ).apply { minZoom = minZ }
                 s.addLayer(pinLayer("mawkib-layer", "mawkib-src", "mawkib-icon", "#8FD3A8", 11f))
-                s.addLayer(pinLayer("holy-layer", "holy-src", "holy-icon", "#E5B65D", 0f).withProperties(PropertyFactory.iconSize(0.55f), PropertyFactory.textSize(13f)))
+                s.addLayer(pinLayer("caravan-layer", "caravan-src", "caravan-icon", "#E5B65D", 0f))
+                s.addLayer(pinLayer("holy-layer", "holy-src", "holy-icon", "#E5B65D", 0f).withProperties(
+                    PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(5, Expression.product(Expression.literal(0.3f), Expression.sum(Expression.literal(1f), Expression.get("major")))), Expression.stop(13, 0.55f))),
+                    PropertyFactory.textSize(13f)))
                 s.addLayer(pinLayer("sos-layer", "sos-src", "sos-icon", "#FF8A8A", 0f))
                 style = s
-                if (LocationHelper.hasPermission(context)) enableLocation(false)
+                if (LocationHelper.hasPermission(context)) activateLocation()
                 if (routeTarget != null) computeRoute()
             }
             m.addOnMapClickListener { point ->
                 val sp = m.projection.toScreenLocation(point)
-                val hits = m.queryRenderedFeatures(android.graphics.RectF(sp.x - 24, sp.y - 24, sp.x + 24, sp.y + 24), "sos-layer", "holy-layer", "mawkib-layer", "svc-layer")
-                val f = hits.firstOrNull()
+                val box = android.graphics.RectF(sp.x - 28, sp.y - 28, sp.x + 28, sp.y + 28)
+                val cluster = m.queryRenderedFeatures(box, "svc-cluster").firstOrNull()
+                if (cluster != null) {
+                    (cluster.geometry() as? Point)?.let { c -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.latitude(), c.longitude()), m.cameraPosition.zoom + 2.2), 600) }
+                    return@addOnMapClickListener true
+                }
+                val f = m.queryRenderedFeatures(box, "sos-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
                 if (f == null) { selection = null; return@addOnMapClickListener false }
                 val pt = f.geometry() as? Point ?: return@addOnMapClickListener false
                 val kind = f.getStringProperty("kind") ?: ""
-                val name = f.getStringProperty("name").orEmpty().ifBlank { app.content.categoryLabel(kind) + " (بدون نام)" }
-                selection = MapSelection(
-                    f.getStringProperty("id") ?: "", name, kind, pt.latitude(), pt.longitude(),
-                    when (kind) {
-                        "holy" -> "مختصات تعیین‌شده توسط تیم پروژه"
-                        "mawkib" -> "ثبت‌شده توسط کاربر، تأییدنشده"
-                        "sos" -> "درخواست کمک از شبکهٔ آفلاین"
-                        else -> "دادهٔ OpenStreetMap — روی زمین تأیید نشده"
-                    },
-                )
+                val name = f.getStringProperty("name").orEmpty().ifBlank { app.content.categoryLabel(kind) + tr(" (بدون نام)", " (بلا اسم)", " (no name)") }
+                selection = MapSelection(f.getStringProperty("id") ?: "", name, kind, pt.latitude(), pt.longitude(), sourceNote(kind))
                 true
             }
             m.addOnMapLongClickListener { p ->
                 if (routeTarget != null) {
-                    routeStart = PickedPoint(p.latitude, p.longitude); routeStartIsMe = false
+                    routeStart = PickedPoint(p.latitude, p.longitude); routeStartIsMe = false; follow = false
                     computeRoute(); true
-                } else false
+                } else {
+                    selection = MapSelection("pin-" + System.currentTimeMillis(), tr("نقطهٔ انتخابی", "النقطة المختارة", "Dropped pin"), "pin", p.latitude, p.longitude, sourceNote("pin"))
+                    true
+                }
             }
         }
     }
 
-    // Service points are turned into GeoJSON off the main thread, once.
-    LaunchedEffect(style) {
+    // Marker drop-in: pins fall in with a little overshoot when their data appears (off with reduce motion / lite).
+    fun dropIn(s: Style, layerId: String, base: Float) {
+        val layer = s.getLayer(layerId) as? SymbolLayer ?: return
+        if (reduce || perf.lite) return
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520; interpolator = android.view.animation.OvershootInterpolator(2.2f)
+            addUpdateListener { a ->
+                val v = a.animatedValue as Float
+                runCatching { layer.setProperties(PropertyFactory.iconTranslate(arrayOf(0f, -26f * (1f - v.coerceAtMost(1f)))),
+                    PropertyFactory.iconOpacity(v.coerceIn(0f, 1f)), PropertyFactory.textOpacity(v.coerceIn(0f, 1f))) }
+            }
+            start()
+        }
+    }
+
+    LaunchedEffect(style) { style?.let { dropIn(it, "holy-layer", 0.55f) } }
+
+    // Service points (filtered by the chip) are turned into GeoJSON off the main thread.
+    LaunchedEffect(style, filter, showServices) {
         val s = style ?: return@LaunchedEffect
+        val f = filter
         val fc = withContext(Dispatchers.Default) {
-            FeatureCollection.fromFeatures(app.content.servicePoints.map { p ->
+            FeatureCollection.fromFeatures(if (!showServices && f == null) emptyList() else app.content.servicePoints.asSequence().filter { f == null || it.category == f }.map { p ->
                 Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
                     addStringProperty("id", p.id); addStringProperty("name", p.name); addStringProperty("kind", p.category)
                 }
-            })
+            }.toList())
         }
         (s.getSource("svc-src") as? GeoJsonSource)?.setGeoJson(fc)
     }
-    LaunchedEffect(style, mawkibs) {
+    LaunchedEffect(style, mawkibs, showMawkibs) {
         val s = style ?: return@LaunchedEffect
-        (s.getSource("mawkib-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(mawkibs.map { mk ->
-            Feature.fromGeometry(Point.fromLngLat(mk.lon, mk.lat)).apply {
-                addStringProperty("id", mk.id); addStringProperty("name", mk.name); addStringProperty("kind", "mawkib")
-            }
-        }))
+        val blocked = app.settings.blocked.value
+        (s.getSource("mawkib-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(
+            if (!showMawkibs) emptyList() else mawkibs.filter { it.id !in blocked && it.ownerKeyId !in blocked }.map { mk ->
+                Feature.fromGeometry(Point.fromLngLat(mk.lon, mk.lat)).apply {
+                    addStringProperty("id", mk.id); addStringProperty("name", mk.name); addStringProperty("kind", "mawkib")
+                }
+            }))
+        if (mawkibs.isNotEmpty()) dropIn(s, "mawkib-layer", 0.5f)
     }
     LaunchedEffect(style, sosRows) {
         val s = style ?: return@LaunchedEffect
         val open = SosRepo.cards(sosRows, System.currentTimeMillis()).filter { !it.view.isClosed && it.view.lat != null }
         (s.getSource("sos-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(open.map { c ->
             Feature.fromGeometry(Point.fromLngLat(c.view.lon!!, c.view.lat!!)).apply {
-                addStringProperty("id", c.view.sosId); addStringProperty("name", "کمک: " + c.view.requesterName); addStringProperty("kind", "sos")
+                addStringProperty("id", c.view.sosId); addStringProperty("name", tr("کمک: ", "مساعدة: ", "Help: ") + c.view.requesterName); addStringProperty("kind", "sos")
             }
         }))
+        if (open.isNotEmpty()) dropIn(s, "sos-layer", 0.5f)
+    }
+    LaunchedEffect(style, pickList) {
+        val s = style ?: return@LaunchedEffect
+        val list = pickList?.second.orEmpty().filter { it.kind == "caravan" }
+        (s.getSource("caravan-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(list.map { c ->
+            Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).apply { addStringProperty("id", c.id); addStringProperty("name", c.name); addStringProperty("kind", "caravan") }
+        }))
+        if (list.isNotEmpty()) dropIn(s, "caravan-layer", 0.5f)
+    }
+    LaunchedEffect(style, showCorridors) {
+        val s = style ?: return@LaunchedEffect
+        s.layers.filter { it.id.startsWith("arbaeen") }.forEach { it.setProperties(PropertyFactory.visibility(if (showCorridors) Property.VISIBLE else Property.NONE)) }
     }
     LaunchedEffect(style, routeResult, routeStart) {
         val s = style ?: return@LaunchedEffect
@@ -357,16 +578,53 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
         val st = routeStart
         (s.getSource("start-src") as? GeoJsonSource)?.setGeoJson(
             if (st != null) FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(st.lon, st.lat))) else FeatureCollection.fromFeatures(emptyList()))
-        if (r is RouteOutcome.Ok && r.points.size > 1) {
+        if (r is RouteOutcome.Ok && r.points.size > 1 && !follow) {
             val b = LatLngBounds.Builder(); r.points.forEach { b.include(LatLng(it[0], it[1])) }
-            runCatching { map?.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 120, 260, 120, 420)) }
+            runCatching { map?.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 120, 300, 120, 460), if (reduce) 1 else 1000) }
         }
     }
 
-    LaunchedEffect(filter, style) {
-        val s = style ?: return@LaunchedEffect
-        val layer = s.getLayer("svc-layer") as? CircleLayer ?: return@LaunchedEffect
-        layer.setFilter(if (filter == null) Expression.literal(true) else Expression.eq(Expression.get("kind"), filter!!))
+    // Offline search (debounced); the index (~127k names of all Iraq) is loaded on first use.
+    LaunchedEffect(query, searchOpen) {
+        if (!searchOpen) return@LaunchedEffect
+        val q = query.trim()
+        if (q.length < 2) { results = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(220)
+        searching = true
+        val ref = reference()
+        results = withContext(Dispatchers.Default) { runCatching { app.content.searchIndex().search(q, ref.lat, ref.lon, 40) }.getOrDefault(emptyList()) }
+        searching = false
+    }
+    LaunchedEffect(searchOpen) { if (searchOpen) launch(Dispatchers.Default) { runCatching { app.content.searchIndex() } } }
+
+    // Follow me: camera follows with heading; progress along the route; automatic re-route when off the route.
+    LaunchedEffect(follow, routeResult) {
+        val m = map ?: return@LaunchedEffect
+        val lc = m.locationComponent
+        if (!follow) {
+            if (lc.isLocationComponentActivated) runCatching { lc.cameraMode = CameraMode.NONE; lc.renderMode = RenderMode.COMPASS }
+            progress = null
+            return@LaunchedEffect
+        }
+        if (!activateLocation()) { follow = false; return@LaunchedEffect }
+        runCatching { lc.cameraMode = CameraMode.TRACKING_GPS; lc.renderMode = RenderMode.GPS; lc.zoomWhileTracking(17.5, if (reduce) 0 else 800) }
+        var lastReroute = 0L
+        while (follow) {
+            val r = routeResult as? RouteOutcome.Ok
+            val loc = runCatching { lc.lastKnownLocation }.getOrNull()
+            if (r != null && loc != null) {
+                val p = NavProgress.of(r.points, r.steps, loc.latitude, loc.longitude)
+                progress = p
+                if (p.arrived) { follow = false; info = tr("به مقصد رسیدید.", "وصلت إلى الوجهة.", "You have arrived."); break }
+                val now = System.currentTimeMillis()
+                if (p.offRoute && now - lastReroute > 20_000 && MapArea.contains(loc.latitude, loc.longitude)) {
+                    lastReroute = now
+                    routeStart = null; routeStartIsMe = true
+                    routeResult = app.routing.route(loc.latitude, loc.longitude, routeTarget!!.lat, routeTarget!!.lon)
+                }
+            }
+            kotlinx.coroutines.delay(1000)
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Ash.Bg)) {
@@ -374,138 +632,264 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
 
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Ash.Surface.copy(alpha = 0.94f))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Ash.Surface.copy(alpha = 0.95f))
                     .border(1.dp, Ash.Border, RoundedCornerShape(20.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت", tint = Ash.Cream) }
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("بازگشت", "رجوع", "Back"), tint = Ash.Cream) }
                 else Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("نقشهٔ آفلاین کربلا و نجف", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                    Text("بدون اینترنت • مسیریابی پیاده • نقاط OSM و موکب‌ها تأییدنشده‌اند", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                    Text(tr("نقشهٔ آفلاین سراسر عراق", "خريطة العراق كاملة دون إنترنت", "Offline map of all Iraq"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("بدون اینترنت • جست‌وجو و مسیریابی پیاده در همهٔ عراق • نقاط OSM و موکب‌ها تأییدنشده‌اند",
+                        "دون إنترنت • بحث وتوجيه مشياً في كل العراق • نقاط OSM والمواكب غير موثَّقة",
+                        "No internet • search and walking routes across Iraq • OSM points and mawkibs are unverified"),
+                        color = Ash.Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // Search bar
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Ash.Elevated.copy(alpha = 0.97f))
+                    .border(1.dp, Ash.Gold.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .pressable({ searchOpen = true; pickList = null }, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("⌕", color = Ash.GoldLight, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(10.dp))
+                Text(tr("جست‌وجوی مقصد در کل عراق (حرم، خیابان، شهر، آب…)", "ابحث عن وجهة في كل العراق (مرقد، شارع، مدينة، ماء…)", "Search all of Iraq (shrine, street, city, water…)"),
+                    color = Ash.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip("همه", filter == null) { filter = null }
+                FilterChip(tr("همه", "الكل", "All"), filter == null) { filter = null }
                 listOf("water", "medical", "pharmacy", "toilet", "food", "accommodation", "mosque", "police").forEach { k ->
                     FilterChip(app.content.categoryLabel(k), filter == k) { filter = if (filter == k) null else k }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                app.content.holyPlaces.forEach { p ->
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50)).background(Ash.Elevated.copy(alpha = 0.95f)).border(1.dp, Ash.Gold.copy(alpha = 0.6f), RoundedCornerShape(50))
-                            .pressable({ map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.5)) }, RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) { Text(p.nameFa.replace("حرم ", ""), color = Ash.GoldLight, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-                }
+            val gpsMsg = when (gps) {
+                GpsState.OUTSIDE -> tr("شما در عراق نیستید؛ موقعیت شما خارج از محدودهٔ نقشه است", "أنت لست في العراق؛ موقعك خارج نطاق الخريطة", "You are not in Iraq; your position is outside the map area")
+                GpsState.NEAR_BORDER -> tr("شما نزدیک مرز عراق هستید؛ ممکن است موقعیت دقیق نباشد.", "أنت قرب حدود العراق؛ قد لا يكون الموقع دقيقًا.", "You are near the Iraqi border; the position may be off.")
+                GpsState.NO_FIX -> tr("هنوز موقعیت GPS پیدا نشد؛ در فضای باز چند ثانیه صبر کنید و دوباره بزنید.", "لم يُحدَّد الموقع بعد؛ انتظر قليلًا في مكان مفتوح وأعد المحاولة.", "No GPS fix yet; wait a few seconds outdoors and try again.")
+                GpsState.WAITING -> tr("در حال گرفتن موقعیت GPS...", "جارٍ تحديد الموقع...", "Getting your GPS position...")
+                else -> null
             }
-            if (outside) {
-                Spacer(Modifier.height(8.dp))
+            AnimatedVisibility(gpsMsg != null || info != null, enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut()) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface.copy(alpha = 0.96f)).border(1.dp, Ash.Gold, RoundedCornerShape(16.dp)).padding(10.dp),
+                    Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface.copy(alpha = 0.96f))
+                        .border(1.dp, if (gps == GpsState.OUTSIDE) Ash.Red.copy(alpha = 0.8f) else Ash.Gold, RoundedCornerShape(16.dp)).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("شما خارج از محدودهٔ نقشهٔ آفلاین هستید. نقشه فقط کربلا، نجف و مسیر بین آن‌ها را دارد.", color = Ash.Cream,
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(info ?: gpsMsg.orEmpty(), color = Ash.Cream, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
-                    Text("رفتن به کربلا", color = Ash.Bg, style = MaterialTheme.typography.labelLarge,
+                    if (gps == GpsState.OUTSIDE && info == null) Text(tr("کربلا", "كربلاء", "Karbala"), color = Ash.Bg, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(Ash.Gold)
-                            .pressable({ map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(MapArea.KARBALA_LAT, MapArea.KARBALA_LON), 15.0)) }, RoundedCornerShape(50))
+                            .pressable({ gps = GpsState.NONE; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(MapArea.KARBALA_LAT, MapArea.KARBALA_LON), 14.5)) }, RoundedCornerShape(50))
                             .padding(horizontal = 12.dp, vertical = 6.dp))
+                    else Text("✕", color = Ash.Muted, modifier = Modifier.clip(CircleShape).pressable({ info = null; if (gps != GpsState.WAITING) gps = GpsState.NONE }, CircleShape).padding(6.dp))
+                }
+            }
+            // Follow-me banner: next manoeuvre
+            val r0 = routeResult
+            val p0 = progress
+            AnimatedVisibility(follow && r0 is RouteOutcome.Ok && p0 != null, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it }) {
+                if (r0 is RouteOutcome.Ok && p0 != null) {
+                    val st = r0.steps.getOrNull(p0.stepIndex)
+                    Row(
+                        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Gold).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(st?.let { stepArrow(it.type) } ?: "↑", color = Ash.Bg, style = MaterialTheme.typography.headlineMedium)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (p0.offRoute) tr("از مسیر خارج شدید؛ مسیر دوباره محاسبه می‌شود", "خرجت عن المسار؛ يُعاد الحساب", "Off route; recalculating")
+                                else Geo.formatDistance(p0.toNextStepM) + " — " + (st?.let { stepText(it).substringBefore(tr("، سپس", "، ثم", ", then")) } ?: ""),
+                                color = Ash.Bg, style = MaterialTheme.typography.titleSmall)
+                            Text(tr("باقی‌مانده: ", "المتبقي: ", "Remaining: ") + Geo.formatDistance(p0.remainingM) + " • " + walkTimeFa(kotlin.math.ceil(p0.remainingM / 75.0).toInt()),
+                                color = Ash.Bg.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
 
-        if (styleError != null) {
-            Text(styleError!!, color = Ash.Cream, modifier = Modifier.align(Alignment.Center))
-        }
+        if (styleError != null) Text(styleError!!, color = Ash.Cream, modifier = Modifier.align(Alignment.Center))
 
         val sheetUp = selection != null || routeTarget != null
-        // My location
+        val fabPad by androidx.compose.animation.core.animateDpAsState(if (sheetUp) (if (stepsOpen) 420.dp else 250.dp) else 40.dp,
+            if (reduce) androidx.compose.animation.core.tween(0) else androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 300f), label = "fab")
+        // GPS button
         Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (sheetUp) 230.dp else 40.dp)
-                .size(54.dp).clip(CircleShape).background(if (locationOn) Ash.Gold else Ash.Surface).border(1.dp, Ash.Border, CircleShape)
+            Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = fabPad)
+                .size(56.dp).clip(CircleShape).background(if (gps == GpsState.INSIDE || gps == GpsState.NEAR_BORDER) Ash.Gold else Ash.Surface).border(1.dp, Ash.Gold.copy(alpha = 0.6f), CircleShape)
                 .pressable({
-                    if (LocationHelper.hasPermission(context)) {
-                        enableLocation(true)
-                        val last = LocationHelper.lastKnown(context)
-                        if (last != null && MapArea.contains(last.latitude, last.longitude))
-                            map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(last.latitude, last.longitude), 16.0))
-                    } else permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    if (LocationHelper.hasPermission(context)) locateMe()
+                    else permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.LocationOn, "موقعیت من", tint = if (locationOn) Ash.Bg else Ash.GoldLight) }
+        ) {
+            if (gps == GpsState.WAITING && !reduce) {
+                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "gps")
+                val a by t.animateFloat(0.4f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+                Icon(Icons.Filled.LocationOn, tr("موقعیت من", "موقعي", "My location"), tint = Ash.GoldLight, modifier = Modifier.graphicsLayer { alpha = a })
+            } else Icon(Icons.Filled.LocationOn, tr("موقعیت من", "موقعي", "My location"), tint = if (gps == GpsState.INSIDE || gps == GpsState.NEAR_BORDER) Ash.Bg else Ash.GoldLight)
+        }
 
         Text("© OpenStreetMap contributors • VersaTiles", color = Ash.Muted, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp).background(Ash.Bg.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp))
 
+        val sheetEnter = if (reduce) fadeIn(androidx.compose.animation.core.tween(0)) else slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 320f)) { it } + fadeIn()
+        val sheetExit = if (reduce) fadeOut(androidx.compose.animation.core.tween(0)) else slideOutVertically(androidx.compose.animation.core.tween(220)) { it } + fadeOut()
+
         // Route sheet
-        AnimatedVisibility(routeTarget != null && selection == null, modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+        AnimatedVisibility(routeTarget != null && selection == null, modifier = Modifier.align(Alignment.BottomCenter), enter = sheetEnter, exit = sheetExit) {
             Column(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(Ash.Surface)
-                    .border(1.dp, Ash.Gold.copy(alpha = 0.6f), RoundedCornerShape(24.dp)).padding(16.dp)
+                    .border(1.dp, Ash.Gold.copy(alpha = 0.6f), RoundedCornerShape(24.dp)).padding(16.dp).animateContentSize()
             ) {
-                Text("مسیر پیاده تا: $routeLabel", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
+                Text(tr("مسیر پیاده تا: ", "مسار المشي إلى: ", "Walking route to: ") + routeLabel, color = Ash.Cream, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Spacer(Modifier.height(4.dp))
                 when (val r = routeResult) {
-                    null -> Text(if (routing) "در حال محاسبهٔ مسیر..." else "", color = Ash.Muted)
+                    null -> Text(if (routing) tr("در حال محاسبهٔ مسیر...", "جارٍ حساب المسار...", "Calculating the route...") else "", color = Ash.Muted)
                     is RouteOutcome.Ok -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Pill(Geo.formatDistance(r.lengthM))
-                            Pill("حدود " + walkTimeFa(r.walkMinutes) + " پیاده", Ash.Green)
+                            Pill(tr("حدود ", "نحو ", "about ") + walkTimeFa(r.walkMinutes), Ash.Green)
+                            if (r.corridorM > 200) Pill(tr("اربعین: ", "الأربعين: ", "Arbaeen: ") + Geo.formatDistance(r.corridorM), Ash.GoldLight)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text((if (routeStartIsMe) "از موقعیت فعلی شما" else "از نقطهٔ انتخابی روی نقشه") +
-                            " • زمان با سرعت ۴٫۵ کیلومتر در ساعت تخمین زده شده؛ در شلوغی بیشتر طول می‌کشد. مسیر از دادهٔ OSM است و روی زمین تأیید نشده.",
+                        Text((if (routeStartIsMe) tr("از موقعیت فعلی شما", "من موقعك الحالي", "From your current position") else tr("از نقطهٔ انتخابی روی نقشه", "من النقطة المختارة على الخريطة", "From the point picked on the map")) +
+                            tr(" • زمان با ۴٫۵ کیلومتر در ساعت تخمین زده شده؛ در شلوغی بیشتر طول می‌کشد. مسیر از دادهٔ OSM است و روی زمین تأیید نشده.",
+                                " • الوقت مقدَّر بسرعة ٤٫٥ كم/س؛ يطول في الزحام. المسار من بيانات OSM وغير موثَّق ميدانيًا.",
+                                " • Time assumes 4.5 km/h; crowds make it longer. The path comes from OSM data and is not verified on the ground."),
                             color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        AnimatedVisibility(stepsOpen) {
+                            androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(top = 8.dp).fillMaxWidth().height(170.dp)) {
+                                items(r.steps.size) { i ->
+                                    val st = r.steps[i]
+                                    val current = progress?.stepIndex == i && follow
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) Ash.Gold.copy(alpha = 0.18f) else Ash.Surface).padding(vertical = 6.dp, horizontal = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text(stepArrow(st.type), color = Ash.GoldLight, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(28.dp))
+                                        Text(stepText(st), color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                     }
                     is RouteOutcome.Failed -> Text(r.messageFa, color = Ash.GoldLight, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("برای انتخاب نقطهٔ شروع دیگر، روی نقشه انگشت را نگه دارید.", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                if (routeResult !is RouteOutcome.Ok || !routeStartIsMe) Text(tr("برای انتخاب نقطهٔ شروع دیگر، روی نقشه انگشت را نگه دارید.", "لاختيار نقطة بداية أخرى اضغط مطولًا على الخريطة.", "Long-press the map to choose another start point."),
+                    color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(8.dp))
-                GoldButton("بستن مسیر", { routeTarget = null; routeResult = null; routeStart = null }, color = Ash.Elevated, textColor = Ash.Cream)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (routeResult is RouteOutcome.Ok) {
+                        GoldButton(if (follow) tr("توقف همراهی", "إيقاف المتابعة", "Stop following") else tr("همراهی کن (مسیریابی زنده)", "تابعني (توجيه حيّ)", "Follow me (live)"), {
+                            if (follow) follow = false
+                            else if (!LocationHelper.hasPermission(context)) permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            else if (myLocationInside() == null) info = tr("برای همراهی باید داخل عراق و نزدیک مسیر باشید.", "للمتابعة يجب أن تكون داخل العراق وقرب المسار.", "To follow you must be in Iraq, near the route.")
+                            else { if (!routeStartIsMe) computeRoute(fromMeForce = true); follow = true }
+                        })
+                        GoldButton(if (stepsOpen) tr("بستن مراحل", "إخفاء الخطوات", "Hide steps") else tr("مراحل مسیر", "خطوات المسار", "Steps"), { stepsOpen = !stepsOpen }, color = Ash.Elevated, textColor = Ash.Cream)
+                    }
+                    GoldButton(tr("بستن مسیر", "إغلاق المسار", "Close route"), { follow = false; routeTarget = null; routeResult = null; routeStart = null; stepsOpen = false }, color = Ash.Elevated, textColor = Ash.Cream)
+                }
             }
         }
 
-        AnimatedVisibility(
-            selection != null, modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
-        ) {
+        AnimatedVisibility(selection != null, modifier = Modifier.align(Alignment.BottomCenter), enter = sheetEnter, exit = sheetExit) {
             val sel = selection
             if (sel != null) {
                 val isSaved = saved.any { it.id == sel.id }
-                val me = remember(sel) { LocationHelper.lastKnown(context) }
+                val me = remember(sel) { myLocationInside() }
                 Column(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(Ash.Surface)
                         .border(1.dp, Ash.Border, RoundedCornerShape(24.dp)).padding(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(sel.name, color = Ash.Cream, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Pill(when (sel.kind) { "holy" -> "زیارتی"; "mawkib" -> "موکب"; "sos" -> "SOS"; else -> app.content.categoryLabel(sel.kind) },
-                            if (sel.kind == "sos") Ash.Red else if (sel.kind == "mawkib") Ash.Green else Ash.Gold)
+                        Text(sel.name, color = Ash.Cream, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 2)
+                        Pill(kindLabel(app, sel.kind), if (sel.kind == "sos") Ash.Red else if (sel.kind == "mawkib") Ash.Green else Ash.Gold)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(sel.sourceNote, color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
                     if (me != null) {
-                        val d = Geo.distanceM(me.latitude, me.longitude, sel.lat, sel.lon)
-                        Text("فاصلهٔ مستقیم: " + Geo.formatDistance(d) + " به سمت " + Geo.compassFa(Geo.bearingDeg(me.latitude, me.longitude, sel.lat, sel.lon)), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+                        val d = Geo.distanceM(me.lat, me.lon, sel.lat, sel.lon)
+                        Text(tr("فاصلهٔ مستقیم: ", "المسافة المباشرة: ", "Straight-line distance: ") + Geo.formatDistance(d) + tr(" به سمت ", " باتجاه ", " towards ") + Geo.compassFa(Geo.bearingDeg(me.lat, me.lon, sel.lat, sel.lon)),
+                            color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GoldButton("مسیر پیاده", {
-                            routeTarget = PickedPoint(sel.lat, sel.lon); routeLabel = sel.name; routeResult = null
-                            selection = null; computeRoute()
-                        })
-                        if (sel.kind == "mawkib") GoldButton("جزئیات موکب", { nav.go(Route.MawkibDetail(sel.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
-                        if (sel.kind == "sos") GoldButton("جزئیات درخواست", { nav.go(Route.Emergency) }, color = Ash.Elevated, textColor = Ash.Cream)
-                        if (sel.kind != "sos") GoldButton(if (isSaved) "حذف از ذخیره‌ها" else "ذخیره", {
+                        GoldButton(tr("مسیر پیاده", "مسار المشي", "Walking route"), { routeTo(sel) })
+                        if (sel.kind == "mawkib") GoldButton(tr("جزئیات موکب", "تفاصيل الموكب", "Mawkib details"), { nav.go(Route.MawkibDetail(sel.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        if (sel.kind == "sos") GoldButton(tr("جزئیات درخواست", "تفاصيل الطلب", "Request details"), { nav.go(Route.Emergency) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        if (sel.kind != "sos" && sel.kind != "caravan") GoldButton(if (isSaved) tr("حذف از ذخیره‌ها", "إزالة من المحفوظات", "Remove from saved") else tr("ذخیره", "حفظ", "Save"), {
                             app.settings.toggleSaved(SavedPlace(sel.id, sel.name, sel.lat, sel.lon, sel.kind))
                         }, color = Ash.Elevated, textColor = Ash.Cream)
-                        GoldButton("بستن", { selection = null }, color = Ash.Elevated, textColor = Ash.Cream)
+                        GoldButton(tr("بستن", "إغلاق", "Close"), { selection = null }, color = Ash.Elevated, textColor = Ash.Cream)
+                    }
+                }
+            }
+        }
+
+        // Search panel
+        AnimatedVisibility(searchOpen, enter = if (reduce) fadeIn(androidx.compose.animation.core.tween(0)) else fadeIn() + slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 360f)) { -it / 6 },
+            exit = if (reduce) fadeOut(androidx.compose.animation.core.tween(0)) else fadeOut() + slideOutVertically { -it / 6 }) {
+            androidx.activity.compose.BackHandler { searchOpen = false }
+            Column(Modifier.fillMaxSize().background(Ash.Bg.copy(alpha = 0.985f)).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { searchOpen = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("بازگشت", "رجوع", "Back"), tint = Ash.Cream) }
+                    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                    ir.ashganharam.app.ui.components.AshField(query, { query = it.take(80) }, tr("نام مکان، خیابان، شهر، حرم…", "اسم مكان، شارع، مدينة، مرقد…", "Place, street, city, shrine…"),
+                        Modifier.weight(1f).focusRequester(focus), singleLine = true)
+                }
+                Spacer(Modifier.height(10.dp))
+                val list = pickList
+                if (list != null) {
+                    Text(list.first, color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(list.second.size) { i ->
+                            val s = list.second[i]
+                            ResultRow(s.name, kindLabel(app, s.kind), reference(), s.lat, s.lon, Modifier) { select(s) }
+                        }
+                    }
+                } else if (query.trim().length < 2) {
+                    Text(tr("مقصدهای سریع", "وجهات سريعة", "Quick destinations"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    val picks = listOf(
+                        QuickPick("holy-husayn", tr("حرم امام حسین (ع)", "مرقد الإمام الحسين (ع)", "Imam Husayn Shrine"), R.drawable.ic3d_mosque),
+                        QuickPick("holy-abbas", tr("حرم حضرت عباس (ع)", "مرقد أبي الفضل العباس (ع)", "Al-Abbas Shrine"), R.drawable.ic3d_mosque),
+                        QuickPick("holy-bayn", tr("بین‌الحرمین", "بين الحرمين", "Bayn al-Haramayn"), R.drawable.ic3d_mosque),
+                        QuickPick("water", tr("نزدیک‌ترین آب", "أقرب ماء", "Nearest water"), R.drawable.ic3d_world_map),
+                        QuickPick("medical", tr("نزدیک‌ترین درمانگاه", "أقرب مستوصف", "Nearest clinic"), R.drawable.ic3d_police_car_light),
+                        QuickPick("mawkib", tr("نزدیک‌ترین موکب", "أقرب موكب", "Nearest mawkib"), R.drawable.ic3d_tent),
+                        QuickPick("caravan", tr("اعضای کاروان", "أفراد القافلة", "Caravan members"), R.drawable.ic3d_busts_in_silhouette),
+                        QuickPick("sos", tr("SOS فعال", "طلبات SOS النشطة", "Active SOS"), R.drawable.ic3d_police_car_light),
+                    )
+                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(picks.size) { i ->
+                            val q = picks[i]
+                            Row(
+                                Modifier.fillMaxWidth().enterStagger(i).clip(RoundedCornerShape(16.dp)).background(Ash.Surface)
+                                    .border(1.dp, Ash.Border, RoundedCornerShape(16.dp)).pressable({ quick(q.id) }, RoundedCornerShape(16.dp)).padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ir.ashganharam.app.ui.components.Icon3D(q.icon, 30.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Text(q.label, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                } else {
+                    if (searching && results.isEmpty()) Text(tr("در حال جست‌وجو...", "جارٍ البحث...", "Searching..."), color = Ash.Muted)
+                    else if (!searching && results.isEmpty()) Text(tr("نتیجه‌ای پیدا نشد. املای دیگر یا نام عربی را امتحان کنید.", "لا نتائج. جرّب كتابة أخرى.", "No results. Try another spelling or the Arabic name."), color = Ash.Muted)
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(results.size) { i ->
+                            val h = results[i]
+                            ResultRow(h.name, kindLabel(app, h.kind) + (h.altNames.firstOrNull { it != h.name }?.let { " • $it" } ?: ""), reference(), h.lat, h.lon, Modifier) {
+                                select(MapSelection("s-" + (h.lat * 1e5).toLong() + "-" + (h.lon * 1e5).toLong(), h.name, h.kind, h.lat, h.lon, sourceNote(h.kind)),
+                                    if (h.kind in setOf("city")) 12.5 else if (h.kind in setOf("town", "suburb")) 14.0 else 16.5)
+                            }
+                        }
                     }
                 }
             }
@@ -513,9 +897,24 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
     }
 }
 
+@Composable
+private fun ResultRow(title: String, subtitle: String, ref: PickedPoint, lat: Double, lon: Double, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(16.dp))
+            .pressable(onClick, RoundedCornerShape(16.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(subtitle, color = Ash.Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        Text(Geo.formatDistance(Geo.distanceM(ref.lat, ref.lon, lat, lon)), color = Ash.GoldLight, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 fun walkTimeFa(min: Int): String =
-    if (min < 60) Geo.faDigits("$min") + " دقیقه"
-    else Geo.faDigits("${min / 60}") + " ساعت" + (if (min % 60 > 0) " و " + Geo.faDigits("${min % 60}") + " دقیقه" else "")
+    if (min < 60) Geo.faDigits("$min") + tr(" دقیقه", " دقيقة", " min")
+    else Geo.faDigits("${min / 60}") + tr(" ساعت", " ساعة", " h") + (if (min % 60 > 0) tr(" و ", " و ", " ") + Geo.faDigits("${min % 60}") + tr(" دقیقه", " دقيقة", " min") else "")
 
 /** Choose a point: move the map under the centre pin, or use the current GPS fix. */
 @SuppressLint("MissingPermission")
@@ -554,7 +953,7 @@ fun MapPickScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                 else {
                     val l = LocationHelper.lastKnown(context)
                     if (l == null) note = "هنوز موقعیتی از GPS نداریم؛ چند ثانیه در فضای باز صبر کنید و دوباره بزنید."
-                    else if (!MapArea.contains(l.latitude, l.longitude)) note = "موقعیت فعلی شما خارج از محدودهٔ نقشه (کربلا و نجف) است."
+                    else if (!MapArea.contains(l.latitude, l.longitude)) note = "شما در عراق نیستید؛ موقعیت شما خارج از محدودهٔ نقشه است."
                     else map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.latitude, l.longitude), 17.0))
                 }
             }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)

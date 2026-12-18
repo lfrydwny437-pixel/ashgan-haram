@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -48,7 +50,9 @@ fun BottomBar(current: Route, onSelect: (Route) -> Unit, modifier: Modifier = Mo
         Tab(Route.Quran, "قرآن", Icons.Filled.Star),
         Tab(Route.Profile, "پروفایل", Icons.Filled.Person),
     )
-    Row(
+    val reduce = LocalReduceMotion.current
+    val selectedIndex = tabs.indexOfFirst { it.route == current }.coerceAtLeast(0)
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Ash.Surface)
@@ -56,24 +60,32 @@ fun BottomBar(current: Route, onSelect: (Route) -> Unit, modifier: Modifier = Mo
             .navigationBarsPadding()
             .height(76.dp)
             .padding(horizontal = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        tabs.forEach { t ->
-            val selected = t.route == current
-            val reduce = LocalReduceMotion.current
-            val bgAlpha by animateFloatAsState(if (selected) 1f else 0f, label = "tabbg")
-            val tint by animateColorAsState(if (selected) Ash.GoldLight else Ash.Muted, label = "tint")
-            Column(
-                Modifier.weight(1f).pressable({ onSelect(t.route) }, RoundedCornerShape(18.dp)).padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.size(48.dp, 32.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(48.dp, 32.dp).graphicsLayer { alpha = bgAlpha; if (!reduce) { scaleX = 0.6f + 0.4f * bgAlpha } }
-                        .clip(CircleShape).background(Ash.Gold.copy(alpha = 0.22f)))
-                    Icon(t.icon, contentDescription = t.label, tint = tint)
+        val tabW = maxWidth / tabs.size
+        // One gold pill that slides (spring) to the selected tab and stretches a little while moving.
+        val x by androidx.compose.animation.core.animateDpAsState(tabW * selectedIndex,
+            if (reduce) androidx.compose.animation.core.tween(0) else androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 420f), label = "pill")
+        val target = tabW * selectedIndex
+        val stretch = if (reduce) 0f else ((x - target).value / tabW.value).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+        Box(
+            Modifier.align(Alignment.TopStart).padding(top = 10.dp).offset(x = x + (tabW - 52.dp) / 2)
+                .size(52.dp, 32.dp).graphicsLayer { scaleX = 1f + 0.5f * stretch }
+                .clip(CircleShape).background(Ash.Gold.copy(alpha = 0.24f))
+        )
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEachIndexed { i, t ->
+                val selected = i == selectedIndex
+                val tint by animateColorAsState(if (selected) Ash.GoldLight else Ash.Muted, label = "tint")
+                val lift by animateFloatAsState(if (selected && !reduce) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f), label = "lift")
+                Column(
+                    Modifier.weight(1f).pressable({ onSelect(t.route) }, RoundedCornerShape(18.dp)).padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(48.dp, 32.dp), contentAlignment = Alignment.Center) {
+                        Icon(t.icon, contentDescription = t.label, tint = tint, modifier = Modifier.graphicsLayer { val sc = 1f + 0.12f * lift; scaleX = sc; scaleY = sc; translationY = -2f * lift })
+                    }
+                    Text(t.label, color = tint, style = MaterialTheme.typography.labelMedium)
                 }
-                Text(t.label, color = tint, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

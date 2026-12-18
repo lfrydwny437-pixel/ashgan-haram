@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +66,8 @@ import ir.ashganharam.app.ui.components.InfoBanner
 import ir.ashganharam.app.ui.components.Pill
 import ir.ashganharam.app.ui.components.ScreenScaffold
 import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.components.sharedContainer
+import ir.ashganharam.app.ui.components.enterStagger
 import ir.ashganharam.app.ui.theme.Ash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,7 +100,7 @@ fun MawkibsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
             if (sorted.isEmpty()) item(key = "empty") {
                 EmptyState(R.drawable.ic3d_tent, "هنوز موکبی دریافت نشده", "وقتی صاحبان موکب‌ها ثبت کنند و شبکهٔ آفلاین روشن باشد، موکب‌های اطراف اینجا و روی نقشه نمایش داده می‌شوند.")
             }
-            items(sorted, key = { it.id }) { m -> MawkibRow(m, me?.latitude, me?.longitude) { nav.go(Route.MawkibDetail(m.id)) } }
+            itemsIndexed(sorted, key = { _, it -> it.id }) { i, m -> Box(Modifier.animateItem().enterStagger(i)) { MawkibRow(m, me?.latitude, me?.longitude) { nav.go(Route.MawkibDetail(m.id)) } } }
             item(key = "osm") {
                 InfoBanner("نقاط غذا، آب و استراحتِ OpenStreetMap هم در بخش خدمات هستند.")
             }
@@ -109,7 +112,7 @@ fun MawkibsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
 private fun MawkibRow(m: MawkibEntity, lat: Double?, lon: Double?, onClick: () -> Unit) {
     val photo = remember(m.photoB64) { ImageUtils.fromB64(m.photoB64) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Ash.Surface).border(1.dp, if (m.isMine) Ash.Gold.copy(alpha = 0.6f) else Ash.Border, RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().sharedContainer("mawkib-" + m.id).clip(RoundedCornerShape(20.dp)).background(Ash.Surface).border(1.dp, if (m.isMine) Ash.Gold.copy(alpha = 0.6f) else Ash.Border, RoundedCornerShape(20.dp))
             .pressable(onClick, RoundedCornerShape(20.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -130,7 +133,7 @@ fun MawkibDetailScreen(app: AshganApplication, id: String, nav: Navigator, onBac
     val list by app.mesh.mawkibs.collectAsState(initial = emptyList())
     val m = list.firstOrNull { it.id == id }
     val photo = remember(m?.photoB64) { ImageUtils.fromB64(m?.photoB64) }
-    ScreenScaffold(m?.name ?: "موکب", onBack) {
+    ScreenScaffold(m?.name ?: "موکب", onBack, Modifier.sharedContainer("mawkib-$id")) {
         if (m == null) { EmptyState(R.drawable.ic3d_tent, "این موکب دیگر در دسترس نیست", "ممکن است صاحب آن حذفش کرده باشد."); return@ScreenScaffold }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (photo != null) Image(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(22.dp)))
