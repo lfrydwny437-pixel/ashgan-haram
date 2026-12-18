@@ -109,6 +109,8 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                 else -> {
                     val r = app.pendingIntentRoute.orEmpty(); app.pendingIntentRoute = null
                     if (r.startsWith("caravan:")) nav.go(ir.ashganharam.app.ui.Route.CaravanChat(r.removePrefix("caravan:")))
+                    else if (r.startsWith("dm:")) nav.go(ir.ashganharam.app.ui.Route.PrivateChat(r.removePrefix("dm:")))
+                    else if (r == "lostfound") nav.go(ir.ashganharam.app.ui.Route.LostFound)
                 }
             }
             delay(400)

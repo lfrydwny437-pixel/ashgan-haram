@@ -200,10 +200,13 @@ fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon3D(R.drawable.ic3d_bust_in_silhouette, 32.dp)
+                        if (p.key != null) Avatar(p.avatar, p.displayName.ifBlank { tr("ز", "ز", "P") }, 32.dp) else Icon3D(R.drawable.ic3d_bust_in_silhouette, 32.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(tr("زائر ", "زائر ", "Pilgrim ") + p.name.removePrefix("AH1-").take(4), color = Ash.Cream, modifier = Modifier.weight(1f))
-                        Text(if (p.connected) tr("متصل", "متصل", "Connected") else tr("پیدا شد", "عُثر عليه", "Found"), color = if (p.connected) Ash.Green else Ash.Gold, style = MaterialTheme.typography.labelLarge)
+                        Column(Modifier.weight(1f)) {
+                            Text(if (p.displayName.isNotBlank()) p.displayName + " • " + p.name.removePrefix("AH1-").take(4) else tr("زائر ", "زائر ", "Pilgrim ") + p.name.removePrefix("AH1-").take(4), color = Ash.Cream)
+                            Text(if (p.connected) tr("متصل", "متصل", "Connected") else tr("پیدا شد", "عُثر عليه", "Found"), color = if (p.connected) Ash.Green else Ash.Gold, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (p.key != null && p.connected && p.key !in app.settings.blocked.value) PrivateMessageButton(nav, p.key)
                     }
                 }
             }
@@ -213,7 +216,7 @@ fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
 }
 
 @Composable
-fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Unit = {}) {
+fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Unit = {}, nav: Navigator? = null) {
     val state by app.mesh.state.collectAsState()
     val messages by app.mesh.chat.collectAsState(initial = emptyList())
     var text by remember { mutableStateOf("") }
@@ -238,13 +241,28 @@ fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Uni
                     }
                     Text("‹", color = Ash.Muted)
                 }
+                if (nav != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Gold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                            .pressable({ nav.go(Route.PrivateChats) }, RoundedCornerShape(18.dp)).padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon3D(R.drawable.ic3d_locked_with_key, 32.dp); Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("پیام‌های خصوصی (دونفره، رمزنگاری‌شده)", "الرسائل الخاصة (ثنائية، مشفّرة)", "Private messages (one-to-one, encrypted)"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                            Text(tr("متن، عکس و صدا؛ فقط شما و طرف مقابل", "نص وصورة وصوت؛ لك وللطرف الآخر فقط", "Text, photo and voice; only you and the other person"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text("‹", color = Ash.Muted)
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 InfoBanner(tr("کانال عمومی نزدیک: پیام‌ها رمزنگاری نشده‌اند و هر کسی در نزدیکی که برنامه را دارد می‌تواند آن‌ها را ببیند. اطلاعات خصوصی ننویسید. پیام‌ها ۶ ساعت نگه داشته و حداکثر ۴ بار دست‌به‌دست می‌شوند؛ عکس و صدا فقط تا ۲ گوشی آن‌طرف‌تر می‌رسند. برای عکس و صدای خصوصی از کاروان استفاده کنید.", "قناة عامة قريبة: الرسائل غير مشفّرة ويمكن لأي شخص قريب لديه التطبيق رؤيتها. لا تكتب معلومات خاصة. تُحفَظ الرسائل ٦ ساعات وتنتقل ٤ مرات كحد أقصى؛ والصور والصوت تصل حتى هاتفين فقط. للصور والصوت الخاصة استخدم القافلة.", "Public nearby channel: messages are not encrypted and anyone nearby with the app can read them. Do not write private information. Messages are kept 6 hours and hop at most 4 times; photos and voice reach at most 2 phones away. Use a caravan for private photos and voice."))
             }
             if (messages.isEmpty()) item {
                 EmptyState(R.drawable.ic3d_speech_balloon, tr("هنوز پیامی نیست", "لا رسائل بعد", "No messages yet"), tr("اولین پیام را بنویسید. اگر کسی متصل نباشد، پیام در صف می‌ماند و با اتصال گوشی بعدی ارسال می‌شود.", "اكتب أول رسالة. إن لم يكن أحد متصلًا تبقى الرسالة في الطابور وتُرسَل مع اتصال الهاتف التالي.", "Write the first message. If nobody is connected it waits in the queue and goes out with the next phone that connects."))
             }
-            items(messages, key = { it.messageId }) { m -> ChatBubble(m, app) }
+            items(messages, key = { it.messageId }) { m -> ChatBubble(m, app, nav) }
         }
         lastResult?.let { Text(it, color = Ash.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
         fun report(n: Int) {
@@ -260,7 +278,7 @@ fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Uni
 }
 
 @Composable
-private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication) {
+private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication, nav: Navigator? = null) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.isMine) Alignment.Start else Alignment.End) {
         Column(
             Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(if (m.isMine) Ash.Elevated else Ash.Surface)
@@ -270,6 +288,10 @@ private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication) {
                 if (!m.isMine) { Avatar(m.senderAvatar, m.senderName.ifBlank { tr("ز", "ز", "P") }, 24.dp); Spacer(Modifier.width(6.dp)) }
                 Text(if (m.isMine) tr("من", "أنا", "Me") else (if (m.senderName.isNotBlank()) m.senderName + " • " + m.senderLabel.removePrefix(tr("زائر ", "زائر ", "Pilgrim ")) else m.senderLabel),
                     color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
+                if (!m.isMine && nav != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("🔒", modifier = Modifier.clip(CircleShape).pressable({ nav.go(Route.PrivateChat(m.senderKeyId)) }, CircleShape).padding(4.dp))
+                }
             }
             val ref = remember(m.extra) { mediaRefOf(m.extra) }
             if (ref != null) {

@@ -50,21 +50,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Release signing key (optional; only when the owner adds the RELEASE_KEYSTORE_BASE64 secret)
+      - name: Release signing key (optional; used only when the owner adds the RELEASE_KEYSTORE_B64 secret, else the shared debug key)
         env:
-          KS_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          # RELEASE_KEYSTORE_B64 (preferred) or the older name RELEASE_KEYSTORE_BASE64. Never committed; see README "Signing".
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_B64 || secrets.RELEASE_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [ -z "$KS_B64" ]; then echo "No private key configured: preview stays signed with the shared debug key (v1.1 updates in place)."; exit 0; fi
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.keystore"
+          [ -n "$KS_PASS" ] || { echo "::error::RELEASE_KEYSTORE_PASSWORD is missing"; exit 1; }
+          echo "Private release key configured: APKs are signed with it (phones with a debug-key build must uninstall once)."
           echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           echo "RELEASE_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
           [ -n "$KS_ALIAS" ] && echo "RELEASE_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
           [ -n "$KEY_PASS" ] && echo "RELEASE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
 
-      - name: Unit tests (routing, SOS, Iraq area, search, directions, report/block, caravan crypto, mawkib merge, update manifest + ABI choice, device tiers, media chunking/encryption, prayer times)
+      - name: Unit tests (routing, SOS, Iraq area, search, directions, report/block, caravan crypto, mawkib merge, update manifest + ABI choice, device tiers, media chunking/encryption, prayer times, low-power mesh, caravan auto location, private chat crypto, lost & found, phrases, dinar converter)
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest --stacktrace --no-daemon
@@ -89,11 +92,10 @@ jobs:
           for f in ashgan-haram-*.apk; do "$APKSIGNER" verify "$f" || { echo "signature check failed: $f"; exit 1; }; done
           SIZE=$(stat -c%s ashgan-haram-universal.apk)
           SHA=$(sha256sum ashgan-haram-universal.apk | cut -d' ' -f1)
-          VN="1.3.${VERSION_CODE}"
+          VN="1.4.${VERSION_CODE}"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"; echo "sha=$SHA" >> "$GITHUB_OUTPUT"; echo "vn=$VN" >> "$GITHUB_OUTPUT"
-          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/latest"
           SUBJECT=$(git log -1 --pretty=%s | head -c 300)
-          python3 - "$VERSION_CODE" "$VN" "$BASE" "$SIGNER" "$SUBJECT" > update.json <<'PY'
+          cat > make_update.py <<'PY'
           import json, sys, hashlib, os
           vc, vn, base, signer, subject = sys.argv[1:6]
           def sha(f):
@@ -103,14 +105,18 @@ jobs:
               return h.hexdigest()
           apks = [{"abi": a, "url": f"{base}/ashgan-haram-{a}.apk", "sha256": sha(f"ashgan-haram-{a}.apk"),
                    "sizeBytes": os.path.getsize(f"ashgan-haram-{a}.apk")} for a in ["arm64-v8a", "armeabi-v7a"]]
-          log = {"fa": f"نسخهٔ {vn}: پشتیبانی از اندروید ۵ به بالا، عکس و پیام صوتی در گفت‌وگو، اوقات شرعی و قبله‌نما، محل قرار کاروان، حالت گرافیک خودکار. ({subject})",
-                 "ar": f"الإصدار {vn}: دعم أندرويد 5 فما فوق، الصور والرسائل الصوتية في المحادثة، أوقات الصلاة والقبلة، مكان لقاء القافلة، وضع رسومي تلقائي. ({subject})",
-                 "en": f"Version {vn}: Android 5.0+, photos and voice messages in chat, prayer times and Qibla, caravan meeting point, automatic graphics mode. ({subject})"}
+          log = {"fa": f"نسخهٔ {vn}: پیام خصوصی دونفرهٔ رمزنگاری‌شده، تابلوی اشیای گمشده، اشتراک خودکار موقعیت در کاروان، حالت کم‌مصرف شبکه، عبارات عربی و راهنمای دینار.",
+                 "ar": f"الإصدار {vn}: رسائل خاصة مشفّرة، لوحة المفقودات، مشاركة الموقع تلقائيًا في القافلة، وضع توفير الطاقة للشبكة، عبارات عربية ودليل الدينار.",
+                 "en": f"Version {vn}: encrypted private messages, lost & found board, automatic caravan location sharing, low-power network mode, Arabic phrases and a dinar guide."}
           print(json.dumps({"schema": 2, "packageName": "ir.ashganharam.app", "versionCode": int(vc), "versionName": vn, "minSdk": 21,
                             "apkUrl": f"{base}/ashgan-haram-universal.apk", "sha256": sha("ashgan-haram-universal.apk"),
                             "sizeBytes": os.path.getsize("ashgan-haram-universal.apk"), "signerSha256": signer.lower(),
                             "changelogFa": log["fa"], "changelog": log, "apks": apks}, ensure_ascii=False, indent=1))
           PY
+          # update.json for the stable 'latest' release (the in-app updater reads this one) …
+          python3 make_update.py "$VERSION_CODE" "$VN" "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest" "$SIGNER" "$SUBJECT" > update.json
+          # … and the same manifest pointing at the per-version release's own files.
+          mkdir -p ver && python3 make_update.py "$VERSION_CODE" "$VN" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VN}" "$SIGNER" "$SUBJECT" > ver/update.json
           cat update.json
           {
             echo "### APKs (versionCode $VERSION_CODE, signer $SIGNER)"
@@ -165,3 +171,31 @@ jobs:
           gh release upload latest update.json --clobber
           # x86/x86_64 are no longer built; drop old copies (after the new update.json, which no longer lists them).
           for OLD in ashgan-haram-x86.apk ashgan-haram-x86_64.apk; do gh release delete-asset latest "$OLD" -y 2>/dev/null || true; done
+
+      - name: Per-version release (tag v1.4.<versionCode>, normal release, NOT marked Latest; universal APK always attached)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VN="${{ steps.apk.outputs.vn }}"; TAG="v${VN}"
+          # Persian changelog: the current section of CHANGELOG_FA.md (from its first "## " heading to the next one).
+          awk 'BEGIN{n=0} /^## /{n++} n==1{print}' CHANGELOG_FA.md > ver/notes-section.md || true
+          {
+            echo "## عاشقان حرم ${VN}"
+            echo
+            cat ver/notes-section.md | tail -n +2
+            echo
+            echo "**دانلود:** \`ashgan-haram-universal.apk\` برای همهٔ گوشی‌ها • \`arm64-v8a\` بیشتر گوشی‌های جدید • \`armeabi-v7a\` گوشی‌های ۳۲ بیتی قدیمی."
+            echo "اندروید ۵ به بالا • versionCode ${VERSION_CODE} • universal ${{ steps.apk.outputs.size }} بایت • SHA-256 \`${{ steps.apk.outputs.sha }}\`"
+            echo
+            echo "Commit ${GITHUB_SHA} • Run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } > ver/notes.md
+          cp CHANGELOG_FA.md ver/CHANGELOG_FA.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "عاشقان حرم ${VN}" --notes-file ver/notes.md --prerelease=false --latest=false
+          else
+            gh release create "$TAG" --target "${GITHUB_SHA}" --title "عاشقان حرم ${VN}" --notes-file ver/notes.md --latest=false
+          fi
+          gh release upload "$TAG" ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk SHA256SUMS.txt ver/update.json ver/CHANGELOG_FA.md --clobber
+          # Keep the stable 'latest' release flagged as GitHub "Latest" (the per-version release must not take it).
+          gh release edit latest --latest >/dev/null 2>&1 || true
+          echo "Per-version release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"

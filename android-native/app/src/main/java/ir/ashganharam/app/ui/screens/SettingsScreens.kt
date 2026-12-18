@@ -221,6 +221,12 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 Divider()
                 FlagSwitch(app, Keys.NOTIF_MAWKIB, false, tr("موکب‌های تازه در نزدیکی", "مواكب جديدة قريبة", "New mawkibs nearby"), null, R.drawable.ic3d_tent)
                 Divider()
+                FlagSwitch(app, Keys.NOTIF_DM, true, tr("پیام‌های خصوصی", "الرسائل الخاصة", "Private messages"), null, R.drawable.ic3d_locked_with_key) {
+                    if (it && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                Divider()
+                FlagSwitch(app, Keys.NOTIF_LOSTFOUND, false, tr("آگهی‌های تازهٔ گمشده/پیداشده", "إعلانات المفقودات الجديدة", "New lost & found posts"), null, R.drawable.ic3d_magnifying_glass)
+                Divider()
                 FlagSwitch(app, Keys.NOTIF_VIBRATE, true, tr("لرزش", "اهتزاز", "Vibration"), null, null)
                 Divider()
                 FlagSwitch(app, Keys.NOTIF_SOUND, true, tr("صدا", "صوت", "Sound"), null, null)
@@ -239,6 +245,8 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                         MeshForegroundService.start(context)
                     } else MeshForegroundService.stop(context)
                 }
+                Divider()
+                LowPowerRows(app)
                 AnimatedVisibility(bg && !batteryOk) {
                     Column {
                         Divider()
@@ -307,6 +315,14 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
             SettingsGroup(tr("کاروان و اشتراک", "القافلة والمشاركة", "Caravan & sharing"), 7) {
                 SettingsRow(tr("کاروان‌ها", "القوافل", "Caravans"), null, R.drawable.ic3d_busts_in_silhouette) { nav.go(Route.Caravans) }
                 Divider()
+                SettingsRow(tr("پیام‌های خصوصی", "الرسائل الخاصة", "Private messages"), tr("رمزنگاری سرتاسری", "تشفير طرفي", "End-to-end encrypted"), R.drawable.ic3d_locked_with_key) { nav.go(Route.PrivateChats) }
+                Divider()
+                SettingsRow(tr("اشیای گمشده و پیداشده", "المفقودات والموجودات", "Lost & found"), null, R.drawable.ic3d_magnifying_glass) { nav.go(Route.LostFound) }
+                Divider()
+                SettingsRow(tr("عبارات عربی", "عبارات عربية", "Arabic phrases"), null, R.drawable.ic3d_speaking_head) { nav.go(Route.Phrases) }
+                Divider()
+                SettingsRow(tr("دینار عراق و تبدیل", "الدينار والتحويل", "Dinar & converter"), null, R.drawable.ic3d_money_bag) { nav.go(Route.Currency) }
+                Divider()
                 SettingsRow(tr("پیوستن با اسکن QR", "الانضمام بمسح QR", "Join by scanning a QR"), tr("بدون اینترنت", "دون إنترنت", "Works offline"), R.drawable.ic3d_compass) { nav.go(Route.QrScan) }
                 Divider()
                 SettingsRow(tr("فرستادن برنامه به گوشی دیگر", "إرسال التطبيق إلى هاتف آخر", "Send the app to another phone"), tr("گوشی‌به‌گوشی، بدون اینترنت", "من هاتف لهاتف، دون إنترنت", "Phone to phone, no internet"), R.drawable.ic3d_open_hands) { nav.go(Route.ShareApp) }
@@ -349,6 +365,28 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** Low-power mesh: manual switch, automatic below 20 % battery, and the live state (SOS always overrides). */
+@Composable
+private fun LowPowerRows(app: AshganApplication) {
+    val manual by app.settings.flag(Keys.LOW_POWER_MESH, false).collectAsState()
+    val auto by app.settings.flag(Keys.LOW_POWER_AUTO, true).collectAsState()
+    val mode by app.mesh.power.collectAsState()
+    val bat by app.mesh.battery.collectAsState()
+    SettingsSwitch(tr("حالت کم‌مصرف شبکه", "وضع توفير الطاقة للشبكة", "Low-power network mode"),
+        tr("جست‌وجوی گوشی‌های تازه با فاصله؛ اتصال‌های موجود می‌مانند. SOS همیشه با توان کامل.", "البحث عن الهواتف الجديدة على فترات؛ تبقى الاتصالات القائمة. SOS دائمًا بكامل القوة.", "Looks for new phones in bursts; existing connections stay. SOS always at full power."),
+        manual, R.drawable.ic3d_low_battery) { app.settings.setFlag(Keys.LOW_POWER_MESH, it); app.mesh.powerChanged() }
+    Divider()
+    SettingsSwitch(tr("خودکار زیر ۲۰٪ باتری", "تلقائي تحت ٢٠٪ بطارية", "Automatic below 20 % battery"), tr("تا ۲۵٪ باقی می‌ماند؛ هنگام شارژ خاموش", "يبقى حتى ٢٥٪؛ ويتوقف أثناء الشحن", "Stays on until 25 %; off while charging"),
+        auto, R.drawable.ic3d_battery) { app.settings.setFlag(Keys.LOW_POWER_AUTO, it); app.mesh.powerChanged() }
+    val state = when (mode.reason) {
+        ir.ashganharam.app.core.power.MeshPower.Reason.NORMAL -> tr("اکنون: توان کامل", "الآن: بكامل القوة", "Now: full power")
+        ir.ashganharam.app.core.power.MeshPower.Reason.MANUAL -> tr("اکنون: کم‌مصرف (دستی)", "الآن: توفير (يدوي)", "Now: low power (manual)")
+        ir.ashganharam.app.core.power.MeshPower.Reason.BATTERY -> tr("اکنون: کم‌مصرف (باتری کم)", "الآن: توفير (بطارية منخفضة)", "Now: low power (battery low)")
+        ir.ashganharam.app.core.power.MeshPower.Reason.SOS_OVERRIDE -> tr("اکنون: توان کامل به خاطر SOS باز", "الآن: بكامل القوة بسبب SOS مفتوح", "Now: full power because of an open SOS")
+    } + (bat.pct?.let { " • " + tr("باتری ", "البطارية ", "battery ") + Geo.faDigits("$it") + "٪" + if (bat.charging) tr(" (در حال شارژ)", " (يشحن)", " (charging)") else "" } ?: "")
+    Text(state, color = if (mode.lowPower) Ash.Gold else Ash.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 8.dp))
 }
 
 /** Graphics tier: automatic (detected) or a fixed choice; applies at once, no restart. */

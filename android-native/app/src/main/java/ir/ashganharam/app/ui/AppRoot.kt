@@ -79,6 +79,14 @@ sealed interface Route {
     data object QrScan : Route
     data object ShareApp : Route
     data object Prayer : Route
+    // v1.4
+    data object LostFound : Route
+    data class LostFoundDetail(val id: String) : Route
+    data object LostFoundNew : Route
+    data object PrivateChats : Route
+    data class PrivateChat(val peer: String) : Route
+    data object Phrases : Route
+    data object Currency : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -193,7 +201,7 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Profile -> ProfileScreen(app, nav)
         Route.Emergency -> EmergencyScreen(app, nav, back)
         Route.Companions -> CompanionsScreen(app, nav, back)
-        Route.Chat -> ChatScreen(app, back) { nav.go(Route.Caravans) }
+        Route.Chat -> ChatScreen(app, back, { nav.go(Route.Caravans) }, nav)
         Route.Pilgrimage -> PilgrimageScreen(app, nav, back)
         Route.ZiyaratTexts -> ZiyaratTextsScreen(app, back)
         Route.Routes -> RoutesScreen(app, nav, back)
@@ -215,5 +223,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.QrScan -> QrScanScreen(app, nav, back)
         Route.ShareApp -> ShareAppScreen(app, back)
         Route.Prayer -> PrayerScreen(app, back)
+        Route.LostFound -> LostFoundScreen(app, nav, back)
+        is Route.LostFoundDetail -> LostFoundDetailScreen(app, route.id, nav, back)
+        Route.LostFoundNew -> LostFoundNewScreen(app, nav, back)
+        Route.PrivateChats -> PrivateChatsScreen(app, nav, back)
+        is Route.PrivateChat -> PrivateChatScreen(app, route.peer, nav, back)
+        Route.Phrases -> PhrasesScreen(back)
+        Route.Currency -> CurrencyScreen(app, back)
     }
 }

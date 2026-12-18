@@ -391,7 +391,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
             }
             "caravan" -> scope.launch {
                 val list = app.caravan.memberLocations().map {
-                    MapSelection("cv-" + it.key, it.name + " • " + it.caravanName, "caravan", it.lat, it.lon, sourceNote("caravan"))
+                    MapSelection("cv-" + it.key, it.name + " • " + it.caravanName + " • " + agoLabel(it.atMs), "caravan", it.lat, it.lon, sourceNote("caravan"))
                 }
                 if (list.isEmpty()) info = tr("هنوز هیچ همسفری موقعیتش را در کاروان نفرستاده. در صفحهٔ کاروان «ارسال موقعیت من» را بزنید.",
                     "لم يشارك أي رفيق موقعه في القافلة بعد. اضغط «أرسل موقعي» في صفحة القافلة.",
@@ -568,9 +568,19 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
         }))
         if (open.isNotEmpty()) dropIn(s, "sos-layer", 0.5f)
     }
-    LaunchedEffect(style, pickList) {
+    // Caravan members' last shared positions stay on the map (refreshed every 30 s), labelled with "last seen".
+    var memberPins by remember { mutableStateOf<List<MapSelection>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            memberPins = runCatching { app.caravan.memberLocations() }.getOrDefault(emptyList()).map {
+                MapSelection("cv-" + it.key, it.name + " • " + agoLabel(it.atMs), "caravan", it.lat, it.lon, sourceNote("caravan"))
+            }
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    LaunchedEffect(style, pickList, memberPins) {
         val s = style ?: return@LaunchedEffect
-        val list = pickList?.second.orEmpty().filter { it.kind == "caravan" }
+        val list = (pickList?.second.orEmpty().filter { it.kind == "caravan" } + memberPins).distinctBy { it.id }
         (s.getSource("caravan-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(list.map { c ->
             Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).apply { addStringProperty("id", c.id); addStringProperty("name", c.name); addStringProperty("kind", "caravan") }
         }))

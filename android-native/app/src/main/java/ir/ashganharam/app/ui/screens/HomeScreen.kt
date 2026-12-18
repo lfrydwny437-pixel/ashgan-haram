@@ -117,6 +117,10 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             HomeTile(tr("گالری", "المعرض", "Gallery"), R.drawable.ic3d_mosque, Route.Gallery),
             HomeTile(tr("ذخیره‌ها", "المحفوظات", "Saved"), R.drawable.ic3d_star, Route.Saved),
             HomeTile(tr("ضروریات", "المستلزمات", "Essentials"), R.drawable.ic3d_backpack, Route.Essentials),
+            HomeTile(tr("گمشده‌ها", "المفقودات", "Lost items"), R.drawable.ic3d_magnifying_glass, Route.LostFound),
+            HomeTile(tr("عربی سفر", "عبارات", "Arabic"), R.drawable.ic3d_speaking_head, Route.Phrases),
+            HomeTile(tr("پول عراق", "الدينار", "Dinar"), R.drawable.ic3d_money_bag, Route.Currency),
+            HomeTile(tr("پیام خصوصی", "رسائل خاصة", "Private"), R.drawable.ic3d_locked_with_key, Route.PrivateChats),
         )
     }
 
@@ -192,8 +196,8 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
         }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WideTile(tr("موکب‌ها", "المواكب", "Mawkibs"), R.drawable.ic3d_tent, Modifier.weight(1f).enterStagger(10)) { nav.go(Route.Mawkibs) }
-            WideTile(tr("پیام و کاروان", "الرسائل والقافلة", "Messages & caravan"), R.drawable.ic3d_speech_balloon, Modifier.weight(1f).enterStagger(11)) { nav.go(Route.Chat) }
+            WideTile(tr("موکب‌ها", "المواكب", "Mawkibs"), R.drawable.ic3d_tent, Modifier.weight(1f).enterStagger(14)) { nav.go(Route.Mawkibs) }
+            WideTile(tr("پیام و کاروان", "الرسائل والقافلة", "Messages & caravan"), R.drawable.ic3d_speech_balloon, Modifier.weight(1f).enterStagger(14)) { nav.go(Route.Chat) }
         }
         Spacer(Modifier.height(20.dp))
     }

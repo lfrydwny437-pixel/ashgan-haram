@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -201,6 +202,8 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
     }
     var text by remember { mutableStateOf("") }
     var showInfo by remember { mutableStateOf(false) }
+    var locs by remember { mutableStateOf<List<ir.ashganharam.app.mesh.CaravanService.MemberLocation>>(emptyList()) }
+    LaunchedEffect(groupId, rows.size) { locs = app.caravan.memberLocations().filter { it.groupId == groupId } }
     var confirmRemove by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.size) }
@@ -229,6 +232,35 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                             color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                item(key = "autoloc") {
+                    val auto by app.caravan.autoShare.collectAsState()
+                    val lastAuto by app.caravan.lastAuto.collectAsState()
+                    val on = groupId in auto
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+                        if (r.values.any { it }) app.caravan.setAutoShare(groupId, true)
+                    }
+                    AshCard(Modifier.fillMaxWidth().animateContentSize()) {
+                        ir.ashganharam.app.ui.screens.SettingsSwitch(tr("اشتراک خودکار موقعیت من", "مشاركة موقعي تلقائيًا", "Share my position automatically"),
+                            tr("رمزنگاری‌شده، فقط برای اعضای همین کاروان. فاصلهٔ ارسال بر اساس گوشی و باتری: ۳ تا ۳۰ دقیقه.", "مشفّر، لأعضاء هذه القافلة فقط. الفاصل حسب الهاتف والبطارية: من ٣ إلى ٣٠ دقيقة.", "Encrypted, only for this caravan's members. Interval by phone and battery: 3 to 30 minutes."),
+                            on, R.drawable.ic3d_round_pushpin) { v ->
+                            if (v && !ir.ashganharam.app.core.LocationHelper.hasPermission(ctx)) permLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                            else app.caravan.setAutoShare(groupId, v)
+                        }
+                        if (on) Text((lastAuto[groupId]?.let { tr("آخرین ارسال خودکار: ", "آخر إرسال تلقائي: ", "Last automatic share: ") + agoLabel(it) } ?: tr("ارسال اول تا یک دقیقهٔ دیگر...", "أول إرسال خلال دقيقة...", "First share within a minute...")) +
+                            tr(" • با بستن برنامه فقط اگر «کار در پس‌زمینه» روشن باشد ادامه دارد.", " • يستمر بعد إغلاق التطبيق فقط إن كان «العمل في الخلفية» مفعّلًا.", " • Continues with the app closed only if «Run in the background» is on."),
+                            color = Ash.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp))
+                        if (c.isLeader) {
+                            var asked by remember { mutableStateOf(false) }
+                            Spacer(Modifier.height(8.dp))
+                            GoldButton(if (asked) tr("درخواست فرستاده شد ✓", "أُرسل الطلب ✓", "Request sent ✓") else tr("درخواست موقعیت از همهٔ اعضا", "طلب الموقع من جميع الأعضاء", "Ask every member for their position"), {
+                                scope.launch { asked = app.caravan.requestLocations(groupId) }
+                            }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
+                            Text(tr("اعضایی که اشتراک خودکار را روشن کرده‌اند فوراً جواب می‌دهند؛ بقیه یک اعلان می‌بینند و خودشان تصمیم می‌گیرند.", "يجيب فورًا الأعضاء المفعّلون للمشاركة التلقائية؛ ويرى الباقون إشعارًا ويقررون بأنفسهم.", "Members with automatic sharing on answer at once; the others get a notification and decide themselves."),
+                                color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
                 item(key = "mtitle") { Text(tr("اعضا", "الأعضاء", "Members"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium) }
                 items(members.filter { !it.removed }, key = { it.key }) { m ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(16.dp)).padding(12.dp),
@@ -238,7 +270,11 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         Column(Modifier.weight(1f)) {
                             Text(m.name.ifBlank { tr("بی‌نام", "بلا اسم", "No name") } + (if (m.key == me) tr(" (شما)", " (أنت)", " (you)") else "") + (if (m.key == c.leaderKeyId) tr(" • مدیر", " • القائد", " • leader") else ""), color = Ash.Cream)
                             Text(tr("شناسهٔ گوشی ", "معرّف الهاتف ", "Phone ID ") + MeshIdentity.fingerprintOf(m.key).take(4), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            val seen = locs.firstOrNull { it.key == m.key }
+                            if (seen != null && m.key != me) Text(tr("📍 آخرین موقعیت: ", "📍 آخر موقع: ", "📍 Last position: ") + agoLabel(seen.atMs), color = Ash.Gold, style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = seen.lat, lon = seen.lon, routeTo = true, label = seen.name)) }, RoundedCornerShape(8.dp)))
                         }
+                        if (m.key != me && m.key !in app.settings.blocked.value) { PrivateMessageButton(nav, m.key); Spacer(Modifier.width(6.dp)) }
                         if (c.isLeader && m.key != me) {
                             if (confirmRemove == m.key) TextButtonSmall(tr("حذف قطعی", "إزالة نهائية", "Remove for good")) { confirmRemove = null; scope.launch { app.caravan.removeMember(groupId, m.key) } }
                             else TextButtonSmall(tr("حذف", "إزالة", "Remove")) { confirmRemove = m.key }
@@ -296,6 +332,26 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                 Spacer(Modifier.height(8.dp))
                 if (c.status == "removed") InfoBanner(tr("مدیر شما را از این کاروان حذف کرده است؛ پیام‌های جدید را نمی‌توانید بخوانید.", "أزالك القائد من هذه القافلة؛ لا يمكنك قراءة الرسائل الجديدة.", "The leader removed you from this caravan; you cannot read new messages."), Ash.Red)
                 else {
+                    val reqAt = remember(rows, c) { if (c.isLeader) null else app.caravan.pendingRequest(c, rows, System.currentTimeMillis()) }
+                    val auto by app.caravan.autoShare.collectAsState()
+                    androidx.compose.animation.AnimatedVisibility(reqAt != null && groupId !in auto) {
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        var sent by remember { mutableStateOf<String?>(null) }
+                        AshCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), borderColor = Ash.Gold) {
+                            Text(tr("📍 مدیر کاروان موقعیت شما را خواسته است", "📍 طلب قائد القافلة موقعك", "📍 The caravan leader asked for your position"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GoldButton(tr("یک بار بفرست", "أرسل مرة", "Send once"), {
+                                    scope.launch {
+                                        val l = ir.ashganharam.app.core.LocationHelper.current(ctx, 12000)
+                                        sent = if (l != null && app.caravan.shareLocation(groupId, l.latitude, l.longitude)) tr("فرستاده شد ✓", "أُرسل ✓", "Sent ✓") else tr("موقعیت GPS پیدا نشد.", "لم يُحدَّد موقع GPS.", "No GPS fix.")
+                                    }
+                                }, Modifier.weight(1f))
+                                GoldButton(tr("خودکار بفرست", "أرسل تلقائيًا", "Share automatically"), { app.caravan.setAutoShare(groupId, true) }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.GoldLight)
+                            }
+                            sent?.let { Text(it, color = Ash.Muted, style = MaterialTheme.typography.labelSmall) }
+                        }
+                    }
                     val mp = remember(rows) { app.caravan.meetingPoint(rows) }
                     if (mp != null) {
                         val ctx = androidx.compose.ui.platform.LocalContext.current
