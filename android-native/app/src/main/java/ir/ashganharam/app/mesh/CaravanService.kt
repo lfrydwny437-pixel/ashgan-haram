@@ -80,12 +80,29 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val cs = dao.caravansNow().associateBy { it.groupId }
         return dao.caravanLocationRowsNow().mapNotNull { m ->
             val x = m.extra?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@mapNotNull null
-            if (!x.has("lat")) return@mapNotNull null
+            if (!x.has("lat") || x.optString("y") == "mp") return@mapNotNull null
             val c = cs[m.refId] ?: return@mapNotNull null
             MemberLocation(c.groupId, c.name, m.senderKeyId, if (m.isMine) profile.name.ifBlank { tr("من", "أنا", "Me") } else m.senderName.ifBlank { m.senderLabel },
                 x.getDouble("lat"), x.getDouble("lon"), m.createdAtMs)
         }.groupBy { it.groupId + it.key }.map { (_, l) -> l.maxByOrNull { it.atMs }!! }
     }
+
+    data class MeetingPoint(val lat: Double, val lon: Double, val label: String, val setBy: String, val atMs: Long, val mine: Boolean)
+
+    /** Sets the caravan's meeting point ("محل قرار"), encrypted to members; the newest one wins. */
+    suspend fun setMeetingPoint(gid: String, lat: Double, lon: Double, label: String): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (keysOf(c)[c.epoch] == null) return false
+        sendEncrypted(c, JSONObject().put("y", "mp").put("lat", lat).put("lon", lon).put("lb", label.trim().take(80)).put("n", profile.name), TTL_MS)
+        return true
+    }
+
+    /** The newest meeting point of a caravan (from any member), or null. */
+    fun meetingPoint(rows: List<MeshMessageEntity>): MeetingPoint? = rows.mapNotNull { m ->
+        val x = m.extra?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@mapNotNull null
+        if (x.optString("y") != "mp" || !x.has("lat")) return@mapNotNull null
+        MeetingPoint(x.getDouble("lat"), x.getDouble("lon"), x.optString("lb"), if (m.isMine) tr("من", "أنا", "Me") else m.senderName.ifBlank { m.senderLabel }, m.createdAtMs, m.isMine)
+    }.maxByOrNull { it.atMs }
 
     /** SOS to every active caravan of mine, encrypted, with the SAME sosId as the public request (caravan first). */
     suspend fun sendSos(sid: String, text: String, lat: Double?, lon: Double?) {
@@ -220,6 +237,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val extra = JSONObject().put("y", plain.getString("y")).put("dec", true)
         plain.optJSONArray("ids")?.let { extra.put("ids", it) }
         if (plain.has("lat") && plain.has("lon")) extra.put("lat", plain.getDouble("lat")).put("lon", plain.getDouble("lon"))
+        if (plain.has("lb")) extra.put("lb", plain.optString("lb"))
         mesh.publish("caravan-msg", JSONObject().put("gid", c.groupId).put("ep", c.epoch).put("c", b64(ct)), ttl, HOPS,
             recipients = listOf(groupRecipient(c.groupId)), refId = c.groupId, id = id, extra = extra.toString())
     }
@@ -325,8 +343,9 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         }
         dao.setDecrypted(e.messageId, if (y == "t" || y == "s" || media != null) plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString())
         if (media != null) runCatching { mesh.media?.expect(media, gid, ep) }
-        if ((y == "l" || y == "s") && plain.has("lat") && plain.has("lon")) {
+        if ((y == "l" || y == "s" || y == "mp") && plain.has("lat") && plain.has("lon")) {
             val la = plain.optDouble("lat"); val lo = plain.optDouble("lon")
+            if (y == "mp") extra.put("lb", plain.optString("lb").take(80))
             if (la in -90.0..90.0 && lo in -180.0..180.0) { extra.put("lat", la).put("lon", lo); dao.setDecrypted(e.messageId, if (y == "s") plain.optString("t").take(1000) else "", plain.optString("n").take(40), null, extra.toString()) }
         }
         if (y == "s") {
@@ -339,6 +358,8 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             }
         }
         refreshMates()
+        if (y == "mp" && plain.has("lat")) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel },
+            tr("📍 محل قرار کاروان: ", "📍 مكان لقاء القافلة: ", "📍 Caravan meeting point: ") + plain.optString("lb").take(80), gid)
         if (y == "t" || media != null) {
             scheduleAcks(gid)
             val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("📷 عکس ", "📷 صورة ", "📷 Photo ") else tr("🎤 پیام صوتی ", "🎤 رسالة صوتية ", "🎤 Voice message ")) + plain.optString("t")

@@ -258,6 +258,28 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                     }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
                     sent?.let { InfoBanner(it) }
                 }
+                item(key = "meet") {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    var label by remember { mutableStateOf("") }
+                    var res by remember { mutableStateOf<String?>(null) }
+                    AshCard(Modifier.fillMaxWidth()) {
+                        Text(tr("📍 محل قرار کاروان", "📍 مكان لقاء القافلة", "📍 Caravan meeting point"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                        Text(tr("جای فعلی شما (GPS) به‌عنوان محل قرار برای همهٔ اعضا فرستاده می‌شود (رمزنگاری‌شده). اعضا مسیر پیاده تا آن را می‌بینند. اگر گم شدید، همین‌جا بیایید.", "يُرسَل موقعك الحالي (GPS) كمكان لقاء لجميع الأعضاء (مشفّرًا). يرى الأعضاء مسار المشي إليه. إن تاه أحد، فليأتِ إلى هنا.", "Your current position (GPS) is sent to all members as the meeting point (encrypted). Members get a walking route to it. If anyone gets lost, come here."),
+                            color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.height(6.dp))
+                        AshField(label, { label = it.take(80) }, tr("نشانه (مثلاً: عمود ۱۲۰۰، کنار موکب ...)", "علامة (مثلًا: عمود ١٢٠٠، قرب موكب ...)", "Landmark (e.g. pole 1200, next to mawkib ...)"), singleLine = true)
+                        Spacer(Modifier.height(6.dp))
+                        GoldButton(tr("محل قرار را همین‌جا بگذار", "اجعل مكان اللقاء هنا", "Set the meeting point here"), {
+                            scope.launch {
+                                val l = ir.ashganharam.app.core.LocationHelper.current(ctx, 15000)
+                                res = if (l == null) tr("موقعیت GPS پیدا نشد (اجازهٔ موقعیت را بدهید و در فضای باز امتحان کنید).", "لم يُحدَّد موقع GPS (اسمح بالموقع وجرّب في مكان مفتوح).", "No GPS fix (allow location and try outdoors).")
+                                else if (app.caravan.setMeetingPoint(groupId, l.latitude, l.longitude, label)) tr("محل قرار برای اعضا فرستاده شد.", "أُرسل مكان اللقاء إلى الأعضاء.", "Meeting point sent to the members.")
+                                else tr("کلید کاروان هنوز نرسیده است.", "لم يصل مفتاح القافلة بعد.", "The caravan key has not arrived yet.")
+                            }
+                        }, Modifier.fillMaxWidth())
+                        res?.let { Spacer(Modifier.height(6.dp)); InfoBanner(it) }
+                    }
+                }
                 item(key = "sec") {
                     InfoBanner(tr("امنیت: پیام‌ها با AES-256-GCM و کلیدی که فقط اعضا دارند رمز می‌شوند؛ کلید هنگام عضویت با X25519 فقط برای گوشی عضو فرستاده می‌شود. ", "الأمان: تُشفَّر الرسائل بـ AES-256-GCM بمفتاح لا يملكه إلا الأعضاء؛ ويُرسَل المفتاح عند الانضمام بـ X25519 لهاتف العضو فقط. ", "Security: messages are encrypted with AES-256-GCM using a key only members hold; the key is sent to each member's phone with X25519 when they join. ") +
                         tr("گوشی‌های واسطه فقط متن رمزشده، شناسهٔ گروه و زمان را می‌بینند. نام‌ها را خود افراد وارد کرده‌اند.", "الهواتف الوسيطة ترى النص المشفّر ومعرّف المجموعة والوقت فقط. الأسماء أدخلها أصحابها.", "Relaying phones only see ciphertext, the group ID and the time. Names are self-declared."))
@@ -273,7 +295,26 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                 MeshControlCard(app)
                 Spacer(Modifier.height(8.dp))
                 if (c.status == "removed") InfoBanner(tr("مدیر شما را از این کاروان حذف کرده است؛ پیام‌های جدید را نمی‌توانید بخوانید.", "أزالك القائد من هذه القافلة؛ لا يمكنك قراءة الرسائل الجديدة.", "The leader removed you from this caravan; you cannot read new messages."), Ash.Red)
-                else InfoBanner(tr("رمزنگاری سرتاسری. پیام یک بار فرستاده می‌شود، در صف می‌ماند و هر وقت مسیری از طریق گوشی‌های دیگر پیدا شود به اعضا می‌رسد (تا ۲۴ ساعت).", "تشفير طرفي. تُرسَل الرسالة مرة واحدة وتبقى في الطابور وتصل للأعضاء متى وُجد طريق عبر الهواتف الأخرى (حتى ٢٤ ساعة).", "End-to-end encrypted. A message is sent once, waits in the queue and reaches members whenever a path through other phones appears (up to 24 h)."))
+                else {
+                    val mp = remember(rows) { app.caravan.meetingPoint(rows) }
+                    if (mp != null) {
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        val here = remember(mp) { ir.ashganharam.app.core.LocationHelper.lastKnown(ctx) }
+                        AshCard(Modifier.fillMaxWidth()) {
+                            Text(tr("📍 محل قرار کاروان", "📍 مكان لقاء القافلة", "📍 Caravan meeting point"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                            Text(mp.label.ifBlank { tr("بدون توضیح", "دون وصف", "No description") }, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+                            val dist = here?.let { ir.ashganharam.app.core.Geo.distanceM(it.latitude, it.longitude, mp.lat, mp.lon) }
+                            Text(tr("تعیین‌شده توسط ", "حدّده ", "Set by ") + mp.setBy + " • " + timeFa(mp.atMs) +
+                                (dist?.let { " • " + ir.ashganharam.app.core.Geo.faDigits(if (it < 1000) "${it.toInt()}" else String.format(java.util.Locale.US, "%.1f", it / 1000)) + (if (it < 1000) tr(" متر", " م", " m") else tr(" کیلومتر", " كم", " km")) } ?: ""),
+                                color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(6.dp))
+                            GoldButton(tr("مسیر پیاده تا محل قرار", "مسار المشي إلى مكان اللقاء", "Walking route to the meeting point"),
+                                { nav.go(ir.ashganharam.app.ui.Route.MapR(lat = mp.lat, lon = mp.lon, routeTo = true, label = mp.label.ifBlank { tr("محل قرار", "مكان اللقاء", "Meeting point") })) }, Modifier.fillMaxWidth())
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    InfoBanner(tr("رمزنگاری سرتاسری. پیام یک بار فرستاده می‌شود، در صف می‌ماند و هر وقت مسیری از طریق گوشی‌های دیگر پیدا شود به اعضا می‌رسد (تا ۲۴ ساعت).", "تشفير طرفي. تُرسَل الرسالة مرة واحدة وتبقى في الطابور وتصل للأعضاء متى وُجد طريق عبر الهواتف الأخرى (حتى ٢٤ ساعة).", "End-to-end encrypted. A message is sent once, waits in the queue and reaches members whenever a path through other phones appears (up to 24 h)."))
+                }
             }
             if (items.isEmpty()) item(key = "empty") {
                 EmptyState(R.drawable.ic3d_speech_balloon, tr("هنوز پیامی نیست", "لا رسائل بعد", "No messages yet"), tr("اولین پیام کاروان را بنویسید.", "اكتب أول رسالة في القافلة.", "Write the caravan's first message."))

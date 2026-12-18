@@ -112,6 +112,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             HomeTile(tr("همراهان", "الرفاق", "Companions"), R.drawable.ic3d_busts_in_silhouette, Route.Companions),
             HomeTile(tr("قرآن", "القرآن", "Quran"), R.drawable.ic3d_open_book, Route.Quran),
             HomeTile(tr("زیارت‌نامه", "الزيارة", "Ziyarat"), R.drawable.ic3d_prayer_beads, Route.ZiyaratTexts),
+            HomeTile(tr("اوقات شرعی و قبله", "الصلاة والقبلة", "Prayer & Qibla"), R.drawable.ic3d_kaaba, Route.Prayer),
             HomeTile(tr("مسیرها", "المسارات", "Routes"), R.drawable.ic3d_compass, Route.Routes),
             HomeTile(tr("گالری", "المعرض", "Gallery"), R.drawable.ic3d_mosque, Route.Gallery),
             HomeTile(tr("ذخیره‌ها", "المحفوظات", "Saved"), R.drawable.ic3d_star, Route.Saved),

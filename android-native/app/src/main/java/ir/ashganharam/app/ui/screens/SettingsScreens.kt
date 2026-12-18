@@ -258,11 +258,8 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 SettingsSwitch(tr("کاهش حرکت و انیمیشن", "تقليل الحركة", "Reduce motion"), tr("بدون اسلاید خودکار، زوم و جابه‌جایی‌ها", "دون تمرير تلقائي أو تكبير أو انتقالات", "No auto-slide, zoom or transitions"), reduce, R.drawable.ic3d_compass) {
                     app.settings.setReduceMotion(it)
                 }
-                if (LocalPerf.current.lite) {
-                    Divider()
-                    Text(tr("این گوشی کم‌حافظه است؛ حرکت‌ها به‌طور خودکار سبک‌تر شده‌اند.", "هذا الهاتف قليل الذاكرة؛ خُفِّفت الحركات تلقائيًا.", "Low-memory phone: motion is lightened automatically."),
-                        color = Ash.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
+                Divider()
+                GraphicsModeRow(app)
                 Divider()
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -335,10 +332,42 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 SettingsRow(tr("دربارهٔ ما", "من نحن", "About us"), "ASMAN STUDIO", R.drawable.ic3d_mosque) { nav.go(Route.About) }
             }
 
-            Text(tr("نسخهٔ ", "الإصدار ", "Version ") + BuildConfigInfo.VERSION, color = Ash.Muted, style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.fillMaxWidth().pressable({ tapCount++; if (tapCount >= 7) { app.settings.setFlag(Keys.DIAGNOSTICS, true); nav.go(Route.Diagnostics); tapCount = 0 } }, RoundedCornerShape(8.dp)).padding(8.dp),
-                textAlign = TextAlign.Center)
+            // Version + device line (like other apps' settings footer); tap copies it for support, 7 taps open diagnostics.
+            val perfNow = LocalPerf.current
+            val summary = remember(perfNow.tier) { ir.ashganharam.app.DeviceInfo.summary(context, perfNow.tier) }
+            var copied by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().pressable({
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                runCatching { cm.setPrimaryClip(android.content.ClipData.newPlainText("Ashgan Haram", ir.ashganharam.app.DeviceInfo.details(context, app))) }
+                copied = true
+                tapCount++; if (tapCount >= 7) { app.settings.setFlag(Keys.DIAGNOSTICS, true); nav.go(Route.Diagnostics); tapCount = 0 }
+            }, RoundedCornerShape(8.dp)).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(summary, color = Ash.Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                Text("versionCode " + ir.ashganharam.app.BuildConfig.VERSION_CODE + " • " + tr("کانال ", "القناة ", "channel ") + ir.ashganharam.app.BuildConfig.CHANNEL +
+                    (if (copied) tr(" • کپی شد ✓", " • نُسخ ✓", " • copied ✓") else ""), color = Ash.Muted.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Graphics tier: automatic (detected) or a fixed choice; applies at once, no restart. */
+@Composable
+private fun GraphicsModeRow(app: AshganApplication) {
+    val perf = LocalPerf.current
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(tr("کیفیت گرافیک", "جودة الرسوميات", "Graphics quality"), color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+        Text(tr("خودکار: این گوشی «", "تلقائي: هذا الهاتف «", "Auto: this phone is «") + ir.ashganharam.app.DeviceInfo.tierLabel(perf.detected) +
+            tr("» تشخیص داده شد. حالت سبک ظاهر را عوض نمی‌کند؛ فقط حرکت‌های هم‌زمان، تراکم نشانه‌های نقشه (۳۰ فریم) و اندازهٔ عکس‌ها را کم می‌کند.", "». الوضع الخفيف لا يغيّر المظهر؛ بل يقلّل الحركات المتزامنة وكثافة رموز الخريطة (٣٠ إطارًا) وحجم الصور.", "». Light mode keeps the same look; it only reduces simultaneous animations, map symbol density (30 fps) and photo size."),
+            color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("auto" to tr("خودکار", "تلقائي", "Auto"), "high" to tr("بالا", "عالٍ", "High"), "medium" to tr("متوسط", "متوسط", "Medium"), "light" to tr("سبک", "خفيف", "Light")).forEach { (id, label) ->
+                val sel = perf.choice == id
+                Text(label, color = if (sel) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (sel) Ash.Gold else Ash.Elevated).border(1.dp, if (sel) Ash.Gold else Ash.Border, RoundedCornerShape(50))
+                        .pressable({ app.setPerfChoice(id) }, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 7.dp))
+            }
         }
     }
 }
@@ -396,7 +425,7 @@ fun ReportProblemScreen(app: AshganApplication, onBack: () -> Unit) {
 fun diagnosticsExtra(app: AshganApplication, c: Context): String = buildString {
     val st = app.mesh.state.value
     val pack = Bootstrap.packInfo(c)
-    appendLine("lite mode: " + app.perf.lite + " ram: " + app.perf.totalRamMb + " MB")
+    append(ir.ashganharam.app.DeviceInfo.details(c, app))
     appendLine("mesh: " + st.phase + " peers: " + st.connectedCount + " error: " + (st.errorCode ?: "-"))
     appendLine("map pack: " + pack.first + " " + pack.second + " bytes")
     appendLine("services: " + app.content.servicePoints.size + " holy: " + app.content.holyPlaces.size)
@@ -427,7 +456,7 @@ fun DiagnosticsScreen(app: AshganApplication, onBack: () -> Unit) {
                 Divider()
                 SettingsRow(tr("RAM آزاد گوشی", "الذاكرة الحرة", "Free phone RAM"), null, null, "${snap.availRamMb} MB" + if (snap.lowMemory) " ⚠" else "")
                 Divider()
-                SettingsRow(tr("حالت سبک (گوشی کم‌حافظه)", "الوضع الخفيف", "Lite mode (low-RAM phone)"), null, null, if (app.perf.lite) "ON" else "OFF")
+                SettingsRow(tr("کیفیت گرافیک", "جودة الرسوميات", "Graphics quality"), null, null, ir.ashganharam.app.DeviceInfo.tierLabel(app.perf.tier) + " (" + app.perf.choice + ")")
             }
             SettingsGroup(tr("وضعیت", "الحالة", "Status")) {
                 Text(diagnosticsExtra(app, context), color = Ash.Cream, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp))

@@ -228,6 +228,17 @@ private fun kindLabel(app: AshganApplication, kind: String) = when (kind) {
 @SuppressLint("MissingPermission")
 @Composable
 fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, nav: Navigator) {
+    if (!LocalPerf.current.mapSupported) {
+        // MapLibre needs OpenGL ES 3.0; a few very old phones (some Android 5 models) only have 2.0. Everything else
+        // (search, services list, routes text, SOS, chat) still works.
+        ir.ashganharam.app.ui.components.ScreenScaffold(tr("نقشه", "الخريطة", "Map"), onBack) {
+            ir.ashganharam.app.ui.components.EmptyState(ir.ashganharam.app.R.drawable.ic3d_world_map,
+                tr("نقشه روی این گوشی نمایش داده نمی‌شود", "لا تُعرض الخريطة على هذا الهاتف", "The map cannot be shown on this phone"),
+                tr("پردازندهٔ گرافیکی این گوشی OpenGL ES 3 ندارد. فهرست خدمات، مسیرها، کمک اضطراری و پیام‌ها کار می‌کنند.", "معالج الرسوميات في هذا الهاتف لا يدعم OpenGL ES 3. قائمة الخدمات والمسارات والطوارئ والرسائل تعمل.", "This phone's graphics chip lacks OpenGL ES 3. Services list, routes, emergency help and messages still work."))
+            ir.ashganharam.app.ui.components.GoldButton(tr("فهرست خدمات", "قائمة الخدمات", "Services list"), { nav.go(Route.Services) }, Modifier.padding(16.dp))
+        }
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val perf = LocalPerf.current
@@ -418,7 +429,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                 s.addImage("caravan-icon", bitmapFromRes(context, R.drawable.ic3d_busts_in_silhouette, 84, 0xFFE5B65D.toInt()))
                 // Service points are clustered: 32k points of all Iraq stay smooth at every zoom.
                 s.addSource(GeoJsonSource("svc-src", GeoJsonOptions().withCluster(true).withClusterMaxZoom(15)
-                    .withClusterRadius(if (perf.lite) 60 else 48)))
+                    .withClusterRadius(perf.clusterRadius)))
                 s.addSource(GeoJsonSource("holy-src", FeatureCollection.fromFeatures(app.content.holyPlaces.map { p ->
                     Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
                         addStringProperty("id", p.id); addStringProperty("name", p.nameFa); addStringProperty("kind", "holy")

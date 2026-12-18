@@ -78,6 +78,7 @@ sealed interface Route {
     data object ReportProblem : Route
     data object QrScan : Route
     data object ShareApp : Route
+    data object Prayer : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -213,5 +214,6 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.ReportProblem -> ReportProblemScreen(app, back)
         Route.QrScan -> QrScanScreen(app, nav, back)
         Route.ShareApp -> ShareAppScreen(app, back)
+        Route.Prayer -> PrayerScreen(app, back)
     }
 }
