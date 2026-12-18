@@ -171,6 +171,18 @@ object ApkShare {
         if (incoming.isEmpty() || installed.intersect(incoming).isEmpty()) return tr("امضای فایل با برنامهٔ نصب‌شده یکی نیست؛ نصب نشد.", "التوقيع غير مطابق للتطبيق المثبّت؛ لم يُثبَّت.", "Signature differs from the installed app; not installed.")
         val vc = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else @Suppress("DEPRECATION") archive.versionCode.toLong()
         if (vc <= UpdateManager.currentVersionCode(c)) return tr("نسخهٔ فرستاده‌شده جدیدتر از نسخهٔ شما نیست.", "النسخة المرسلة ليست أحدث من نسختك.", "The sent version is not newer than yours.")
+        // Since v1.3 the sender may run a per-ABI build (e.g. arm64 only); it must contain code for this phone's processor.
+        if (!abiCompatible(apk)) return tr("این فایل برای نوع پردازندهٔ گوشی شما ساخته نشده (فرستنده نسخهٔ مخصوص گوشی خودش را دارد). نسخهٔ «universal» را از گوشی دیگری یا از اینترنت بگیرید.",
+            "هذا الملف لم يُبنَ لنوع معالج هاتفك (لدى المرسِل نسخة خاصة بهاتفه). احصل على نسخة «universal» من هاتف آخر أو من الإنترنت.",
+            "This file is not built for your phone's processor (the sender has a build for its own phone). Get the «universal» build from another phone or online.")
         return null
     }
+
+    /** True when the APK has no native code or has a lib/<abi>/ folder for one of this phone's ABIs. */
+    fun abiCompatible(apk: File): Boolean = runCatching {
+        java.util.zip.ZipFile(apk).use { z ->
+            val abis = z.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") }.map { it.removePrefix("lib/").substringBefore('/') }.toSet()
+            abis.isEmpty() || Build.SUPPORTED_ABIS.orEmpty().any { it in abis }
+        }
+    }.getOrDefault(true)
 }
