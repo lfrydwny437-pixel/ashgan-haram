@@ -32,7 +32,7 @@ data class UpdateManifest(
 
     companion object {
         private val HEX64 = Regex("^[0-9a-fA-F]{64}$")
-        private val ABIS = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        private val ABIS = setOf("armeabi-v7a", "arm64-v8a")  // x86/x86_64 not published; those phones get universal
         const val UNIVERSAL = "universal"
 
         /** Strict parse; null when anything required is missing or unsafe (e.g. a non-https URL). */

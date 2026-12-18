@@ -17,8 +17,6 @@
 | [ashgan-haram-universal.apk](https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/latest/ashgan-haram-universal.apk) | 210.7 MB | همهٔ گوشی‌ها (۴ پردازنده) |
 | [ashgan-haram-arm64-v8a.apk](https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/latest/ashgan-haram-arm64-v8a.apk) | 190.8 MB | بیشتر گوشی‌های امروزی (۶۴ بیتی) |
 | [ashgan-haram-armeabi-v7a.apk](https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/latest/ashgan-haram-armeabi-v7a.apk) | 190.0 MB | گوشی‌های قدیمی ۳۲ بیتی |
-| [ashgan-haram-x86.apk](https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/latest/ashgan-haram-x86.apk) | 191.4 MB | شبیه‌ساز/تبلت اینتل ۳۲ بیتی |
-| [ashgan-haram-x86_64.apk](https://github.com/lfrydwny437-pixel/ashgan-haram/releases/download/latest/ashgan-haram-x86_64.apk) | 191.3 MB | شبیه‌ساز/تبلت اینتل ۶۴ بیتی |
 | `v1-preview`: ashgan-haram-debug.apk (همان universal) | 210.7 MB | لینک قبلی |
 | `v1-preview`: ashgan-haram-debug-unminified.apk | 228.8 MB | مقایسه بدون R8 |
 

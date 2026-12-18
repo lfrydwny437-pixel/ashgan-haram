@@ -20,7 +20,7 @@ class UpdateAbiTest {
     @Test fun parsesSplitsAndDropsUnsafeOrUnknownOnes() {
         val m = UpdateManifest.parse(json)
         assertNotNull(m)
-        assertEquals(3, m!!.apks.size)
+        assertEquals(2, m!!.apks.size)   // x86_64 is no longer an accepted split; mips unknown; http rejected
         assertEquals(21, m.minSdk)
     }
     @Test fun pickPrefersFirstSupportedAbi() {
@@ -28,11 +28,11 @@ class UpdateAbiTest {
         assertEquals("arm64-v8a", ApkSelector.pick(m, listOf("arm64-v8a", "armeabi-v7a", "armeabi")).abi)
         assertEquals(a64, ApkSelector.pick(m, listOf("arm64-v8a", "armeabi-v7a")).sha256)
         assertEquals("armeabi-v7a", ApkSelector.pick(m, listOf("armeabi-v7a", "armeabi")).abi)   // 32-bit phone
-        assertEquals("x86_64", m.pick(listOf("x86_64", "x86", "arm64-v8a")).abi)
+        assertEquals("arm64-v8a", m.pick(listOf("x86_64", "x86", "arm64-v8a")).abi)   // x86 splits ignored
     }
     @Test fun fallsBackToUniversal() {
         val m = UpdateManifest.parse(json)!!
-        val p = ApkSelector.pick(m, listOf("x86"))   // x86 split was rejected (http)
+        val p = ApkSelector.pick(m, listOf("x86"))   // no x86 split is accepted
         assertEquals(UpdateManifest.UNIVERSAL, p.abi); assertEquals(u, p.sha256); assertEquals("https://example.org/ashgan-haram-universal.apk", p.url)
         assertEquals(UpdateManifest.UNIVERSAL, ApkSelector.pick(m, emptyList()).abi)
     }

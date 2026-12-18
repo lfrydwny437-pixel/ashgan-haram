@@ -78,13 +78,14 @@ android {
         }
     }
 
-    // One universal APK (all four ABIs) plus one smaller APK per ABI; the in-app updater downloads the split that
-    // matches the phone. All of them share one versionCode, so any of them updates any other in place.
+    // One universal APK (ARM only: armeabi-v7a + arm64-v8a) plus one smaller APK per ARM ABI; the in-app updater
+    // downloads the split that matches the phone. All of them share one versionCode, so any of them updates any other
+    // in place. x86/x86_64 (emulators, Intel tablets) are not built.
     splits {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            include("armeabi-v7a", "arm64-v8a")
             isUniversalApk = true
         }
     }
@@ -115,6 +116,8 @@ android {
 
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        // No x86/x86_64 native code in any APK, the universal one included.
+        jniLibs { excludes += setOf("lib/x86/**", "lib/x86_64/**") }
     }
 
     // Reuse the reviewed repository datasets; no second Quran/adhkar copy.

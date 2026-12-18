@@ -78,11 +78,11 @@ jobs:
           OUT=app/build/outputs/apk/preview
           ls -la "$OUT" app/build/outputs/apk/debug
           cp "$OUT/app-universal-preview.apk" ashgan-haram-universal.apk
-          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do cp "$OUT/app-$ABI-preview.apk" "ashgan-haram-$ABI.apk"; done
+          for ABI in arm64-v8a armeabi-v7a; do cp "$OUT/app-$ABI-preview.apk" "ashgan-haram-$ABI.apk"; done
           # Old asset names on v1-preview stay the same (universal build), so existing links keep working.
           cp ashgan-haram-universal.apk ashgan-haram-debug.apk
           cp app/build/outputs/apk/debug/app-universal-debug.apk ashgan-haram-debug-unminified.apk
-          sha256sum ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk ashgan-haram-x86.apk ashgan-haram-x86_64.apk | tee SHA256SUMS.txt
+          sha256sum ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk | tee SHA256SUMS.txt
           sha256sum ashgan-haram-debug.apk > ashgan-haram-debug.apk.sha256
           APKSIGNER=$(ls -d "$ANDROID_SDK"/build-tools/*/apksigner | sort -V | tail -1)
           SIGNER=$("$APKSIGNER" verify --print-certs ashgan-haram-universal.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
@@ -102,7 +102,7 @@ jobs:
                   for b in iter(lambda: fh.read(1 << 20), b''): h.update(b)
               return h.hexdigest()
           apks = [{"abi": a, "url": f"{base}/ashgan-haram-{a}.apk", "sha256": sha(f"ashgan-haram-{a}.apk"),
-                   "sizeBytes": os.path.getsize(f"ashgan-haram-{a}.apk")} for a in ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]]
+                   "sizeBytes": os.path.getsize(f"ashgan-haram-{a}.apk")} for a in ["arm64-v8a", "armeabi-v7a"]]
           log = {"fa": f"نسخهٔ {vn}: پشتیبانی از اندروید ۵ به بالا، عکس و پیام صوتی در گفت‌وگو، اوقات شرعی و قبله‌نما، محل قرار کاروان، حالت گرافیک خودکار. ({subject})",
                  "ar": f"الإصدار {vn}: دعم أندرويد 5 فما فوق، الصور والرسائل الصوتية في المحادثة، أوقات الصلاة والقبلة، مكان لقاء القافلة، وضع رسومي تلقائي. ({subject})",
                  "en": f"Version {vn}: Android 5.0+, photos and voice messages in chat, prayer times and Qibla, caravan meeting point, automatic graphics mode. ({subject})"}
@@ -114,7 +114,7 @@ jobs:
           cat update.json
           {
             echo "### APKs (versionCode $VERSION_CODE, signer $SIGNER)"
-            for f in ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk ashgan-haram-x86.apk ashgan-haram-x86_64.apk; do echo "- $f: $(stat -c%s $f) bytes"; done
+            for f in ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk; do echo "- $f: $(stat -c%s $f) bytes"; done
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifact
@@ -132,7 +132,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOTES="Ashgan Haram — preview ${{ steps.apk.outputs.vn }} (release-like build: R8, not debuggable, shared debug key). Android 5.0+ (minSdk 21).
-          Smaller per-phone downloads (arm64-v8a / armeabi-v7a / x86 / x86_64) are on the 'latest' release; the app's updater picks the right one.
+          Smaller per-phone downloads (arm64-v8a / armeabi-v7a) are on the 'latest' release; the app's updater picks the right one.
           Commit: ${GITHUB_SHA}
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           APK size: ${{ steps.apk.outputs.size }} bytes — SHA-256 ${{ steps.apk.outputs.sha }}
@@ -152,7 +152,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOTES="عاشقان حرم ${{ steps.apk.outputs.vn }} — به‌روزرسانی خودکار برنامه از این انتشار انجام می‌شود (update.json).
-          universal = همهٔ گوشی‌ها • arm64-v8a = بیشتر گوشی‌های جدید • armeabi-v7a = گوشی‌های ۳۲ بیتی قدیمی • x86/x86_64 = شبیه‌ساز و تبلت‌های اینتل.
+          universal = همهٔ گوشی‌ها • arm64-v8a = بیشتر گوشی‌های جدید • armeabi-v7a = گوشی‌های ۳۲ بیتی قدیمی.
           Commit ${GITHUB_SHA} • Run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if gh release view latest >/dev/null 2>&1; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="${GITHUB_SHA}" -F force=true || true
@@ -161,17 +161,7 @@ jobs:
             gh release create latest --target "${GITHUB_SHA}" --title "عاشقان حرم — ${{ steps.apk.outputs.vn }}" --notes "$NOTES" --latest
           fi
           # APKs first, update.json last: a phone never sees a manifest that points at files not uploaded yet.
-          gh release upload latest ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk ashgan-haram-x86.apk ashgan-haram-x86_64.apk SHA256SUMS.txt --clobber
+          gh release upload latest ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk SHA256SUMS.txt --clobber
           gh release upload latest update.json --clobber
-
-      - name: Publish update to the public releases repo (only when the owner configured it)
-        if: ${{ vars.RELEASES_REPO != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
-          PUBLIC_REPO: ${{ vars.RELEASES_REPO }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_REPO_TOKEN secret missing; skipping public publish"; exit 0; fi
-          cp ashgan-haram-debug.apk "ashgan-haram-${VERSION_CODE}.apk"
-          gh release create "v${VERSION_CODE}" --repo "$PUBLIC_REPO" --title "عاشقان حرم ${{ steps.apk.outputs.vn }}" \
-            --notes "Automatic build from ${GITHUB_SHA}. SHA-256 ${{ steps.apk.outputs.sha }}" --latest \
-            "ashgan-haram-${VERSION_CODE}.apk" update.json
+          # x86/x86_64 are no longer built; drop old copies (after the new update.json, which no longer lists them).
+          for OLD in ashgan-haram-x86.apk ashgan-haram-x86_64.apk; do gh release delete-asset latest "$OLD" -y 2>/dev/null || true; done
