@@ -1,63 +1,68 @@
-# Offline map data in the APK
+# Offline map data in the APK (v1.2 — all of Iraq)
 
-## Vector tiles — `app/src/main/assets/map/karbala-najaf.mbtiles` (~15 MB)
-Derived from `data/iraq/tiles/iraq-shortbread-1.0.mbtiles` (branch `data/iraq-map-files`, LFS oid sha256 `8f59b799…a028`).
+Everything below is bundled in the APK and works with no internet. Source for all data: OpenStreetMap contributors (ODbL 1.0),
+Geofabrik Iraq extract `iraq-261201.osm.pbf` (branch `data/iraq-map-files`).
 
-- Zooms 0–10: all of Iraq (bbox 38.78,29.0 → 49.56,37.4) for orientation.
-- Zooms 11–14: Karbala, Najaf and the Najaf–Karbala corridor (bbox 43.8,31.8 → 44.6,32.8).
-- The source has no zoom 15+; MapLibre over-zooms z14 tiles, so streets stay sharp to ~z18.
-- Metadata (Shortbread 1.0, ODbL, OpenStreetMap contributors / Geofabrik) is kept; bounds/center/description updated.
+## Vector tiles — whole Iraq, `map/iraq-v2.mbtiles` (118 MB)
+- Built with **Planetiler** (Shortbread 1.0 profile) from the Geofabrik extract — a clean SQLite file (the v1 Karbala/Najaf
+  subset came from a partly corrupt upload; that file is no longer used).
+- Zooms 0–14 for the whole country; MapLibre over-zooms z14, so streets stay sharp to ~z18.
+- GitHub refuses files over 100 MB, so the file is stored as two parts in `app/mapdata/`
+  (`iraq-v2.mbtiles.part-00` 60 MB + `part-01` 58 MB) with `iraq-v2.mbtiles.sha256`
+  (`893b23da577c2082db89c283c3940b7288f9cce94546f065a561a75ed1b778f5`).
+  The Gradle task **`mergeIraqMap`** (runs before every build) joins the parts into
+  `build/generated/mapassets/map/iraq-v2.mbtiles`, checks the SHA-256 and fails the build if it differs.
+- Stored uncompressed in the APK (`noCompress "mbtiles"`); on first launch it is copied once to
+  `files/maps/iraq-v2.mbtiles` with byte-accurate progress (the old `karbala-najaf-v1.mbtiles` is deleted).
 
-**Source file problem found:** the uploaded MBTiles is a damaged SQLite database (`PRAGMA integrity_check` fails; some
-B-tree pages are unreadable). The Karbala–Najaf z11–14 tiles all read cleanly. For the Iraq-wide z7–10 layer, tiles in
-eastern Iraq (around lon 45–48) were only partly recoverable with `sqlite3 .recover`, so a few low-zoom tiles there may be
-missing. Re-export or re-upload the original MBTiles to fix this; nothing in Karbala/Najaf is affected.
+## Style — `map/style-iraq.json`
+VersaTiles «eclipse» (MIT), adapted by `tools/build_style.py`:
+- local sources only; glyphs `asset://glyphs/…` (Noto Sans regular/bold: Latin, Arabic 0600–08FF, presentation forms),
+  sprite `asset://sprites/base`;
+- **outside-Iraq mask** (dark fill over everything outside the simplified Iraq border) + **gold border** line with a soft glow;
+- **Arbaeen layer group** `arbaeen-*` (corridor casing/line, estimated pole dots and labels, corridor names), toggled in
+  Settings → Map.
+- Placeholders filled at first run by `Bootstrap.renderStyle()` for the current UI language:
+  `__MBTILES_URL__` → `mbtiles://<files>/maps/iraq-v2.mbtiles`, `__CORRIDORS_URL__` → `asset://map/arbaeen-corridors.geojson`,
+  `__CORRIDOR_NAME_FIELD__` → `name_fa|name_ar|name_en`, `__POLE_WORD__` → «عمود» / «Pole».
+  The rendered style is cached per language (`files/maps/style-v2-<lang>.json`).
 
-Reproduce (Python, standard library):
-```
-sqlite3 iraq-shortbread-1.0.mbtiles .recover | sqlite3 rec.mbtiles
-# then copy rows from `tiles` filtered by zoom_level and tile_column/tile_row (TMS y) ranges for the two bboxes
-```
+## Camera
+Camera target limited to Iraq plus a small margin (28.7,38.4 → 37.7,49.0), min zoom 5.2, max 18.5. The map always opens on
+Karbala (32.6168, 44.0341). GPS: `IraqArea.classify()` (point-in-polygon on the simplified border, ±2 km / ±accuracy =
+NEAR_BORDER). Outside Iraq the app does not move the camera and says «شما در عراق نیستید؛ موقعیت شما خارج از محدودهٔ نقشه است».
 
-## Style — `app/src/main/assets/map/style-eclipse.json`
-VersaTiles style "eclipse" v9.1.3 (MIT). Changes: tile source replaced by the local MBTiles
-(`mbtiles://<app files dir>/maps/...`, filled in at first run), glyphs → `asset://glyphs/{fontstack}/{range}.pbf`,
-sprite → `asset://sprites/base` (sprite-id prefix `base:` removed), `sky`/`projection` removed, and the 9 `landcover-*` layers that need a separate VersaTiles landcover source were dropped. Validated with @maplibre/maplibre-gl-style-spec (0 errors). No network URLs remain.
+## Holy places — `map/holy-places.json` (17)
+Karbala (Imam Husayn, al-Abbas, Bayn al-Haramayn — owner's coordinates), Najaf (Imam Ali), Kadhimiya, Samarra (al-Askariyayn),
+Kufa mosque, Muslim ibn Aqil, Sahla mosque, Maytham al-Tammar, Kumayl, Salman al-Farsi, Sayyid Muhammad (Sab' al-Dujayl),
+Qasim ibn al-Kadhim, Zayd ibn Ali, Awn ibn Abdullah, Tiflan Muslim. Names in fa/ar/en; `major` places get bigger pins.
 
-Glyph ranges bundled (Noto Sans regular/bold): Latin, Arabic (0600–08FF), punctuation, Arabic presentation forms (FB00–FFFF).
-Labels in other scripts would not render.
+## Service points — `osm/service-points-iraq.json` (32,655, schema v2)
+`{"fields":["id","cat","lat","lon","name"],"rows":[…]}` — OSM nodes and area centroids inside Iraq: food 8,430, mosque 6,592,
+medical 6,563, accommodation 3,486, police 2,996, pharmacy 2,824, rest 564, transport 556, water 376, toilets 268.
+Clustered on the map (GeoJSON clustering, radius 48 px, up to z15). Not verified on the ground; seasonal mawkibs are not in OSM.
 
-## Service points — `app/src/main/assets/osm/service-points.json`
-4,691 real OSM nodes inside bbox 43.8,31.8 → 44.6,32.8, extracted with pyosmium from `data/iraq/raw/iraq-261201.osm.pbf`
-(drinking water, toilets, hospitals/clinics/doctors, pharmacies, places of worship, police, hotels/guest houses, shelters,
-bus stations, restaurants). Not verified on the ground. Seasonal mawkibs are not included; `assets/data/mawkib-catalog.json`
-is still empty and the app says so.
+## Search — `search/search-index.tsv` (127,042 entries)
+`kind \t latE5 \t lonE5 \t name|alt|…` (places, streets and POIs of all Iraq with their Arabic/Kurdish/Persian/English names)
+plus the holy places added at runtime. `SearchIndex` normalises Arabic/Persian letters, diacritics and digits and expands
+Persian words to their Arabic equivalents (حرم → مرقد/عتبه/ضریح…, بیمارستان → مستشفی, خیابان → شارع…). Loaded on first search.
 
-## Shrine pins
-Coordinates given by the project owner: Imam Husayn 32.6164,44.0324; al-Abbas 32.6172,44.0358; Bayn al-Haramayn = their
-midpoint 32.6168,44.0341; Imam Ali (Najaf) 31.9958,44.3146.
+## Walking graph — `routing/ped-graph-v2.bin` (54.8 MB, AHRG v2)
+Built by `tools/build_iraq_graph.py` for all of Iraq (+2 km margin): **1,730,086 nodes, 4,255,568 directed edges**,
+sha256 `6de7d57c1494c97fd3dad31cca83f21132a56eb6feda74d66efaeb812094efd3`.
+Same binary layout as v1 (header, latE6, lonE6, CSR first/target, packed = class<<24 | decimetres); class 6 = Arbaeen corridor
+(cost factor 1.0, so walkers are steered onto the pilgrim roads). Stored uncompressed and **memory-mapped** straight from the APK
+(no copy, no heap). A* on the device; walking time at 4.5 km/h. `Directions` turns the polyline into turn-by-turn steps; `NavProgress`
+drives «follow me» (off-route > 60 m → automatic re-route, arrival < 25 m).
+
+## Arbaeen corridors — `map/arbaeen-corridors.geojson`
+8 computed corridors to Karbala: Najaf («طریق یا حسین», 79.4 km), Basra 513 km, Baghdad/Kadhimiya 104 km, Hilla 43 km, Kut 199 km,
+Nasiriyah 322 km, Diwaniyah 125 km, Samarra 217 km — shortest walking paths over the graph, not official routes.
+1,416 **estimated** pole («عمود») points on the Najaf–Karbala road: OSM has a few signed pole numbers; the number is fitted to
+the distance along the road (~50 m apart) and every pole is labelled as an estimate.
 
 ## Render check
-`docs/map-preview-karbala-z15.png` was rendered offline in the build sandbox with MapLibre Native (Node binding) from the
-bundled style, glyphs, sprites and tiles, with the three Karbala pins added the same way the app does. Arabic/Persian
-labels shape correctly. This is a renderer check, not a screenshot from a phone.
-
-## Camera limits (since 1.1)
-The camera target is limited to 31.75,43.75 → 32.85,44.65 (min zoom 8, max 18.5) and the map always opens on Karbala.
-A GPS fix outside that box is never followed; the map shows «شما خارج از محدودهٔ نقشهٔ آفلاین هستید» with a «رفتن به کربلا» button.
-The MBTiles metadata has `maxzoom 14`, so MapLibre over-zooms z14 tiles. Render check at z12–z17 (Karbala) and z15/z17 (Najaf):
-`docs/map-zoom-check-z12-z17.png` (MapLibre Native/Node, same tiles, style, glyphs and sprites as the app; source min/max zoom taken from
-the MBTiles metadata exactly as the Android `mbtiles://` source does). Every requested tile was served; none missing.
-
-## Pedestrian routing graph — `app/src/main/assets/routing/ped-graph-v1.bin` (5.9 MB, ~2.6 MB compressed in the APK)
-Built by `tools/build_ped_graph.py` (pyosmium) from `data/iraq/raw/iraq-261201.osm.pbf` for bbox 43.8,31.8 → 44.6,32.8.
-- Ways: highway = footway, pedestrian, path, steps, living_street, corridor, cycleway, residential, service, unclassified, track, road,
-  tertiary(+link), secondary(+link), primary(+link), trunk(+link). Motorways, construction/proposed and foot=no / access=private
-  (unless foot=yes) are excluded. Ways are split at junctions and simplified (Douglas–Peucker, 2.5 m); components < 30 nodes dropped.
-- Result: 184,334 nodes, 460,082 directed edges. sha256 `967de62481b72e047aacf5905d8942215f886499851defb9f263ae4634a7a914`.
-- Format "AHRG" v1 (little-endian): header (magic, version, N, E, bbox) + latE6[N] + lonE6[N] + CSR firstEdge[N+1] + target[E] +
-  packed[E] = (class << 24) | length in dm. Class → walking cost factor 1.0–1.3 (footways preferred slightly over big roads).
-- The device runs A* (straight-line heuristic, admissible because factors ≥ 1). Husayn → Abbas shrine: 359 m. Imam Ali (Najaf) →
-  Imam Husayn (Karbala): 79.6 km along the Najaf–Karbala road (`docs/route-najaf-karbala-z9.png`). Walking time uses 4.5 km/h.
-- Known gaps: the Bayn al-Haramayn plaza is an area in OSM, not a walkable line, so routes there follow the surrounding streets;
-  routes are OSM data, not verified on the ground.
+`docs/map-render-check-iraq.png`: Karbala, Najaf, Kadhimiya, Baghdad, Samarra, Basra, Mosul, Erbil and border areas
+(Khanaqin, Kut, Amarah, Sulaymaniyah east) at z10/z14/z17 plus all of Iraq at z6, rendered offline with MapLibre Native (Node)
+from the bundled tiles, style, glyphs and sprites (`tools/render_check.js`, `tools/render_sheet.py`). Renderer check, not a
+phone screenshot. Older v1 checks (`map-preview-karbala-z15.png`, `map-zoom-check-z12-z17.png`, `route-*.png`) remain for reference.
