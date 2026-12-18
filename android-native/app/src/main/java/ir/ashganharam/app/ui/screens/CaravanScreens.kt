@@ -143,7 +143,8 @@ fun CaravansScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                             else msg = "کد باید ۱۰ حرف/رقم باشد."
                         }
                     }, Modifier.fillMaxWidth())
-                    Text("اسکن QR با دوربین در این نسخه نیست؛ کد را از روی صفحهٔ مدیر بخوانید و وارد کنید.", color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(6.dp))
+                    GoldButton("اسکن QR با دوربین (بدون اینترنت)", { nav.go(Route.QrScan) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
                 }
             }
             msg?.let { m -> item(key = "msg") { InfoBanner(m) } }
@@ -212,7 +213,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         Text(code ?: "—", color = Ash.Cream, fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                             modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         if (code != null) {
-                            val qr = remember(code) { qrBitmap("ASHGAN-CARAVAN:$code").asImageBitmap() }
+                            val qr = remember(code) { qrBitmap(CARAVAN_QR_PREFIX + code).asImageBitmap() }
                             Spacer(Modifier.height(8.dp))
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 Image(qr, "QR", modifier = Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp))
@@ -238,6 +239,19 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                             else TextButtonSmall("حذف") { confirmRemove = m.key }
                         }
                     }
+                }
+                item(key = "shareloc") {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    var sent by remember { mutableStateOf<String?>(null) }
+                    GoldButton("ارسال موقعیت من به اعضای کاروان", {
+                        scope.launch {
+                            val l = ir.ashganharam.app.core.LocationHelper.current(ctx, 12000)
+                            sent = if (l == null) "موقعیت GPS پیدا نشد (اجازهٔ موقعیت را بدهید و در فضای باز امتحان کنید)."
+                            else if (app.caravan.shareLocation(groupId, l.latitude, l.longitude)) "موقعیت شما رمزنگاری‌شده برای اعضا فرستاده شد؛ در نقشه ← «اعضای کاروان» دیده می‌شود."
+                            else "کلید کاروان هنوز نرسیده است."
+                        }
+                    }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
+                    sent?.let { InfoBanner(it) }
                 }
                 item(key = "sec") {
                     InfoBanner("امنیت: پیام‌ها با AES-256-GCM و کلیدی که فقط اعضا دارند رمز می‌شوند؛ کلید هنگام عضویت با X25519 فقط برای گوشی عضو فرستاده می‌شود. " +

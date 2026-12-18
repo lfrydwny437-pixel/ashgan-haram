@@ -71,6 +71,11 @@ sealed interface Route {
     data object Mawkibs : Route
     data object About : Route
     data object Licenses : Route
+    data object Diagnostics : Route
+    data object BlockList : Route
+    data object ReportProblem : Route
+    data object QrScan : Route
+    data object ShareApp : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -201,5 +206,10 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Caravans -> CaravansScreen(app, nav, back)
         is Route.CaravanChat -> CaravanChatScreen(app, route.groupId, nav, back)
         Route.Licenses -> LicensesScreen(back)
+        Route.Diagnostics -> DiagnosticsScreen(app, back)
+        Route.BlockList -> BlockListScreen(app, back)
+        Route.ReportProblem -> ReportProblemScreen(app, back)
+        Route.QrScan -> QrScanScreen(app, nav, back)
+        Route.ShareApp -> ShareAppScreen(app, back)
     }
 }

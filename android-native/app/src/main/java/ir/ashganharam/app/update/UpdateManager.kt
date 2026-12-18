@@ -93,7 +93,7 @@ object UpdateManager {
             OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
     }
 
-    private fun currentVersionCode(c: Context): Long {
+    fun currentVersionCode(c: Context): Long {
         val pi = c.packageManager.getPackageInfo(c.packageName, 0)
         return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
     }
@@ -179,7 +179,7 @@ object UpdateManager {
     }
 
     @Suppress("DEPRECATION")
-    private fun signerDigests(pi: PackageInfo?): Set<String> {
+    fun signerDigests(pi: PackageInfo?): Set<String> {
         if (pi == null) return emptySet()
         val sigs = if (Build.VERSION.SDK_INT >= 28) pi.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
         else pi.signatures
@@ -187,7 +187,7 @@ object UpdateManager {
     }
 
     @Suppress("DEPRECATION")
-    private fun packageInfoFlags() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    fun packageInfoFlags() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
     /** Null when the downloaded APK is safe to install over this app; otherwise a Persian reason. */
     fun verify(c: Context, apk: File, m: UpdateManifest): String? {

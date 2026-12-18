@@ -278,50 +278,6 @@ fun EssentialsScreen(app: AshganApplication, onBack: () -> Unit) {
 }
 
 @Composable
-fun ProfileScreen(app: AshganApplication, nav: Navigator) {
-    val scale by app.settings.textScale.collectAsState()
-    val reduce by app.settings.reduceMotion.collectAsState()
-    ScreenScaffold("پروفایل و تنظیمات", null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ProfileHeaderCard(app) { nav.go(Route.ProfileEdit) }
-            AshCard(Modifier.fillMaxWidth()) {
-                Text("اندازهٔ متن", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                Text("نمونه: السلام علیک یا اباعبدالله", color = Ash.Muted)
-                Slider(scale, { app.settings.setTextScale(it) }, valueRange = 0.85f..1.4f, steps = 10,
-                    colors = SliderDefaults.colors(thumbColor = Ash.Gold, activeTrackColor = Ash.Gold, inactiveTrackColor = Ash.Elevated))
-                Text(Geo.faDigits("${(scale * 100).toInt()}") + "٪", color = Ash.GoldLight)
-            }
-            AshCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("کاهش حرکت و انیمیشن", color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
-                        Text("برای راحتی چشم و صرفه‌جویی در باتری", color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(reduce, { app.settings.setReduceMotion(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Ash.Gold, checkedThumbColor = Ash.Bg))
-                }
-            }
-            MeshControlCard(app)
-            UpdateCard()
-            listOf(
-                Triple("موکب‌ها (ثبت موکب من)", R.drawable.ic3d_tent, Route.Mawkibs),
-                Triple("کاروان‌ها", R.drawable.ic3d_busts_in_silhouette, Route.Caravans),
-                Triple("ذخیره‌ها", R.drawable.ic3d_star, Route.Saved),
-                Triple("ضروریات سفر", R.drawable.ic3d_backpack, Route.Essentials),
-                Triple("دربارهٔ ما", R.drawable.ic3d_information, Route.About),
-                Triple("مجوزها و منابع", R.drawable.ic3d_bookmark, Route.Licenses),
-            ).forEach { (t, ic, r) ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
-                        .pressable({ nav.go(r) }, RoundedCornerShape(18.dp)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) { Icon3D(ic, 30.dp); Spacer(Modifier.width(12.dp)); Text(t, color = Ash.Cream, modifier = Modifier.weight(1f)); Text("‹", color = Ash.Muted, fontSize = 22.sp) }
-            }
-            Text("نسخهٔ " + BuildConfigInfo.VERSION, color = Ash.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        }
-    }
-}
-
-@Composable
 fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
     val team = listOf(
         "علی فریدونی" to "مدیر کل پروژه",

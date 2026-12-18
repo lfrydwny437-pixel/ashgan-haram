@@ -17,12 +17,15 @@ class RoutingTest {
     companion object {
         lateinit var real: PedGraph
         @BeforeClass @JvmStatic fun load() {
-            real = File("src/main/assets/routing/ped-graph-v1.bin").inputStream().use { PedGraph.read(it) }
+            real = PedGraph.map(File("src/main/assets/routing/ped-graph-v2.bin"))
         }
     }
 
     /** A 3x3 grid (100 m spacing) with one missing link, to check A* picks the shortest legal path. */
-    private fun grid(): PedGraph {
+    private class Arrays(val lat: IntArray, val lon: IntArray, val first: IntArray, val target: IntArray, val packed: IntArray)
+    private fun grid(): PedGraph = gridArrays().let { PedGraph(it.lat, it.lon, it.first, it.target, it.packed) }
+
+    private fun gridArrays(): Arrays {
         val lat = IntArray(9); val lon = IntArray(9)
         for (r in 0..2) for (c in 0..2) { lat[r * 3 + c] = 32_600_000 + r * 900; lon[r * 3 + c] = 44_000_000 + c * 1065 }
         val edges = mutableListOf<Pair<Int, Int>>()
@@ -42,7 +45,7 @@ class RoutingTest {
             }
         }
         first[9] = tgt.size
-        return PedGraph(lat, lon, first, tgt.toIntArray(), pk.toIntArray())
+        return Arrays(lat, lon, first, tgt.toIntArray(), pk.toIntArray())
     }
 
     @Test fun astarFindsShortestOnGrid() {
@@ -56,13 +59,13 @@ class RoutingTest {
     }
 
     @Test fun binaryRoundTrip() {
-        val g = grid()
+        val g = grid(); val a = gridArrays()
         val out = ByteArrayOutputStream()
         fun ints(a: IntArray) { val b = ByteBuffer.allocate(a.size * 4).order(ByteOrder.LITTLE_ENDIAN); a.forEach { b.putInt(it) }; out.write(b.array()) }
         val h = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
         h.put("AHRG".toByteArray()); h.putShort(1); h.putShort(0); h.putInt(g.nodeCount); h.putInt(g.edgeCount)
         out.write(h.array())
-        ints(g.latE6); ints(g.lonE6); ints(g.first); ints(g.target); ints(g.packed)
+        ints(a.lat); ints(a.lon); ints(a.first); ints(a.target); ints(a.packed)
         val back = PedGraph.read(ByteArrayInputStream(out.toByteArray()))
         assertEquals(g.route(0, 8)!!.lengthM, back.route(0, 8)!!.lengthM, 0.001)
     }
@@ -87,6 +90,20 @@ class RoutingTest {
         assertNotNull(r)
         // ~74 km straight line; the walking road (Ya Husayn road) is ~80 km.
         assertTrue("length ${r!!.lengthM}", r.lengthM in 74_000.0..95_000.0)
+    }
+
+    @Test fun graphV2CoversAllIraq() {
+        // Baghdad (Kadhimiya), Samarra and Basra are now inside the graph.
+        assertTrue(real.nearest(33.3799, 44.3381) >= 0)
+        assertTrue(real.nearest(34.1986, 43.8739) >= 0)
+        assertTrue(real.nearest(30.5085, 47.7804) >= 0)
+    }
+
+    @Test fun kadhimiyaToBaghdadCentreRoutes() {
+        val a = real.nearest(33.3799, 44.3381); val b = real.nearest(33.3152, 44.3661)
+        val r = real.route(a, b)
+        assertNotNull(r)
+        assertTrue("length ${r!!.lengthM}", r.lengthM in 7_000.0..16_000.0)
     }
 
     @Test fun nearestRejectsFarPoints() {
