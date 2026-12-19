@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
  *    for a signature) and are shown as such until the signed SOS arrives over the mesh.
  */
 class BleSos(private val context: Context) {
-    data class Sighting(val shortId: Int, val sos: Boolean, val lat: Double?, val lon: Double?, val rssi: Int, val atMs: Long, val coded: Boolean)
+    data class Sighting(val shortId: Int, val sos: Boolean, val lat: Double?, val lon: Double?, val rssi: Int, val atMs: Long, val coded: Boolean, val presence: Boolean = false)
 
     data class Caps(val bleAvailable: Boolean, val canAdvertise: Boolean, val extended: Boolean, val coded: Boolean)
 
@@ -48,6 +48,38 @@ class BleSos(private val context: Context) {
 
     private val adapter: BluetoothAdapter? get() = runCatching { (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter }.getOrNull()
     private val _sightings = MutableStateFlow<List<Sighting>>(emptyList())
+    private val _presence = MutableStateFlow<List<Sighting>>(emptyList())
+    /** Caravan presence tokens heard in the last minute (radar, feature 16). */
+    val presence: StateFlow<List<Sighting>> = _presence
+    @Volatile private var presenceOn = false
+    private val presenceCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) { presenceOn = true }
+        override fun onStartFailure(errorCode: Int) { presenceOn = false }
+    }
+    private var presencePayload: ByteArray? = null
+
+    /** Advertises my rotating caravan token so members can find me with the hot/cold radar. */
+    @SuppressLint("MissingPermission")
+    fun startPresence(token: Int) {
+        val payload = BeaconCodec.encode(BeaconCodec.Beacon(false, token, null, null, 0, presence = true))
+        if (presenceOn && presencePayload?.contentEquals(payload) == true) return
+        stopPresence()
+        val a = adapter ?: return
+        if (!a.isEnabled || !canAdvertisePerm()) return
+        val adv = runCatching { a.bluetoothLeAdvertiser }.getOrNull() ?: return
+        presencePayload = payload
+        val data = AdvertiseData.Builder().setIncludeDeviceName(false).addServiceUuid(UUID).addServiceData(UUID, payload).build()
+        val st = AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED)
+            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).setConnectable(false).setTimeout(0).build()
+        runCatching { adv.startAdvertising(st, data, presenceCallback) }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopPresence() {
+        presencePayload = null
+        if (presenceOn) runCatching { adapter?.bluetoothLeAdvertiser?.stopAdvertising(presenceCallback) }
+        presenceOn = false
+    }
     val sightings: StateFlow<List<Sighting>> = _sightings
     @Volatile var advertising = false; private set
     @Volatile var codedActive = false; private set
@@ -128,7 +160,8 @@ class BleSos(private val context: Context) {
         val b = BeaconCodec.decode(data) ?: return
         val now = System.currentTimeMillis()
         val coded = Build.VERSION.SDK_INT >= 26 && runCatching { r.primaryPhy == BluetoothDevice.PHY_LE_CODED }.getOrDefault(false)
-        val s = Sighting(b.sosShortId, b.sos, b.lat, b.lon, r.rssi, now, coded)
+        val s = Sighting(b.sosShortId, b.sos, b.lat, b.lon, r.rssi, now, coded, b.presence)
+        if (b.presence) { _presence.value = _presence.value.filter { now - it.atMs < 60_000 && it.shortId != s.shortId } + s; return }
         _sightings.value = (_sightings.value.filter { it.shortId != s.shortId && now - it.atMs < SIGHTING_TTL_MS } + s).takeLast(50)
     }
 
@@ -153,7 +186,7 @@ class BleSos(private val context: Context) {
     }
 
     fun prune(now: Long) { _sightings.value = _sightings.value.filter { now - it.atMs < SIGHTING_TTL_MS } }
-    fun stopAll() { stopBeacon(); stopScan() }
+    fun stopAll() { stopBeacon(); stopScan(); stopPresence() }
 }
 
 /** Walking or still, from a 2-second accelerometer sample every minute (roadmap §3.8). */

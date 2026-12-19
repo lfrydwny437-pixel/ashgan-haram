@@ -18,13 +18,15 @@ object BeaconCodec {
     const val UUID16 = 0xA5A7
     const val SIZE = 13
 
-    data class Beacon(val sos: Boolean, val sosShortId: Int, val lat: Double?, val lon: Double?, val ageMin: Int, val caravanOnly: Boolean = false)
+    data class Beacon(val sos: Boolean, val sosShortId: Int, val lat: Double?, val lon: Double?, val ageMin: Int, val caravanOnly: Boolean = false,
+        /** Caravan presence token (radar, feature 16): sosShortId carries the rotating token, no position. */
+        val presence: Boolean = false)
 
     fun shortId(sosId: String): Int = (BloomFilter.hash64(sosId, 0x5A5L) ushr 32).toInt()
 
     fun encode(b: Beacon): ByteArray {
         val hasPos = b.lat != null && b.lon != null
-        val flags = (if (b.sos) 1 else 0) or (if (hasPos) 2 else 0) or (if (b.caravanOnly) 4 else 0)
+        val flags = (if (b.sos) 1 else 0) or (if (hasPos) 2 else 0) or (if (b.caravanOnly) 4 else 0) or (if (b.presence) 8 else 0)
         val out = ByteArray(SIZE)
         out[0] = VERSION.toByte(); out[1] = flags.toByte()
         for (i in 0..3) out[2 + i] = (b.sosShortId ushr (24 - 8 * i)).toByte()
@@ -43,7 +45,7 @@ object BeaconCodec {
         for (i in 0..2) { la = (la shl 8) or (d[6 + i].toInt() and 0xff); lo = (lo shl 8) or (d[9 + i].toInt() and 0xff) }
         val hasPos = flags and 2 != 0
         return Beacon(flags and 1 != 0, id, if (hasPos) unpack(la, 90.0) else null, if (hasPos) unpack(lo, 180.0) else null,
-            d[12].toInt() and 0xff, flags and 4 != 0)
+            d[12].toInt() and 0xff, flags and 4 != 0, flags and 8 != 0)
     }
 
     private const val MAX24 = (1 shl 24) - 1

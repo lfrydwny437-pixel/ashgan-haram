@@ -40,6 +40,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
     private val prefs = context.getSharedPreferences("ashgan_caravan", Context.MODE_PRIVATE)
     private var ackJob: Job? = null
     val caravans by lazy { dao.caravans() }
+    fun rowsFlow(gid: String) = dao.caravanRows(gid)
 
     companion object {
         const val TTL_MS = 23L * 60 * 60 * 1000
@@ -176,6 +177,37 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         if (keysOf(c)[c.epoch] == null) return false
         sendEncrypted(c, JSONObject().put("y", "mp").put("lat", lat).put("lon", lon).put("lb", label.trim().take(80)).put("n", profile.name), TTL_MS)
         return true
+    }
+
+    /**
+     * Radar (feature 16): a member's rotating BLE token for a 15-minute slot, HMAC-SHA256(caravan key, "presence|key|slot").
+     * Only members (who hold the caravan key) can tell whose token it is; outsiders see a random number every 15 minutes.
+     */
+    suspend fun presenceToken(gid: String, memberKey: String, slot: Long): Int? {
+        val c = dao.caravan(gid) ?: return null
+        val key = keysOf(c)[c.epoch] ?: return null
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
+        val h = mac.doFinal("presence|$memberKey|$slot".toByteArray(Charsets.UTF_8))
+        return ((h[0].toInt() and 0xff) shl 24) or ((h[1].toInt() and 0xff) shl 16) or ((h[2].toInt() and 0xff) shl 8) or (h[3].toInt() and 0xff)
+    }
+
+    /** Roll call (feature 19): the leader asks; members' phones answer automatically (encrypted, signed). */
+    suspend fun startRollCall(gid: String): String? {
+        val c = dao.caravan(gid) ?: return null
+        if (!c.isLeader || keysOf(c)[c.epoch] == null) return null
+        val id = Envelope.newId().take(16)
+        sendEncrypted(c, JSONObject().put("y", "rc").put("rc", id).put("n", profile.name), 2L * 60 * 60 * 1000)
+        return id
+    }
+
+    /** Latest roll call I started in this caravan: (id, startedAt, replies by member key → time). */
+    fun rollCallStatus(rows: List<MeshMessageEntity>): Triple<String, Long, Map<String, Long>>? {
+        val start = rows.filter { it.isMine && it.extra?.contains("\"rc\"") == true && it.extra.contains("\"y\":\"rc\"") }.maxByOrNull { it.createdAtMs } ?: return null
+        val id = runCatching { JSONObject(start.extra!!).optString("rc") }.getOrNull() ?: return null
+        val replies = rows.filter { !it.isMine && it.extra?.contains("\"rcr\"") == true && runCatching { JSONObject(it.extra!!).optString("rc") }.getOrNull() == id }
+            .groupBy { it.senderKeyId }.mapValues { (_, l) -> l.minOf { it.createdAtMs } }
+        return Triple(id, start.createdAtMs, replies)
     }
 
     /** The newest meeting point of a caravan (from any member), or null. */
@@ -425,6 +457,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         if ((y == "p" || y == "v") && media == null) return false   // malformed or over the limits: ignored
         media?.let { extra.put("m", it.toJson()).put("ep", ep) }
         when (y) {
+            "rc", "rcr" -> extra.put("rc", plain.optString("rc").take(32))
             "a" -> extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
             "r" -> if (e.senderKeyId == c.leaderKeyId) {
                 val ma = plain.optJSONArray("m") ?: JSONArray()
@@ -452,6 +485,12 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         }
         refreshMates()
         if (y == "lr" && e.senderKeyId == c.leaderKeyId && !c.isLeader) answerRequest(c, e.createdAtMs)
+        if (y == "rc" && e.senderKeyId == c.leaderKeyId && !c.isLeader && System.currentTimeMillis() - e.createdAtMs < 2L * 60 * 60 * 1000) {
+            val rc = plain.optString("rc").take(32)
+            scope.launch { runCatching { sendEncrypted(c, JSONObject().put("y", "rcr").put("rc", rc).put("n", profile.name), 2L * 60 * 60 * 1000) } }
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { tr("مدیر کاروان", "قائد القافلة", "Caravan leader") },
+                tr("✅ حضور و غیاب: گوشی شما خودکار «حاضرم» فرستاد.", "✅ تفقّد الحضور: أرسل هاتفك «حاضر» تلقائيًا.", "✅ Roll call: your phone answered «present» automatically."), gid)
+        }
         if (y == "mp" && plain.has("lat")) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel },
             tr("📍 محل قرار کاروان: ", "📍 مكان لقاء القافلة: ", "📍 Caravan meeting point: ") + plain.optString("lb").take(80), gid)
         if (y == "t" || media != null) {

@@ -98,6 +98,12 @@ sealed interface Route {
     data object ChildMode : Route
     data object Signal : Route
     data object ReturnTimerR : Route
+    // v1.8 walking & finding each other
+    data object Walk : Route
+    data object Radar : Route
+    data object RollCallR : Route
+    data object Drafts : Route
+    data object AddressCard : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -251,5 +257,10 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.ChildMode -> ChildModeScreen(app, nav, back)
         Route.Signal -> SignalScreen(back)
         Route.ReturnTimerR -> ReturnTimerScreen(app, back)
+        Route.Walk -> WalkScreen(app, nav, back)
+        Route.Radar -> RadarScreen(app, back)
+        Route.RollCallR -> RollCallScreen(app, back)
+        Route.Drafts -> DraftsScreen(app, back)
+        Route.AddressCard -> AddressCardScreen(app, back)
     }
 }

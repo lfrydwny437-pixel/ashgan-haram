@@ -24,5 +24,9 @@ object Keys {
     const val NOTIF_LOSTFOUND = "notif_lostfound"         // default false
     const val FALL_DETECT = "safety_fall_detect"         // default false (v1.7)
     const val POWER_SOS = "safety_power_sos"             // default false (v1.7)
+    const val TRACK_RECORD = "walk_track_record"         // default false (v1.8)
+    const val STEP_COUNT = "walk_step_count"             // default false (v1.8)
+    const val SEPARATION_ALERT = "walk_separation_alert" // default false (v1.8)
+    const val FINDABLE = "walk_findable_radar"           // default false (v1.8)
     const val RELAY_STATION = "mesh_relay_station"        // default false (relay-station mode, v1.6)
 }

@@ -113,6 +113,7 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r == "lostfound") nav.go(ir.ashganharam.app.ui.Route.LostFound)
                     else if (r == "lostcard") nav.go(ir.ashganharam.app.ui.Route.LostCardEdit)
                     else if (r == "safety") nav.go(ir.ashganharam.app.ui.Route.ReturnTimerR)
+                    else if (r == "drafts") nav.go(ir.ashganharam.app.ui.Route.Drafts)
                 }
             }
             delay(400)

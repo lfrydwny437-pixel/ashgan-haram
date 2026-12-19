@@ -95,6 +95,8 @@ class Mesh2PolicyTest {
         val noPos = BeaconCodec.decode(BeaconCodec.encode(b.copy(lat = null, lon = null)))!!
         assertNull(noPos.lat)
         assertNull(BeaconCodec.decode(byteArrayOf(9, 1)))
+        val pres = BeaconCodec.decode(BeaconCodec.encode(BeaconCodec.Beacon(false, 0x12345678, null, null, 0, presence = true)))!!
+        assertTrue(pres.presence); assertFalse(pres.sos); assertEquals(0x12345678, pres.sosShortId)
         assertTrue(BeaconCodec.roughMetres(-59) in 0.9..1.1); assertTrue(BeaconCodec.roughMetres(-90) > 10)
     }
 

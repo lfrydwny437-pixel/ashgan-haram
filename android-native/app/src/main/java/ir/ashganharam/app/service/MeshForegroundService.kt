@@ -62,6 +62,7 @@ class MeshForegroundService : Service() {
         app.mesh.ensureReannounce()
         SosAlerter.start(app)
         SafetyWatch.sync(this)
+        WalkWatch.sync(this)
         LockCard.update(this)
         watch?.cancel()
         watch = scope.launch {
@@ -97,6 +98,7 @@ class MeshForegroundService : Service() {
 
     override fun onDestroy() {
         SafetyWatch.stopAll(this)
+        WalkWatch.stopAll(this)
         scope.cancel()
         super.onDestroy()
     }
