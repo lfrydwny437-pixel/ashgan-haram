@@ -168,7 +168,7 @@ object ApkShare {
         if (archive.packageName != c.packageName) return tr("فایل متعلق به برنامهٔ دیگری است.", "الملف لتطبيق آخر.", "The file belongs to another app.")
         val installed = UpdateManager.signerDigests(pm.getPackageInfo(c.packageName, UpdateManager.packageInfoFlags()))
         val incoming = UpdateManager.signerDigests(archive)
-        if (incoming.isEmpty() || installed.intersect(incoming).isEmpty()) return tr("امضای فایل با برنامهٔ نصب‌شده یکی نیست؛ نصب نشد.", "التوقيع غير مطابق للتطبيق المثبّت؛ لم يُثبَّت.", "Signature differs from the installed app; not installed.")
+        if (incoming.isEmpty() || installed.intersect(incoming).isEmpty()) return tr("امضای نسخه جدید عوض شده؛ برای این نسخه یک بار حذف و نصب دوباره لازم است", "تغيّر توقيع الإصدار الجديد؛ يلزم لهذا الإصدار حذف التطبيق وتثبيته من جديد مرة واحدة", "The new version's signature has changed; this version needs a one-time uninstall and reinstall")
         val vc = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else @Suppress("DEPRECATION") archive.versionCode.toLong()
         if (vc <= UpdateManager.currentVersionCode(c)) return tr("نسخهٔ فرستاده‌شده جدیدتر از نسخهٔ شما نیست.", "النسخة المرسلة ليست أحدث من نسختك.", "The sent version is not newer than yours.")
         // Since v1.3 the sender may run a per-ABI build (e.g. arm64 only); it must contain code for this phone's processor.

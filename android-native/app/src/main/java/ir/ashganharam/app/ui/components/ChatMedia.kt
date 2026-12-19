@@ -9,6 +9,29 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import ir.ashganharam.app.R
+import ir.ashganharam.app.core.media.RecordGesture
+import ir.ashganharam.app.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -143,7 +166,7 @@ private fun PhotoContent(meta: MediaMeta, store: MediaStore, ready: Boolean) {
     Box(Modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(14.dp)).background(Ash.Bg)
         .then(if (full != null) Modifier.pressable({ open = true }, RoundedCornerShape(14.dp)) else Modifier), contentAlignment = Alignment.Center) {
         if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = if (full == null) 0.75f else 1f)
-        if (full == null) Text("⏳", color = Ash.Cream)
+        if (full == null) Icon3D(R.drawable.ic3d_hourglass, 34.dp)
     }
     if (open && full != null) Dialog({ open = false }, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).pressable({ open = false }), contentAlignment = Alignment.Center) {
@@ -156,21 +179,31 @@ private fun PhotoContent(meta: MediaMeta, store: MediaStore, ready: Boolean) {
 private fun VoiceContent(meta: MediaMeta, store: MediaStore, ready: Boolean) {
     val st by VoicePlayer.state.collectAsState()
     val mine = st.id == meta.id
+    val reduce = LocalReduceMotion.current || LocalPerf.current.lite
     val bars = remember(meta.id) { Waveform.decode(meta.wave) }
-    val frac = if (mine && st.durationMs > 0) st.positionMs / st.durationMs.toFloat() else 0f
-    Row(Modifier.widthIn(min = 200.dp, max = 260.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (ready) Ash.Gold else Ash.Elevated)
+    val target = if (mine && st.durationMs > 0) (st.positionMs / st.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    val frac by animateFloatAsState(target, if (reduce || target == 0f) tween(0) else tween(140, easing = LinearEasing), label = "voiceProgress")
+    val playing = mine && st.playing
+    val btn by animateFloatAsState(if (playing) 1.06f else 1f, if (reduce) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "playBtn")
+    Row(Modifier.widthIn(min = 210.dp, max = 270.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).graphicsLayer { scaleX = btn; scaleY = btn }.clip(CircleShape)
+            .background(if (ready) Ash.Elevated else Ash.Surface).border(1.dp, if (ready) Ash.Gold.copy(alpha = 0.6f) else Ash.Border, CircleShape)
             .then(if (ready) Modifier.pressable({ VoicePlayer.toggle(meta.id, store.file(meta)) }, CircleShape) else Modifier),
             contentAlignment = Alignment.Center) {
-            Text(if (mine && st.playing) "❚❚" else "▶", color = if (ready) Ash.Bg else Ash.Muted)
+            Crossfade(if (!ready) 0 else if (playing) 2 else 1, animationSpec = tween(if (reduce) 0 else 160), label = "playIcon") { k ->
+                Icon3D(when (k) { 0 -> R.drawable.ic3d_hourglass; 2 -> R.drawable.ic3d_pause_button; else -> R.drawable.ic3d_play_button }, if (k == 0) 24.dp else 28.dp)
+            }
         }
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(30.dp).then(if (mine) Modifier.pointerInput(meta.id) {
+                detectTapGestures { o -> VoicePlayer.seek(meta.id, o.x / size.width) }
+            } else Modifier)) {
                 val n = bars.size; val w = size.width / n
                 for (i in 0 until n) {
                     val h = (bars[i].coerceIn(0.08f, 1f)) * size.height
-                    drawRoundRect(if (i / n.toFloat() <= frac && mine) Ash.GoldLight else Ash.Muted.copy(alpha = 0.6f),
+                    val played = mine && (i + 0.5f) / n <= frac
+                    drawRoundRect(if (played) Ash.GoldLight else Ash.Muted.copy(alpha = 0.55f),
                         Offset(i * w + w * 0.2f, (size.height - h) / 2), Size(w * 0.6f, h), CornerRadius(w * 0.3f))
                 }
             }
@@ -184,10 +217,15 @@ private fun VoiceContent(meta: MediaMeta, store: MediaStore, ready: Boolean) {
     }
 }
 
+/** What the voice part of the composer is doing. */
+private enum class RecPhase { IDLE, HOLD, LOCKED, DISCARD }
+
 /**
- * Chat input: text, photo (camera or gallery) and voice (hold the mic to record; slide up to lock hands-free; slide
- * sideways to cancel; max 2 minutes). Permissions are asked when first needed, with a way to the app's settings after
- * "don't ask again".
+ * Chat input: text, photo (camera or gallery) and voice, Telegram style: hold the mic → a big gold mic grows past the
+ * bar with a ring that breathes with your voice, a red dot and a live timer; slide toward the hint to cancel (3D
+ * wastebasket animation), slide up to the padlock to record hands-free, lift to send. 60 seconds at most. The mic
+ * permission is asked with a Persian explanation first, with a way to the app's settings after "don't ask again".
+ * The bar is laid out like the owner's reference (mic on the right, cancel by sliding left) in every language.
  */
 @Composable
 fun ChatComposer(
@@ -198,16 +236,30 @@ fun ChatComposer(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val reduce = LocalReduceMotion.current || LocalPerf.current.lite
+    val textDir = LocalLayoutDirection.current
     var text by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var needSettings by remember { mutableStateOf(false) }
+    var rationale by remember { mutableStateOf(false) }
     val recorder = remember { VoiceRecorder(context.applicationContext) }
-    var recording by remember { mutableStateOf(false) }
-    var locked by remember { mutableStateOf(false) }
+    var phase by remember { mutableStateOf(RecPhase.IDLE) }
+    var dragX by remember { mutableStateOf(0f) }
+    var dragY by remember { mutableStateOf(0f) }
+    var cancelP by remember { mutableStateOf(0f) }
+    var lockP by remember { mutableStateOf(0f) }
     val elapsed by recorder.elapsedMs.collectAsState()
+    val level by recorder.level.collectAsState()
+    val levels = remember { mutableStateListOf<Float>() }
+    val shake = remember { Animatable(0f) }
     DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+    LaunchedEffect(phase) {
+        if (phase == RecPhase.HOLD) levels.clear()
+        if (phase == RecPhase.HOLD || phase == RecPhase.LOCKED) recorder.level.collect { levels.add(it); if (levels.size > 60) levels.removeAt(0) }
+    }
 
     fun deliver(pm: PreparedMedia?) {
         busy = null
@@ -244,19 +296,43 @@ fun ChatComposer(
         }
     }
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) notice = tr("حالا دکمهٔ میکروفون را نگه دارید و صحبت کنید.", "الآن اضغط مطوّلًا على زر الميكروفون وتحدث.", "Now hold the microphone button and speak.")
+        if (ok) { needSettings = false; notice = tr("حالا دکمهٔ میکروفون را نگه دارید و صحبت کنید.", "الآن اضغط مطوّلًا على زر الميكروفون وتحدث.", "Now hold the microphone button and speak.") }
         else {
             needSettings = deniedForever(Manifest.permission.RECORD_AUDIO)
             notice = tr("برای پیام صوتی اجازهٔ میکروفون لازم است. صدا فقط برای اعضای همین گفت‌وگو فرستاده می‌شود.", "يلزم إذن الميكروفون للرسالة الصوتية. يُرسَل الصوت لأعضاء هذه المحادثة فقط.", "Microphone permission is needed for voice messages. Audio goes only to this conversation.")
         }
     }
     fun has(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+    fun resetDrag() { dragX = 0f; dragY = 0f; cancelP = 0f; lockP = 0f }
+    fun discard() {
+        recorder.cancel(); resetDrag()
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        phase = RecPhase.DISCARD
+        if (!reduce) scope.launch { for (x in listOf(16f, -13f, 9f, -5f, 0f)) shake.animateTo(x, tween(55)) }
+    }
     fun finishRecording(send: Boolean) {
-        recording = false; locked = false
-        if (!send) { recorder.cancel(); return }
-        deliver(recorder.stop() ?: run { notice = tr("پیام صوتی خیلی کوتاه بود.", "الرسالة الصوتية قصيرة جدًا.", "The voice message was too short."); return })
+        if (phase != RecPhase.HOLD && phase != RecPhase.LOCKED) return
+        if (!send) { discard(); return }
+        phase = RecPhase.IDLE; resetDrag()
+        val pm = recorder.stop()
+        if (pm == null) { notice = tr("برای ضبط پیام صوتی، دکمهٔ میکروفون را نگه دارید.", "اضغط مطوّلًا على زر الميكروفون لتسجيل رسالة صوتية.", "Hold the microphone button to record a voice message."); return }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        deliver(pm)
     }
     recorder.onMaxReached = { scope.launch { finishRecording(true) } }
+
+    if (rationale) AlertDialog(
+        onDismissRequest = { rationale = false },
+        icon = { Icon3D(R.drawable.ic3d_microphone, 48.dp) },
+        title = { Text(tr("اجازهٔ میکروفون", "إذن الميكروفون", "Microphone permission")) },
+        text = { Text(tr(
+            "برای فرستادن پیام صوتی، عاشقان حرم به میکروفون نیاز دارد. صدا فقط وقتی دکمهٔ میکروفون را نگه داشته‌اید (یا قفل کرده‌اید) ضبط می‌شود، حداکثر ۶۰ ثانیه، و فقط برای همین گفت‌وگو فرستاده می‌شود؛ در پیام خصوصی و کاروان رمزنگاری‌شده است. هیچ صدایی به اینترنت فرستاده نمی‌شود.",
+            "لإرسال رسالة صوتية يحتاج «عشّاق الحرم» إلى الميكروفون. يُسجَّل الصوت فقط أثناء ضغطك على الزر (أو بعد قفله)، ٦٠ ثانية كحد أقصى، ويُرسَل لهذه المحادثة فقط؛ وهو مشفّر في الرسائل الخاصة والقافلة. لا يُرسَل أي صوت إلى الإنترنت.",
+            "To send voice messages the app needs the microphone. Audio is recorded only while you hold (or lock) the mic button, 60 seconds at most, and goes only to this conversation; private chats and caravans are encrypted. No audio is sent to the internet.")) },
+        confirmButton = { TextButton({ rationale = false; micPerm.launch(Manifest.permission.RECORD_AUDIO) }) { Text(tr("اجازه می‌دهم", "أسمح", "Allow"), color = Ash.GoldLight) } },
+        dismissButton = { TextButton({ rationale = false }) { Text(tr("الان نه", "ليس الآن", "Not now"), color = Ash.Muted) } },
+        containerColor = Ash.Surface, titleContentColor = Ash.Cream, textContentColor = Ash.Cream,
+    )
 
     Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
         (busy ?: notice)?.let { msg ->
@@ -266,63 +342,114 @@ fun ChatComposer(
                     modifier = Modifier.pressable({ runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }).padding(6.dp))
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(if (recording) Ash.Elevated else Ash.Surface)
-                .border(1.dp, if (recording) Ash.Red.copy(alpha = 0.6f) else Ash.Border, RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (recording) {
-                Text("● " + mmss(elapsed.toInt()) + " / " + mmss(MediaPolicy.MAX_VOICE_MS), color = Ash.Red, style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.width(8.dp))
-                Text(if (locked) tr("ضبط بدون دست", "تسجيل دون يد", "Hands-free") else tr("↑ قفل • ↔ لغو", "↑ قفل • ↔ إلغاء", "↑ lock • ↔ cancel"),
-                    color = Ash.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                if (locked) {
-                    Text("✕", color = Ash.Muted, modifier = Modifier.size(40.dp).clip(CircleShape).pressable({ finishRecording(false) }, CircleShape).padding(10.dp))
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Ash.Gold).pressable({ finishRecording(true) }, CircleShape), contentAlignment = Alignment.Center) { Text("➤", color = Ash.Bg) }
-                }
-            } else {
-                Box {
-                    Box(Modifier.size(40.dp).clip(CircleShape).pressable({ menu = true }, CircleShape), contentAlignment = Alignment.Center) { Text("📎", color = Ash.Cream) }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text(tr("📷  دوربین", "📷  الكاميرا", "📷  Camera")) }, {
-                            menu = false; if (has(Manifest.permission.CAMERA)) openCamera() else camPerm.launch(Manifest.permission.CAMERA)
-                        })
-                        DropdownMenuItem({ Text(tr("🖼  گالری", "🖼  المعرض", "🖼  Gallery")) }, {
-                            menu = false; runCatching { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                        })
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
+                val active = phase == RecPhase.HOLD || phase == RecPhase.LOCKED
+                Row(
+                    Modifier.fillMaxWidth().padding(end = 54.dp).graphicsLayer { translationX = shake.value * density }
+                        .heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(if (active) Ash.Elevated else Ash.Surface)
+                        .border(1.dp, if (active) Ash.Red.copy(alpha = 0.45f) else Ash.Border, RoundedCornerShape(26.dp)).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Crossfade(phase, animationSpec = tween(if (reduce) 0 else 180), label = "composer") { ph ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                            when (ph) {
+                                RecPhase.IDLE -> {
+                                    Box {
+                                        Box(Modifier.size(40.dp).clip(CircleShape).pressable({ menu = true }, CircleShape), contentAlignment = Alignment.Center) { Icon3D(R.drawable.ic3d_paperclip, 26.dp) }
+                                        CompositionLocalProvider(LocalLayoutDirection provides textDir) {
+                                            DropdownMenu(menu, { menu = false }) {
+                                                DropdownMenuItem({ Text(tr("دوربین", "الكاميرا", "Camera")) }, {
+                                                    menu = false; if (has(Manifest.permission.CAMERA)) openCamera() else camPerm.launch(Manifest.permission.CAMERA)
+                                                }, leadingIcon = { Icon3D(R.drawable.ic3d_camera, 24.dp) })
+                                                DropdownMenuItem({ Text(tr("گالری", "المعرض", "Gallery")) }, {
+                                                    menu = false; runCatching { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                                                }, leadingIcon = { Icon3D(R.drawable.ic3d_framed_picture, 24.dp) })
+                                            }
+                                        }
+                                    }
+                                    CompositionLocalProvider(LocalLayoutDirection provides textDir) {
+                                        Box(Modifier.weight(1f).padding(vertical = 12.dp, horizontal = 4.dp)) {
+                                            if (text.isEmpty()) Text(placeholder, color = Ash.Muted, maxLines = 1)
+                                            BasicTextField(text, { if (it.length <= maxLen) text = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ash.Cream), cursorBrush = SolidColor(Ash.Gold), modifier = Modifier.fillMaxWidth())
+                                        }
+                                    }
+                                }
+                                RecPhase.HOLD -> {
+                                    Spacer(Modifier.width(6.dp)); RecDot(reduce); Spacer(Modifier.width(8.dp)); RecTimer(elapsed)
+                                    Spacer(Modifier.width(10.dp))
+                                    CancelHint(dragX, cancelP, elapsed, reduce, Modifier.weight(1f).padding(end = 30.dp))
+                                }
+                                RecPhase.LOCKED -> {
+                                    Box(Modifier.size(40.dp).clip(CircleShape).pressable({ finishRecording(false) }, CircleShape), contentAlignment = Alignment.Center) { Icon3D(R.drawable.ic3d_wastebasket, 28.dp) }
+                                    Spacer(Modifier.width(4.dp)); RecDot(reduce); Spacer(Modifier.width(8.dp)); RecTimer(elapsed)
+                                    Spacer(Modifier.width(10.dp))
+                                    if (RecordGesture.showCountdown(elapsed)) Text(Geo.faDigits("${RecordGesture.remainingSec(elapsed)}") + tr(" ثانیه مانده", " ثانية متبقية", " s left"), color = Ash.Red, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                    else LiveWave(levels, Modifier.weight(1f).padding(end = 18.dp))
+                                }
+                                RecPhase.DISCARD -> {
+                                    TrashAnimation(reduce) { if (phase == RecPhase.DISCARD) phase = RecPhase.IDLE }
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(tr("لغو شد", "أُلغي", "Cancelled"), color = Ash.Muted, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
                     }
                 }
-                Box(Modifier.weight(1f).padding(vertical = 10.dp, horizontal = 4.dp)) {
-                    if (text.isEmpty()) Text(placeholder, color = Ash.Muted)
-                    BasicTextField(text, { if (it.length <= maxLen) text = it }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ash.Cream), cursorBrush = SolidColor(Ash.Gold), modifier = Modifier.fillMaxWidth())
-                }
-            }
-            Spacer(Modifier.width(6.dp))
-            if (!recording && text.isNotBlank()) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(Ash.Gold).pressable({
-                    val t = text.trim(); if (t.isNotEmpty()) { text = ""; notice = null; onSendText(t) }
-                }, CircleShape), contentAlignment = Alignment.Center) { Text("➤", color = Ash.Bg) }
-            } else if (!locked) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(if (recording) Ash.Red else Ash.Elevated)
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            if (!has(Manifest.permission.RECORD_AUDIO)) { micPerm.launch(Manifest.permission.RECORD_AUDIO); return@awaitEachGesture }
-                            VoicePlayer.stop()
-                            if (!recorder.start()) { notice = tr("میکروفون در دسترس نیست.", "الميكروفون غير متاح.", "Microphone unavailable."); return@awaitEachGesture }
-                            recording = true; notice = null
-                            var cancelled = false
-                            while (true) {
-                                val ev = awaitPointerEvent()
-                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                val dy = ch.position.y - down.position.y; val dx = ch.position.x - down.position.x
-                                if (dy < -120f) { locked = true; break }
-                                if (abs(dx) > 160f) { cancelled = true; break }
-                                if (!ch.pressed) break
-                            }
-                            if (!locked) finishRecording(!cancelled)
+                // Action slot on the right: send text, or the mic (hold) / send (locked). Its 48 dp touch target never moves.
+                Box(Modifier.align(Alignment.CenterEnd).size(48.dp), contentAlignment = Alignment.Center) {
+                    when {
+                        phase == RecPhase.IDLE && text.isNotBlank() -> Box(Modifier.size(46.dp).clip(CircleShape).background(Ash.Gold).pressable({
+                            val t = text.trim(); if (t.isNotEmpty()) { text = ""; notice = null; onSendText(t) }
+                        }, CircleShape), contentAlignment = Alignment.Center) { SendGlyph() }
+                        phase == RecPhase.LOCKED -> {
+                            val pop = remember { Animatable(if (reduce) 1f else 0.6f) }
+                            LaunchedEffect(Unit) { if (!reduce) pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
+                            Box(Modifier.requiredSize(60.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape)
+                                .background(Brush.radialGradient(listOf(Ash.GoldLight, Ash.Gold))).pressable({ finishRecording(true) }, CircleShape),
+                                contentAlignment = Alignment.Center) { SendGlyph(26.dp) }
                         }
-                    }, contentAlignment = Alignment.Center) { Text("🎤") }
+                        else -> Box(Modifier.size(48.dp).pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (phase != RecPhase.IDLE) return@awaitEachGesture
+                                if (!has(Manifest.permission.RECORD_AUDIO)) {
+                                    if (needSettings) micPerm.launch(Manifest.permission.RECORD_AUDIO) else rationale = true
+                                    return@awaitEachGesture
+                                }
+                                VoicePlayer.stop()
+                                if (!recorder.start()) { notice = tr("میکروفون در دسترس نیست.", "الميكروفون غير متاح.", "Microphone unavailable."); return@awaitEachGesture }
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                notice = null; resetDrag(); phase = RecPhase.HOLD
+                                val cancelPx = 120.dp.toPx(); val lockPx = 95.dp.toPx()
+                                var decision = RecordGesture.Decision.NONE
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!ch.pressed) break
+                                    ch.consume()
+                                    val toward = (down.position.x - ch.position.x).coerceAtLeast(0f)
+                                    val up = (down.position.y - ch.position.y).coerceAtLeast(0f)
+                                    val ph = RecordGesture.evaluate(toward, up, cancelPx, lockPx)
+                                    dragX = toward; dragY = up; cancelP = ph.cancel; lockP = ph.lock
+                                    if (ph.decision != RecordGesture.Decision.NONE) { decision = ph.decision; break }
+                                    if (phase != RecPhase.HOLD) break   // 60 s reached and already sent
+                                }
+                                when (decision) {
+                                    RecordGesture.Decision.LOCK -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); resetDrag(); phase = RecPhase.LOCKED }
+                                    RecordGesture.Decision.CANCEL -> if (phase == RecPhase.HOLD) discard()
+                                    RecordGesture.Decision.NONE -> if (phase == RecPhase.HOLD) finishRecording(true)
+                                }
+                            }
+                        }, contentAlignment = Alignment.Center) {
+                            if (phase == RecPhase.HOLD) {
+                                LockBubble(dragY, lockP, cancelP, reduce)
+                                BigMicButton(level, dragX, dragY, cancelP, reduce)
+                            } else Box(Modifier.size(46.dp).clip(CircleShape).background(Ash.Elevated).border(1.dp, Ash.Gold.copy(alpha = 0.35f), CircleShape),
+                                contentAlignment = Alignment.Center) { Icon3D(R.drawable.ic3d_microphone, 30.dp) }
+                        }
+                    }
+                }
             }
         }
     }

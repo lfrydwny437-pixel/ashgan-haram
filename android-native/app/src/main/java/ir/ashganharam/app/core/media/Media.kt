@@ -67,7 +67,10 @@ data class MediaMeta(
 object MediaPolicy {
     const val MAX_PHOTO_BYTES = 220 * 1024        // target ~150 KB; hard cap
     const val MAX_VOICE_BYTES = 320 * 1024        // 2 min at ~16 kb/s ≈ 240 KB
+    /** Longest voice note ACCEPTED from the network (v1.3–v1.4 phones could record 2 minutes). */
     const val MAX_VOICE_MS = 120_000
+    /** Longest voice note this version RECORDS (≈ 120 KB at 16 kb/s, about 10 mesh chunks: friendly to Nearby). */
+    const val RECORD_MAX_MS = 60_000
     const val MAX_THUMB_B64 = 9000
     const val PHOTO_MAX_PX = 1280
     const val PHOTO_TARGET_BYTES = 150 * 1024

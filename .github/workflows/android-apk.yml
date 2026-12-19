@@ -57,15 +57,25 @@ jobs:
           KS_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          # APK Signature Scheme v3 key rotation lineage (shared debug key → private key). With it, phones that have a
+          # debug-signed build update in place: Android 9+ via the v3 lineage, Android 5–8 via the v1/v2 signature,
+          # which stays on the old key.
+          LINEAGE_B64: ${{ secrets.RELEASE_LINEAGE_B64 }}
         run: |
-          if [ -z "$KS_B64" ]; then echo "No private key configured: preview stays signed with the shared debug key (v1.1 updates in place)."; exit 0; fi
+          if [ -z "$KS_B64" ]; then echo "No private key configured: preview stays signed with the shared debug key (older builds update in place)."; exit 0; fi
           echo "$KS_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.keystore"
           [ -n "$KS_PASS" ] || { echo "::error::RELEASE_KEYSTORE_PASSWORD is missing"; exit 1; }
-          echo "Private release key configured: APKs are signed with it (phones with a debug-key build must uninstall once)."
           echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           echo "RELEASE_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
-          [ -n "$KS_ALIAS" ] && echo "RELEASE_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
-          [ -n "$KEY_PASS" ] && echo "RELEASE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=${KS_ALIAS:-ashgan-release}" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}" >> "$GITHUB_ENV"
+          if [ -n "$LINEAGE_B64" ]; then
+            echo "$LINEAGE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.lineage"
+            echo "RELEASE_LINEAGE_PATH=$RUNNER_TEMP/release.lineage" >> "$GITHUB_ENV"
+            echo "Private key + rotation lineage configured: APKs are re-signed with v3 key rotation (debug → private); installed debug-key builds update in place."
+          else
+            echo "Private key configured WITHOUT lineage: APKs are signed with the private key only (phones with a debug-key build must uninstall once)."
+          fi
 
       - name: Unit tests (routing, SOS, Iraq area, search, directions, report/block, caravan crypto, mawkib merge, update manifest + ABI choice, device tiers, media chunking/encryption, prayer times, low-power mesh, caravan auto location, private chat crypto, lost & found, phrases, dinar converter)
         run: |
@@ -88,16 +98,53 @@ jobs:
           sha256sum ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk | tee SHA256SUMS.txt
           sha256sum ashgan-haram-debug.apk > ashgan-haram-debug.apk.sha256
           APKSIGNER=$(ls -d "$ANDROID_SDK"/build-tools/*/apksigner | sort -V | tail -1)
-          SIGNER=$("$APKSIGNER" verify --print-certs ashgan-haram-universal.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          LINEAGE=""
+          if [ -n "${RELEASE_LINEAGE_PATH:-}" ]; then
+            # v3 key rotation: v1/v2 stay on the shared debug key (Android 5–8), v3 = private key + lineage (Android 9+).
+            for f in ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk ashgan-haram-debug.apk; do
+              "$APKSIGNER" sign --ks app/debug-shared.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+                --next-signer --ks "$RELEASE_KEYSTORE_PATH" --ks-key-alias "$RELEASE_KEY_ALIAS" --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+                --lineage "$RELEASE_LINEAGE_PATH" --rotation-min-sdk-version 28 \
+                --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "rot-$f" "$f"
+              mv "rot-$f" "$f"
+            done
+            "$APKSIGNER" verify -v --print-certs ashgan-haram-universal.apk | grep -E "Verified using|Signer|SHA-256" | head -20
+            LINEAGE=$("$APKSIGNER" lineage --in "$RELEASE_LINEAGE_PATH" --print-certs | grep 'certificate SHA-256 digest' | awk '{print $NF}' | paste -sd, -)
+            # The certificate every Android version sees (oldest in the lineage) is what v1.4 updaters compare against.
+            SIGNER=$(echo "$LINEAGE" | cut -d, -f1)
+            sha256sum ashgan-haram-universal.apk ashgan-haram-arm64-v8a.apk ashgan-haram-armeabi-v7a.apk | tee SHA256SUMS.txt
+            sha256sum ashgan-haram-debug.apk > ashgan-haram-debug.apk.sha256
+          else
+            SIGNER=$("$APKSIGNER" verify --print-certs ashgan-haram-universal.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          fi
           for f in ashgan-haram-*.apk; do "$APKSIGNER" verify "$f" || { echo "signature check failed: $f"; exit 1; }; done
+          echo "signer=$SIGNER" >> "$GITHUB_OUTPUT"; echo "lineage=$LINEAGE" >> "$GITHUB_OUTPUT"
+          # Signature change vs. the previous 'latest' build → one line at the top of this version's release notes.
+          PREV=$(curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/update.json" 2>/dev/null || true)
+          PREV_SIGNER=$(echo "$PREV" | python3 -c 'import json,sys
+          try: print(json.load(sys.stdin).get("signerSha256","").lower())
+          except Exception: print("")')
+          PREV_LINEAGE=$(echo "$PREV" | python3 -c 'import json,sys
+          try: print(",".join(json.load(sys.stdin).get("signerLineage",[])))
+          except Exception: print("")')
+          KEYNOTE=""
+          if [ -n "$PREV_SIGNER" ]; then
+            if [ -n "$LINEAGE" ] && [ -z "$PREV_LINEAGE" ] && echo ",$LINEAGE," | grep -qi ",$PREV_SIGNER,"; then
+              KEYNOTE="امضای برنامه از این نسخه به کلید خصوصی ASMAN STUDIO ارتقا یافت (چرخش کلید v3)؛ به‌روزرسانی روی نسخهٔ قبلی بدون حذف نصب می‌شود."
+            elif [ "${SIGNER,,}" != "$PREV_SIGNER" ] && ! echo ",$LINEAGE," | grep -qi ",$PREV_SIGNER,"; then
+              KEYNOTE="امضای نسخه جدید عوض شده؛ برای این نسخه یک بار حذف و نصب دوباره لازم است"
+            fi
+          fi
+          printf '%s' "$KEYNOTE" > keynote.txt
           SIZE=$(stat -c%s ashgan-haram-universal.apk)
           SHA=$(sha256sum ashgan-haram-universal.apk | cut -d' ' -f1)
-          VN="1.4.${VERSION_CODE}"
+          VN="1.5.${VERSION_CODE}"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"; echo "sha=$SHA" >> "$GITHUB_OUTPUT"; echo "vn=$VN" >> "$GITHUB_OUTPUT"
           SUBJECT=$(git log -1 --pretty=%s | head -c 300)
           cat > make_update.py <<'PY'
           import json, sys, hashlib, os
           vc, vn, base, signer, subject = sys.argv[1:6]
+          lineage = [x.lower() for x in (sys.argv[6] if len(sys.argv) > 6 else "").split(",") if x]
           def sha(f):
               h = hashlib.sha256()
               with open(f, 'rb') as fh:
@@ -105,18 +152,18 @@ jobs:
               return h.hexdigest()
           apks = [{"abi": a, "url": f"{base}/ashgan-haram-{a}.apk", "sha256": sha(f"ashgan-haram-{a}.apk"),
                    "sizeBytes": os.path.getsize(f"ashgan-haram-{a}.apk")} for a in ["arm64-v8a", "armeabi-v7a"]]
-          log = {"fa": f"نسخهٔ {vn}: پیام خصوصی دونفرهٔ رمزنگاری‌شده، تابلوی اشیای گمشده، اشتراک خودکار موقعیت در کاروان، حالت کم‌مصرف شبکه، عبارات عربی و راهنمای دینار.",
-                 "ar": f"الإصدار {vn}: رسائل خاصة مشفّرة، لوحة المفقودات، مشاركة الموقع تلقائيًا في القافلة، وضع توفير الطاقة للشبكة، عبارات عربية ودليل الدينار.",
-                 "en": f"Version {vn}: encrypted private messages, lost & found board, automatic caravan location sharing, low-power network mode, Arabic phrases and a dinar guide."}
+          log = {"fa": f"نسخهٔ {vn}: ضبط پیام صوتی مثل تلگرام (نگه داشتن، کشیدن برای لغو، قفل برای ضبط بدون دست، حداکثر ۶۰ ثانیه) در گفت‌وگوی خصوصی و کاروان، پخش زیباتر پیام صوتی، آیکون‌های سه‌بعدی تازه، آماده‌سازی کلید امضای خصوصی.",
+                 "ar": f"الإصدار {vn}: تسجيل الرسائل الصوتية مثل تيليجرام (اضغط مطوّلًا، اسحب للإلغاء، اقفل للتسجيل دون يد، ٦٠ ثانية كحد أقصى) في المحادثة الخاصة والقافلة، تشغيل أجمل للصوت، أيقونات ثلاثية الأبعاد جديدة.",
+                 "en": f"Version {vn}: Telegram-style voice recording (hold, slide to cancel, lock for hands-free, 60 s max) in private and caravan chats, nicer voice playback, new 3D icons, private signing key groundwork."}
           print(json.dumps({"schema": 2, "packageName": "ir.ashganharam.app", "versionCode": int(vc), "versionName": vn, "minSdk": 21,
                             "apkUrl": f"{base}/ashgan-haram-universal.apk", "sha256": sha("ashgan-haram-universal.apk"),
-                            "sizeBytes": os.path.getsize("ashgan-haram-universal.apk"), "signerSha256": signer.lower(),
+                            "sizeBytes": os.path.getsize("ashgan-haram-universal.apk"), "signerSha256": signer.lower(), "signerLineage": lineage,
                             "changelogFa": log["fa"], "changelog": log, "apks": apks}, ensure_ascii=False, indent=1))
           PY
           # update.json for the stable 'latest' release (the in-app updater reads this one) …
-          python3 make_update.py "$VERSION_CODE" "$VN" "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest" "$SIGNER" "$SUBJECT" > update.json
+          python3 make_update.py "$VERSION_CODE" "$VN" "https://github.com/${GITHUB_REPOSITORY}/releases/download/latest" "$SIGNER" "$SUBJECT" "$LINEAGE" > update.json
           # … and the same manifest pointing at the per-version release's own files.
-          mkdir -p ver && python3 make_update.py "$VERSION_CODE" "$VN" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VN}" "$SIGNER" "$SUBJECT" > ver/update.json
+          mkdir -p ver && python3 make_update.py "$VERSION_CODE" "$VN" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VN}" "$SIGNER" "$SUBJECT" "$LINEAGE" > ver/update.json
           cat update.json
           {
             echo "### APKs (versionCode $VERSION_CODE, signer $SIGNER)"
@@ -137,7 +184,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Ashgan Haram — preview ${{ steps.apk.outputs.vn }} (release-like build: R8, not debuggable, shared debug key). Android 5.0+ (minSdk 21).
+          NOTES="Ashgan Haram — preview ${{ steps.apk.outputs.vn }} (release-like build: R8, not debuggable; signer ${{ steps.apk.outputs.signer }}${{ steps.apk.outputs.lineage && ', v3 rotation lineage' || '' }}). Android 5.0+ (minSdk 21).
           Smaller per-phone downloads (arm64-v8a / armeabi-v7a) are on the 'latest' release; the app's updater picks the right one.
           Commit: ${GITHUB_SHA}
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
@@ -172,13 +219,19 @@ jobs:
           # x86/x86_64 are no longer built; drop old copies (after the new update.json, which no longer lists them).
           for OLD in ashgan-haram-x86.apk ashgan-haram-x86_64.apk; do gh release delete-asset latest "$OLD" -y 2>/dev/null || true; done
 
-      - name: Per-version release (tag v1.4.<versionCode>, normal release, NOT marked Latest; universal APK always attached)
+      - name: Per-version release (tag v1.5.<versionCode>, normal release, NOT marked Latest; universal APK always attached)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VN="${{ steps.apk.outputs.vn }}"; TAG="v${VN}"
           # Persian changelog: the current section of CHANGELOG_FA.md (from its first "## " heading to the next one).
           awk 'BEGIN{n=0} /^## /{n++} n==1{print}' CHANGELOG_FA.md > ver/notes-section.md || true
+          KEYNOTE=$(cat keynote.txt 2>/dev/null || true)
+          if [ -n "$KEYNOTE" ]; then
+            # first build whose signature differs from the previous one: same line on top of the changelog section
+            awk -v k="$KEYNOTE" 'BEGIN{n=0;done=0} /^## /{n++} {print} n==1 && !done && /^## /{print "- **" k "**"; done=1}' CHANGELOG_FA.md > ver/cl.md && mv ver/cl.md CHANGELOG_FA.md
+            awk 'BEGIN{n=0} /^## /{n++} n==1{print}' CHANGELOG_FA.md > ver/notes-section.md || true
+          fi
           {
             echo "## عاشقان حرم ${VN}"
             echo

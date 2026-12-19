@@ -54,7 +54,7 @@ object PhotoPrep {
 
 /**
  * Voice notes: AAC-LC, mono, 16 kHz, ~16 kb/s in an MP4 container (plays on every Android from 5.0; Opus/Ogg would be
- * a little smaller but older phones cannot play it), at most 2 minutes. Amplitude is sampled for the waveform.
+ * a little smaller but Android 5–9 cannot record or play it), at most 60 seconds (older versions: 2 minutes). Amplitude is sampled for the waveform.
  */
 class VoiceRecorder(private val c: Context) {
     private var rec: MediaRecorder? = null
@@ -79,7 +79,7 @@ class VoiceRecorder(private val c: Context) {
             r.setAudioChannels(1)
             r.setAudioSamplingRate(16_000)
             r.setAudioEncodingBitRate(MediaPolicy.VOICE_BITRATE)
-            r.setMaxDuration(MediaPolicy.MAX_VOICE_MS)
+            r.setMaxDuration(MediaPolicy.RECORD_MAX_MS)
             r.setOutputFile(f.absolutePath)
             r.setOnInfoListener { _, what, _ -> if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) onMaxReached?.invoke() }
             r.prepare(); r.start()
@@ -87,7 +87,7 @@ class VoiceRecorder(private val c: Context) {
             job = CoroutineScope(Dispatchers.Default).launch {
                 while (isActive) {
                     val a = runCatching { rec?.maxAmplitude ?: 0 }.getOrDefault(0)
-                    samples.add(a); _level.value = (a / 20000f).coerceIn(0f, 1f)
+                    samples.add(a); _level.value = RecordGesture.level(a)
                     _elapsed.value = System.currentTimeMillis() - startedAt
                     delay(100)
                 }
@@ -100,7 +100,7 @@ class VoiceRecorder(private val c: Context) {
     fun stop(): PreparedMedia? {
         val r = rec ?: return null
         job?.cancel()
-        val dur = (System.currentTimeMillis() - startedAt).toInt().coerceAtMost(MediaPolicy.MAX_VOICE_MS)
+        val dur = (System.currentTimeMillis() - startedAt).toInt().coerceAtMost(MediaPolicy.RECORD_MAX_MS)
         val ok = runCatching { r.stop() }.isSuccess
         runCatching { r.release() }
         rec = null
@@ -166,6 +166,15 @@ object VoicePlayer {
             _state.value = State(id, true, 0, p.duration, s.speed)
             applySpeed(s.speed); tick()
         }.onFailure { runCatching { p.release() } }
+    }
+
+    /** Jumps the note that is playing (or paused) to [fraction] 0..1 of its length. */
+    fun seek(id: String, fraction: Float) {
+        val s = _state.value
+        if (s.id != id || mp == null || s.durationMs <= 0) return
+        val pos = (fraction.coerceIn(0f, 1f) * s.durationMs).toInt()
+        runCatching { mp?.seekTo(pos) }
+        _state.value = s.copy(positionMs = pos)
     }
 
     fun cycleSpeed() {

@@ -310,8 +310,14 @@ object UpdateManager {
         if (vc != m.versionCode || vc <= currentVersionCode(c)) return tr("شمارهٔ نسخهٔ فایل با اطلاعات اعلام‌شده نمی‌خواند.", "رقم إصدار الملف لا يطابق المعلومات المعلنة.", "The file's version number does not match the announced information.")
         val installed = signerDigests(c.packageManager.getPackageInfo(c.packageName, packageInfoFlags()))
         val incoming = signerDigests(archive)
-        if (incoming.isEmpty() || installed.intersect(incoming).isEmpty()) return tr("امضای فایل با امضای برنامهٔ نصب‌شده یکی نیست؛ نصب نشد.", "توقيع الملف لا يطابق توقيع التطبيق المثبَّت؛ لم يُثبَّت.", "The file's signature differs from the installed app; not installed.")
-        if (m.signerSha256 != null && m.signerSha256.lowercase() !in incoming) return tr("امضای فایل با امضای اعلام‌شده در فهرست نسخه یکی نیست.", "توقيع الملف لا يطابق التوقيع المعلن في قائمة الإصدار.", "The file's signature does not match the one announced in the version list.")
+        when (ir.ashganharam.app.core.update.SignerPolicy.check(installed, incoming, m.signerSha256, m.signerLineage)) {
+            ir.ashganharam.app.core.update.SignerPolicy.Result.SIGNER_CHANGED -> return tr(
+                "امضای نسخه جدید عوض شده؛ برای این نسخه یک بار حذف و نصب دوباره لازم است",
+                "تغيّر توقيع الإصدار الجديد؛ يلزم لهذا الإصدار حذف التطبيق وتثبيته من جديد مرة واحدة",
+                "The new version's signature has changed; this version needs a one-time uninstall and reinstall")
+            ir.ashganharam.app.core.update.SignerPolicy.Result.NOT_ANNOUNCED -> return tr("امضای فایل با امضای اعلام‌شده در فهرست نسخه یکی نیست.", "توقيع الملف لا يطابق التوقيع المعلن في قائمة الإصدار.", "The file's signature does not match the one announced in the version list.")
+            ir.ashganharam.app.core.update.SignerPolicy.Result.OK -> Unit
+        }
         return null
     }
 
