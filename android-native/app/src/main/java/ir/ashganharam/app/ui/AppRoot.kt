@@ -90,6 +90,14 @@ sealed interface Route {
     // v1.6
     data object MeshHealth : Route
     data object OemGuide : Route
+    // v1.7 personal safety
+    data object Safety : Route
+    data object LostCardEdit : Route
+    data object MedicalEdit : Route
+    data object Dependents : Route
+    data object ChildMode : Route
+    data object Signal : Route
+    data object ReturnTimerR : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -188,6 +196,7 @@ private fun MainShell(app: AshganApplication) {
         if (nav.current.isTab()) {
             BottomBar(current = nav.current, onSelect = { nav.tab(it) }, modifier = Modifier.align(Alignment.BottomCenter))
         }
+        FallCountdownOverlay(app)
     }
 }
 
@@ -235,5 +244,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Currency -> CurrencyScreen(app, back)
         Route.MeshHealth -> MeshHealthScreen(app, back)
         Route.OemGuide -> OemGuideScreen(back)
+        Route.Safety -> SafetyScreen(app, nav, back)
+        Route.LostCardEdit -> LostCardEditScreen(app, back)
+        Route.MedicalEdit -> MedicalEditScreen(app, back)
+        Route.Dependents -> DependentsScreen(app, back)
+        Route.ChildMode -> ChildModeScreen(app, nav, back)
+        Route.Signal -> SignalScreen(back)
+        Route.ReturnTimerR -> ReturnTimerScreen(app, back)
     }
 }

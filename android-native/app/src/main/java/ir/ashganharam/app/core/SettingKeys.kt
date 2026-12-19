@@ -22,5 +22,7 @@ object Keys {
     const val LOW_POWER_AUTO = "mesh_low_power_auto"      // default true (automatic below 20 % battery)
     const val NOTIF_DM = "notif_private"                  // default true
     const val NOTIF_LOSTFOUND = "notif_lostfound"         // default false
+    const val FALL_DETECT = "safety_fall_detect"         // default false (v1.7)
+    const val POWER_SOS = "safety_power_sos"             // default false (v1.7)
     const val RELAY_STATION = "mesh_relay_station"        // default false (relay-station mode, v1.6)
 }

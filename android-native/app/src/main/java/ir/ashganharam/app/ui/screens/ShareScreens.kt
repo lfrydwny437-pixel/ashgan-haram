@@ -128,6 +128,15 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
 
     fun onCode(raw: String) {
         if (handled) return
+        ir.ashganharam.app.core.safety.Dependent.parseQr(raw)?.let { d ->
+            handled = true
+            result = (if (d.child) tr("کودک: ", "طفل: ", "Child: ") else tr("همراه سالمند: ", "مرافق مسن: ", "Elderly companion: ")) + d.name +
+                (if (d.caravan.isNotBlank()) tr(" • کاروان ", " • القافلة ", " • caravan ") + d.caravan else "") +
+                (if (d.phone.isNotBlank()) tr(" • تماس: ", " • اتصال: ", " • call: ") + d.phone else "")
+            if (d.leaderKey != null) nav.go(ir.ashganharam.app.ui.Route.PrivateChat(d.leaderKey))
+            else if (d.phone.isNotBlank()) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + d.phone))) }
+            return
+        }
         if (!raw.startsWith(CARAVAN_QR_PREFIX)) { result = tr("این QR مربوط به کاروان عاشقان حرم نیست.", "هذا الرمز ليس لقافلة عشّاق الحرم.", "This QR is not an Ashgan Haram caravan code."); return }
         handled = true
         scope.launch {

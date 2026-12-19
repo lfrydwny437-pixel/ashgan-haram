@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 class MeshForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var watch: Job? = null
+    private var widgetJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -60,12 +61,19 @@ class MeshForegroundService : Service() {
         app.meshServices() // caravan, private chat and lost & found handlers registered before traffic
         app.mesh.ensureReannounce()
         SosAlerter.start(app)
+        SafetyWatch.sync(this)
+        LockCard.update(this)
         watch?.cancel()
         watch = scope.launch {
             app.mesh.state.collectLatest { st ->
                 val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 runCatching { nm.notify(Notifications.ID_SERVICE, buildNotification(st.connectedCount)) }
+                ir.ashganharam.app.widget.SosWidget.refresh(this@MeshForegroundService)
             }
+        }
+        widgetJob?.cancel()
+        widgetJob = scope.launch {
+            while (true) { runCatching { ir.ashganharam.app.widget.SosWidget.refreshMeeting(app) }; ir.ashganharam.app.widget.SosWidget.refresh(this@MeshForegroundService); kotlinx.coroutines.delay(5 * 60_000L) }
         }
         return START_STICKY
     }
@@ -88,6 +96,7 @@ class MeshForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        SafetyWatch.stopAll(this)
         scope.cancel()
         super.onDestroy()
     }

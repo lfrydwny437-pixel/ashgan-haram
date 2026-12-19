@@ -323,6 +323,8 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
             }
 
             SettingsGroup(tr("کاروان و اشتراک", "القافلة والمشاركة", "Caravan & sharing"), 7) {
+                SettingsRow(tr("ایمنی فردی", "السلامة الشخصية", "Personal safety"), tr("کارت گم شده‌ام، پزشکی، آژیر، زمین خوردن", "بطاقة تائه، طبي، إنذار، سقوط", "Lost card, medical, siren, falls"), R.drawable.ic3d_shield) { nav.go(Route.Safety) }
+                Divider()
                 SettingsRow(tr("کاروان‌ها", "القوافل", "Caravans"), null, R.drawable.ic3d_busts_in_silhouette) { nav.go(Route.Caravans) }
                 Divider()
                 SettingsRow(tr("پیام‌های خصوصی", "الرسائل الخاصة", "Private messages"), tr("رمزنگاری سرتاسری", "تشفير طرفي", "End-to-end encrypted"), R.drawable.ic3d_locked_with_key) { nav.go(Route.PrivateChats) }

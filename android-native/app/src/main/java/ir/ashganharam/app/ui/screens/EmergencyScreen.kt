@@ -111,6 +111,8 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     if (r.startsWith("caravan:")) nav.go(ir.ashganharam.app.ui.Route.CaravanChat(r.removePrefix("caravan:")))
                     else if (r.startsWith("dm:")) nav.go(ir.ashganharam.app.ui.Route.PrivateChat(r.removePrefix("dm:")))
                     else if (r == "lostfound") nav.go(ir.ashganharam.app.ui.Route.LostFound)
+                    else if (r == "lostcard") nav.go(ir.ashganharam.app.ui.Route.LostCardEdit)
+                    else if (r == "safety") nav.go(ir.ashganharam.app.ui.Route.ReturnTimerR)
                 }
             }
             delay(400)
@@ -238,6 +240,7 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                 }
             }
             result?.let { r -> item(key = "result") { InfoBanner(r) } }
+            item(key = "safety") { SettingsRow(tr("ابزار ایمنی فردی", "أدوات السلامة الشخصية", "Personal safety tools"), tr("چراغ‌قوه، آژیر، کارت گم شده‌ام، تشخیص زمین خوردن", "مصباح، إنذار، بطاقة تائه، كشف السقوط", "Flashlight, siren, lost card, fall detection"), ir.ashganharam.app.R.drawable.ic3d_shield) { nav.go(Route.Safety) } }
             item(key = "ble-sos") { BleSosSightings(app) { la, lo -> nav.go(Route.MapR(lat = la, lon = lo, routeTo = true, label = tr("سیگنال SOS بلوتوث (تأییدنشده)", "إشارة SOS بلوتوث (غير موثقة)", "Bluetooth SOS signal (unverified)"))) } }
             item(key = "meshcard") { MeshControlCard(app) }
             item(key = "title") {
@@ -328,6 +331,8 @@ private fun OtherSosCard(app: AshganApplication, c: SosCard, myLat: Double?, myL
         Pill(label, color)
         Spacer(Modifier.height(4.dp))
         Text(c.open.body, color = Ash.Cream)
+        c.open.extra?.let { x -> runCatching { org.json.JSONObject(x).optString("med") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { med ->
+            Text(tr("پزشکی: ", "طبي: ", "Medical: ") + med, color = Ash.GoldLight, style = MaterialTheme.typography.bodySmall) } }
         c.open.landmark?.let { Text(tr("نشانی: $it", "العنوان: $it", "Address: $it"), color = Ash.GoldLight) }
         if (v.lat != null && v.lon != null && myLat != null && myLon != null) {
             val d = Geo.distanceM(myLat, myLon, v.lat, v.lon)

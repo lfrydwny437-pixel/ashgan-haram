@@ -798,7 +798,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 lat = if (!isCaravan && payload.has("lat")) payload.optDouble("lat").takeIf { it in -90.0..90.0 } else null,
                 lon = if (!isCaravan && payload.has("lon")) payload.optDouble("lon").takeIf { it in -180.0..180.0 } else null,
                 landmark = payload.optString("landmark").takeIf { it.isNotBlank() && !isCaravan }?.take(200),
-                refId = refId, extra = if (kind == LOST_FOUND) payload.toString() else chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
+                refId = refId, extra = if (kind == LOST_FOUND) payload.toString() else if (kind == "sos" && payload.optString("med").isNotBlank()) JSONObject().put("med", payload.optString("med").replace(Regex("\\p{Cntrl}"), " ").take(300)).toString() else chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
                 createdAtMs = env.createdAtMs, expiresAtMs = env.expiresAtMs, maxHops = env.maxHops, hopCount = env.hopCount,
                 envelopeJson = json, isMine = false, receivedAtMs = now, handedToPeers = 0,
             )
@@ -961,8 +961,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         return n
     }
 
+    /** Medical one-liner to attach to my SOS (only with the user's consent; set by the app). */
+    var sosMedical: () -> String? = { null }
+
     private suspend fun sendSos(id: String, text: String, lat: Double?, lon: Double?, landmark: String?): Int {
         val payload = identity(JSONObject().put("text", text.take(1000)))
+        sosMedical()?.let { payload.put("med", it.take(300)) }
         if (lat != null && lon != null) { payload.put("lat", lat); payload.put("lon", lon) }
         if (!landmark.isNullOrBlank()) payload.put("landmark", landmark.take(200))
         val (row, n) = publish("sos", payload, SOS_TTL_MS, SOS_MAX_HOPS, refId = id, body = text.take(1000), lat = lat, lon = lon, landmark = landmark, id = id)

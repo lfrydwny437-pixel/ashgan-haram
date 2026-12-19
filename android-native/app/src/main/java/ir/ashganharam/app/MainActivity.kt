@@ -21,6 +21,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         PerfMonitor.attach(this)
+        ir.ashganharam.app.service.SosShortcuts.publishDynamic(this)
+        ir.ashganharam.app.service.LockCard.update(this)
         app.pendingIntentRoute = intent?.getStringExtra(EXTRA_ROUTE)
         if (savedInstanceState == null && ir.ashganharam.app.core.PerfConfig.shouldAnnounce(this)) {
             // One-time hint on first run: which graphics tier this phone got (changeable in Settings).
