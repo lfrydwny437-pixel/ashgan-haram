@@ -109,6 +109,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             HomeTile(tr("نقشه", "الخريطة", "Map"), R.drawable.ic3d_world_map, Route.MapR()),
             HomeTile(tr("اضطراری", "الطوارئ", "Emergency"), R.drawable.ic3d_police_car_light, Route.Emergency),
             HomeTile(tr("ایمنی فردی", "السلامة", "Safety"), R.drawable.ic3d_shield, Route.Safety),
+            HomeTile(tr("امداد", "الإغاثة", "Rescue"), R.drawable.ic3d_ambulance, Route.Rescue),
             HomeTile(tr("مسیر و همراه", "الطريق والرفاق", "Walk & find"), R.drawable.ic3d_footprints, Route.Walk),
             HomeTile(tr("سلامت و سفر", "الصحة والسفر", "Health & travel"), R.drawable.ic3d_medical_symbol, Route.Health),
             HomeTile(tr("تقویم اربعین", "تقويم الأربعين", "Arbaeen calendar"), R.drawable.ic3d_crescent_moon, Route.CalendarR),

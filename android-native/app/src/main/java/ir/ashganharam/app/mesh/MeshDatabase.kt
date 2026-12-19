@@ -119,6 +119,12 @@ interface MeshDao {
     @Query("DELETE FROM mesh_messages WHERE messageId = :id AND isMine = 0")
     suspend fun deleteById(id: String)
 
+    @Query("SELECT * FROM mesh_messages WHERE kind = :kind AND expiresAtMs > :now ORDER BY createdAtMs DESC")
+    fun byKind(kind: String, now: Long): Flow<List<MeshMessageEntity>>
+
+    @Query("SELECT * FROM mesh_messages WHERE kind = :kind AND expiresAtMs > :now ORDER BY createdAtMs DESC")
+    suspend fun byKindNow(kind: String, now: Long): List<MeshMessageEntity>
+
     @Query("SELECT COUNT(*) FROM mesh_messages WHERE expiresAtMs > :now")
     suspend fun liveCount(now: Long): Int
 

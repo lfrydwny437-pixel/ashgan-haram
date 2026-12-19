@@ -78,6 +78,7 @@
             android:foregroundServiceType="connectedDevice|location" />
         <receiver android:name=".service.SafetyReceiver" android:exported="false" />
         <receiver android:name=".service.PrayerReceiver" android:exported="false" />
+        <receiver android:name=".service.WellnessReceiver" android:exported="false" />
         <receiver android:name=".service.MedReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

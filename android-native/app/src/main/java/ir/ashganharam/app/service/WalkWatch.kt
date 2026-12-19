@@ -42,6 +42,8 @@ object WalkWatch {
     private val watches = HashMap<String, SeparationWatch>()
     private val leaderNotified = HashMap<String, Long>()
     const val SLOT_MS = 15L * 60 * 1000
+    @Volatile private var lastCrowd = 0L
+    @Volatile private var fatigueWarned = false
 
     fun sync(c: Context) {
         val app = c.applicationContext as? AshganApplication ?: return
@@ -116,6 +118,19 @@ object WalkWatch {
         if (app.settings.isOn(Keys.FINDABLE, false) && caravans.isNotEmpty()) {
             app.caravan.presenceToken(caravans.first().groupId, ir.ashganharam.app.mesh.MeshIdentity.senderKeyId, now / SLOT_MS)?.let { app.mesh.ble.startPresence(it) }
         } else app.mesh.ble.stopPresence()
+        // §2 feature 2: anonymous crowd report every 5 minutes (opt-in)
+        if (app.settings.isOn(Keys.CROWD_SHARE, false) && app.mesh.state.value.working && now - lastCrowd > 5 * 60_000) {
+            ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 10 * 60_000 }?.let { l -> lastCrowd = now; runCatching { app.rescue.shareCrowd(l.latitude, l.longitude) } }
+        }
+        // §2 feature 7: fatigue
+        if (app.settings.isOn(Keys.FATIGUE_ALERT, false)) {
+            val pts = app.walk.points.value.filter { now - it.t < 24 * 3600_000L }.map { ir.ashganharam.app.core.rescue.Fatigue.P(it.lat, it.lon, it.t) }
+            val km = ir.ashganharam.app.core.rescue.Fatigue.sinceRestM(pts) / 1000
+            val limit = ir.ashganharam.app.core.rescue.Fatigue.thresholdKm(app.health.getString("fatigue_age")?.toIntOrNull(), app.safety.medical.value.conditions.isNotBlank())
+            if (km < 1) fatigueWarned = false
+            if (km >= limit && !fatigueWarned) { fatigueWarned = true
+                notify(app, 6300, tr("وقت استراحت است", "حان وقت الراحة", "Time to rest"), Geo.faDigits("%.0f".format(km)) + tr(" کیلومتر بدون استراحت رفته‌اید. ۱۵ دقیقه در سایه بنشینید و آب بنوشید.", " كم دون راحة. اجلس ١٥ دقيقة في الظل واشرب ماءً.", " km without a rest. Sit 15 minutes in the shade and drink water.")) }
+        }
         if (!app.settings.isOn(Keys.SEPARATION_ALERT, false) || caravans.isEmpty()) return
         val me = ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 10 * 60_000 }
         val threshold = app.walk.separationM.toDouble()

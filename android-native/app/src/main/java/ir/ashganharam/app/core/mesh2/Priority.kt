@@ -14,7 +14,7 @@ enum class Prio(val weight: Int) {
 
     companion object {
         private val SOS = setOf("sos", "sos-claim", "sos-release", "sos-found", "sos-cancel", "sos-ping", "lost-child", "lost-child-cancel")
-        private val CONTROL = setOf("caravan-join", "caravan-key", "caravan-remove", "ack", "anti", "dm-key", "rollcall", "rollcall-reply", "status", "checkin")
+        private val CONTROL = setOf("caravan-join", "caravan-key", "caravan-remove", "ack", "anti", "hazard", "hazard-vote", "dm-key", "rollcall", "rollcall-reply", "status", "checkin")
 
         /** Class of a stored/received message by its kind. [carriesLocation] marks a caravan message that is a position update. */
         fun of(kind: String, carriesLocation: Boolean = false): Prio = when {

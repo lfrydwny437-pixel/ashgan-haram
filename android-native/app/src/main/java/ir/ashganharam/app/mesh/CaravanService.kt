@@ -201,6 +201,33 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         return id
     }
 
+    /** Wellness check (§2 feature 1): the leader asks «are you OK?»; each member answers with one tap. */
+    /** [remind]: the members who have not answered the current check; they alone are asked again (same check id). */
+    suspend fun startWellness(gid: String, remind: Pair<String, List<String>>? = null): String? {
+        val c = dao.caravan(gid) ?: return null
+        if (!c.isLeader || keysOf(c)[c.epoch] == null) return null
+        val id = remind?.first ?: Envelope.newId().take(16)
+        val p = JSONObject().put("y", "wc").put("wc", id).put("n", profile.name)
+        remind?.let { p.put("only", JSONArray(it.second)) }
+        sendEncrypted(c, p, 6L * 60 * 60 * 1000)
+        return id
+    }
+
+    suspend fun answerWellness(gid: String, wc: String, ok: Boolean) {
+        val c = dao.caravan(gid) ?: return
+        sendEncrypted(c, JSONObject().put("y", "wcr").put("wc", wc).put("ok", ok).put("n", profile.name), 6L * 60 * 60 * 1000)
+    }
+
+    /** Latest wellness check I started: (id, startedAt, answers by member → (ok, time)). */
+    fun wellnessStatus(rows: List<MeshMessageEntity>): Triple<String, Long, Map<String, Pair<Boolean, Long>>>? {
+        val start = rows.filter { it.isMine && it.extra?.contains("\"y\":\"wc\"") == true && it.extra?.contains("\"re\":true") != true }.maxByOrNull { it.createdAtMs } ?: return null
+        val id = runCatching { JSONObject(start.extra!!).optString("wc") }.getOrNull() ?: return null
+        val ans = rows.filter { !it.isMine && it.extra?.contains("\"wcr\"") == true }.mapNotNull { r ->
+            runCatching { JSONObject(r.extra!!) }.getOrNull()?.takeIf { it.optString("wc") == id }?.let { r.senderKeyId to (it.optBoolean("ok") to r.createdAtMs) } }
+            .groupBy { it.first }.mapValues { (_, l) -> l.maxByOrNull { it.second.second }!!.second }
+        return Triple(id, start.createdAtMs, ans)
+    }
+
     /** Latest roll call I started in this caravan: (id, startedAt, replies by member key → time). */
     fun rollCallStatus(rows: List<MeshMessageEntity>): Triple<String, Long, Map<String, Long>>? {
         val start = rows.filter { it.isMine && it.extra?.contains("\"rc\"") == true && it.extra.contains("\"y\":\"rc\"") }.maxByOrNull { it.createdAtMs } ?: return null
@@ -383,6 +410,10 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         plain.optJSONArray("ids")?.let { extra.put("ids", it) }
         if (plain.has("lat") && plain.has("lon")) extra.put("lat", plain.getDouble("lat")).put("lon", plain.getDouble("lon"))
         if (plain.has("lb")) extra.put("lb", plain.optString("lb"))
+        // my own control messages keep their ids locally too (roll call / wellness status read them from my row)
+        for (k in listOf("rc", "wc")) if (plain.has(k)) extra.put(k, plain.optString(k))
+        if (plain.has("ok")) extra.put("ok", plain.optBoolean("ok"))
+        if (plain.has("only")) extra.put("re", true)
         mesh.publish("caravan-msg", JSONObject().put("gid", c.groupId).put("ep", c.epoch).put("c", b64(ct)), ttl, HOPS,
             recipients = listOf(groupRecipient(c.groupId)), refId = c.groupId, id = id, extra = extra.toString())
     }
@@ -490,6 +521,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         media?.let { extra.put("m", it.toJson()).put("ep", ep) }
         when (y) {
             "rc", "rcr" -> extra.put("rc", plain.optString("rc").take(32))
+            "wc", "wcr" -> { extra.put("wc", plain.optString("wc").take(32)); if (y == "wcr") extra.put("ok", plain.optBoolean("ok")); if (plain.has("only")) extra.put("re", true) }
             "a" -> extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
             "r" -> if (e.senderKeyId == c.leaderKeyId) {
                 val ma = plain.optJSONArray("m") ?: JSONArray()
@@ -517,6 +549,11 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         }
         refreshMates()
         if (y == "lr" && e.senderKeyId == c.leaderKeyId && !c.isLeader) answerRequest(c, e.createdAtMs)
+        if (y == "wc" && e.senderKeyId == c.leaderKeyId && !c.isLeader && System.currentTimeMillis() - e.createdAtMs < 6L * 60 * 60 * 1000 &&
+            (plain.optJSONArray("only")?.let { a -> (0 until a.length()).any { a.optString(it) == me } } ?: true))
+            ir.ashganharam.app.service.WellnessReceiver.ask(context, gid, c.name, plain.optString("wc").take(32))
+        if (y == "wcr" && c.isLeader && !plain.optBoolean("ok", true))
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, tr("🆘 به کمک نیاز دارد", "🆘 يحتاج مساعدة", "🆘 needs help"), gid)
         if (y == "rc" && e.senderKeyId == c.leaderKeyId && !c.isLeader && System.currentTimeMillis() - e.createdAtMs < 2L * 60 * 60 * 1000) {
             val rc = plain.optString("rc").take(32)
             scope.launch { runCatching { sendEncrypted(c, JSONObject().put("y", "rcr").put("rc", rc).put("n", profile.name), 2L * 60 * 60 * 1000) } }

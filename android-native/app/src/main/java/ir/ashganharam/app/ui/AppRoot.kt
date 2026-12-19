@@ -117,6 +117,14 @@ sealed interface Route {
     data object CalendarR : Route
     data object Journal : Route
     data object BackupR : Route
+    // v1.11 safety & rescue (roadmap §2)
+    data object Rescue : Route
+    data object Hazards : Route
+    data object CrowdR : Route
+    data object TriageR : Route
+    data object LostChildR : Route
+    data object Wellness : Route
+    data object Vitals : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -287,5 +295,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.CalendarR -> CalendarScreen(app, back)
         Route.Journal -> JournalScreen(app, back)
         Route.BackupR -> BackupScreen(app, back)
+        Route.Rescue -> RescueScreen(app, nav, back)
+        Route.Hazards -> HazardsScreen(app, nav, back)
+        Route.CrowdR -> CrowdScreen(app, nav, back)
+        Route.TriageR -> TriageScreen(app, nav, back)
+        Route.LostChildR -> LostChildScreen(app, nav, back)
+        Route.Wellness -> WellnessScreen(app, back)
+        Route.Vitals -> VitalsScreen(app, back)
     }
 }

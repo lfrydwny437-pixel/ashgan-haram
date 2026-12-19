@@ -139,6 +139,10 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         const val HELLO_RCPT = "direct-hello-channel-v1"
         /** Anti-message (roadmap §3.3): a signed list of private-message ids that reached their recipient; relays drop their copies. */
         const val ANTI = "anti"
+        /** Public boards of v1.11 (roadmap §2): hazards and votes, anonymous crowd cells, lost-child alerts. */
+        const val HAZARD = "hazard"; const val HAZARD_VOTE = "hazard-vote"; const val CROWD = "crowd"
+        const val LOST_CHILD = "lost-child"; const val LOST_CHILD_CANCEL = "lost-child-cancel"
+        val BOARD_KINDS = setOf(HAZARD, HAZARD_VOTE, CROWD, LOST_CHILD, LOST_CHILD_CANCEL)
         const val ANTI_TTL_MS = 6L * 60 * 60 * 1000
         const val ANTI_MAX_HOPS = 8
         /** Payloads in flight per link: small, so a new SOS never waits behind a long backlog inside Nearby. */
@@ -694,9 +698,9 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     }
 
     private fun kindsOf(p: Prio): List<String> = when (p) {
-        Prio.P1 -> listOf("caravan-join", "caravan-key", "caravan-remove", ANTI, DM_KEY)
+        Prio.P1 -> listOf("caravan-join", "caravan-key", "caravan-remove", ANTI, DM_KEY, HAZARD, HAZARD_VOTE)
         Prio.P2 -> listOf("caravan-msg", DM_MSG)
-        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND)
+        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND, CROWD)
         Prio.P4 -> listOf(MEDIA_CHUNK)
         Prio.P0 -> emptyList()
     }
@@ -762,11 +766,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val kind = payload.optString("kind")
         if (kind == HELLO) { onHello(env, payload, fromEndpoint); return }
         val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND || kind == MEDIA_CHUNK ||
-            kind in DM_KINDS || kind == LOST_FOUND || kind == ANTI
+            kind in DM_KINDS || kind == LOST_FOUND || kind == ANTI || kind in BOARD_KINDS
         if (!known) return
         if (kind == MEDIA_CHUNK) { handleChunk(env, payload, json, fromEndpoint); return }
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
-        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND || kind == LOST_FOUND || kind == ANTI) && !isPublic) return
+        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND || kind == LOST_FOUND || kind == ANTI || kind in BOARD_KINDS) && !isPublic) return
+        if (kind in BOARD_KINDS && !boardValid(kind, payload)) return
         val now = System.currentTimeMillis()
         val isDm = kind in DM_KINDS
         if (isDm && (env.recipientKeyIds.size != 1 || isPublic)) return
@@ -779,6 +784,10 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             kind == REPORT_KIND -> payload.optString("id").takeIf { ir.ashganharam.app.core.abuse.Abuse.valid(payload.optString("t"), it, env.createdAtMs, now) } ?: return
             kind in CARAVAN_KINDS -> payload.optString("gid").takeIf { it.length in 8..64 } ?: payload.optString("tag")
             kind == LOST_FOUND -> payload.optString("id")
+            kind == HAZARD || kind == LOST_CHILD -> env.messageId
+            kind == HAZARD_VOTE -> payload.optString("hid").takeIf { it.length in 16..128 } ?: return
+            kind == LOST_CHILD_CANCEL -> payload.optString("lid").takeIf { it.length in 16..128 } ?: return
+            kind == CROWD -> payload.optString("gh")
             isDm -> if (dmForMe) env.senderKeyId else "relay"
             else -> null
         }
@@ -798,7 +807,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 lat = if (!isCaravan && payload.has("lat")) payload.optDouble("lat").takeIf { it in -90.0..90.0 } else null,
                 lon = if (!isCaravan && payload.has("lon")) payload.optDouble("lon").takeIf { it in -180.0..180.0 } else null,
                 landmark = payload.optString("landmark").takeIf { it.isNotBlank() && !isCaravan }?.take(200),
-                refId = refId, extra = if (kind == LOST_FOUND) payload.toString() else if (kind == "sos" && payload.optString("med").isNotBlank()) JSONObject().put("med", payload.optString("med").replace(Regex("\\p{Cntrl}"), " ").take(300)).toString() else chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
+                refId = refId, extra = if (kind == LOST_FOUND || kind in BOARD_KINDS) payload.toString() else if (kind == "sos" && payload.optString("med").isNotBlank()) JSONObject().put("med", payload.optString("med").replace(Regex("\\p{Cntrl}"), " ").take(300)).toString() else chatMedia?.let { JSONObject().put("m", it.toJson()).toString() },
                 createdAtMs = env.createdAtMs, expiresAtMs = env.expiresAtMs, maxHops = env.maxHops, hopCount = env.hopCount,
                 envelopeJson = json, isMine = false, receivedAtMs = now, handedToPeers = 0,
             )
@@ -809,6 +818,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         if (chatMedia != null) runCatching { media?.expect(chatMedia, null, 0) }
         if (isDm && !dmForMe && kind == DM_MSG) sprayCopies[env.messageId] = if (copiesIn > 0) copiesIn else Gossip.defaultCopies(env.hopCount)
         if (dmForMe && kind == DM_MSG) queueAnti(env.messageId)
+        if (kind in BOARD_KINDS) runCatching { boardHandler?.invoke(entity, payload) }
         when {
             kind == ANTI -> applyAnti(env.senderKeyId, payload)
             kind == "mawkib" -> applyMawkib(env.senderKeyId, payload, now)
@@ -961,6 +971,22 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         return n
     }
 
+    /** Set by the app: every verified board post (hazard, vote, crowd, lost child) after it is stored. */
+    var boardHandler: (suspend (MeshMessageEntity, JSONObject) -> Unit)? = null
+    /** Medic role (Settings): advertised in the endpoint header. */
+    var medicRole: () -> Boolean = { false }
+
+    private fun boardValid(kind: String, p: JSONObject): Boolean = when (kind) {
+        HAZARD -> ir.ashganharam.app.core.rescue.Hazard.validPayload(p)
+        HAZARD_VOTE -> p.has("up")
+        CROWD -> ir.ashganharam.app.core.rescue.Geohash.valid(p.optString("gh")) && p.optInt("nb", -1) in 0..200
+        LOST_CHILD -> ir.ashganharam.app.core.rescue.LostChild.valid(p)
+        else -> true
+    }
+
+    /** Phones discovered or connected right now (the crowd estimate counts these). */
+    fun neighbourCount() = (found.keys + connected.keys).map { identityOf(it) }.toSet().size
+
     /** Medical one-liner to attach to my SOS (only with the user's consent; set by the app). */
     var sosMedical: () -> String? = { null }
 
@@ -1100,7 +1126,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 if (st.working && !_state.value.survival) {
                     // Inventory digest and endpoint header (re-advertise at most once a minute, at once for SOS).
                     if (now - lastDigestMs > 30_000) { lastDigestMs = now; runCatching { myDigest = InventoryDigest.of(dao.liveIds(now)) } }
-                    val role = if (relay) EndpointHeader.Role.RELAY else if (runCatching { dao.myMawkibs().isNotEmpty() }.getOrDefault(false)) EndpointHeader.Role.MAWKIB else EndpointHeader.Role.PILGRIM
+                    val role = if (medicRole()) EndpointHeader.Role.MEDIC else if (relay) EndpointHeader.Role.RELAY else if (runCatching { dao.myMawkibs().isNotEmpty() }.getOrDefault(false)) EndpointHeader.Role.MAWKIB else EndpointHeader.Role.PILGRIM
                     currentName = EndpointHeader.name(MeshIdentity.fingerprint, EndpointHeader(EndpointHeader.PROTOCOL, mySosOpen, role, tier, myDigest))
                     val lowAdv = mode.lowPower || tier == BatteryTier.C
                     val nameChanged = currentName != advertisedName

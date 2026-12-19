@@ -25,7 +25,8 @@ class AshganApplication : Application() {
             m.privacy = { settings.isOn(ir.ashganharam.app.core.Keys.SHARE_NAME, true) to settings.isOn(ir.ashganharam.app.core.Keys.SHARE_PHOTO, true) }
             m.powerPrefs = { settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_MESH, false) to settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_AUTO, true) }
             m.relayStation = { settings.isOn(ir.ashganharam.app.core.Keys.RELAY_STATION, false) }
-            m.sosMedical = { safety.medical.value.sosField() } }
+            m.sosMedical = { safety.medical.value.sosField() }
+            m.medicRole = { settings.isOn(ir.ashganharam.app.core.Keys.MEDIC_ROLE, false) } }
     }
     /** Personal-safety data (lost card, medical profile, dependants, return timer). */
     val safety: ir.ashganharam.app.core.safety.SafetyStore by lazy { ir.ashganharam.app.core.safety.SafetyStore(this) }
@@ -38,8 +39,9 @@ class AshganApplication : Application() {
     /** Private 1:1 chat (end-to-end encrypted). Created after the caravan service (shares its X25519 identity). */
     val dm: ir.ashganharam.app.mesh.DmService by lazy { ir.ashganharam.app.mesh.DmService(this, mesh, profile, caravan) { it in settings.blocked.value } }
     val lostFound: ir.ashganharam.app.mesh.LostFoundService by lazy { ir.ashganharam.app.mesh.LostFoundService(this, mesh, profile) { runCatching { caravan.xPublicB64() }.getOrNull() } }
-    /** Registers every mesh handler (caravan, private chat, lost & found) before any traffic arrives. */
-    fun meshServices() { caravan; dm; lostFound }
+    val rescue: ir.ashganharam.app.mesh.RescueService by lazy { ir.ashganharam.app.mesh.RescueService(this, mesh) }
+    /** Registers every mesh handler (caravan, private chat, lost & found, rescue boards) before any traffic arrives. */
+    fun meshServices() { caravan; dm; lostFound; rescue }
     val routing: RoutingService by lazy { RoutingService(this) }
     /** Route requested by a notification tap ("sos", "caravan:<id>"), consumed by the UI. */
     @Volatile var pendingIntentRoute: String? = null

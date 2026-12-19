@@ -31,5 +31,8 @@ object Keys {
     const val WATER_REMINDER = "health_water_reminder"   // default false (v1.9)
     const val SURVIVAL_MODE = "app_survival_mode"        // default false (v1.9)
     const val SHRINE_SILENT = "shrine_auto_silent"       // default false (v1.10)
+    const val MEDIC_ROLE = "rescue_medic_role"           // default false (v1.11)
+    const val CROWD_SHARE = "rescue_crowd_share"         // default false (v1.11)
+    const val FATIGUE_ALERT = "rescue_fatigue_alert"     // default false (v1.11)
     const val RELAY_STATION = "mesh_relay_station"        // default false (relay-station mode, v1.6)
 }

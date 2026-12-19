@@ -115,6 +115,8 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r == "safety") nav.go(ir.ashganharam.app.ui.Route.ReturnTimerR)
                     else if (r == "drafts") nav.go(ir.ashganharam.app.ui.Route.Drafts)
                     else if (r == "requests") nav.go(ir.ashganharam.app.ui.Route.Requests)
+                    else if (r == "hazards") nav.go(ir.ashganharam.app.ui.Route.Hazards)
+                    else if (r == "lostchild") nav.go(ir.ashganharam.app.ui.Route.LostChildR)
                 }
             }
             delay(400)
@@ -242,6 +244,7 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                 }
             }
             result?.let { r -> item(key = "result") { InfoBanner(r) } }
+            item(key = "rescue") { SettingsRow(tr("ایمنی و امداد", "السلامة والإغاثة", "Safety & rescue"), tr("کودک گمشده، خطر مسیر، ازدحام، تریاژ", "طفل مفقود، مخاطر، ازدحام، فرز", "Lost child, hazards, crowding, triage"), ir.ashganharam.app.R.drawable.ic3d_ambulance) { nav.go(Route.Rescue) } }
             item(key = "safety") { SettingsRow(tr("ابزار ایمنی فردی", "أدوات السلامة الشخصية", "Personal safety tools"), tr("چراغ‌قوه، آژیر، کارت گم شده‌ام، تشخیص زمین خوردن", "مصباح، إنذار، بطاقة تائه، كشف السقوط", "Flashlight, siren, lost card, fall detection"), ir.ashganharam.app.R.drawable.ic3d_shield) { nav.go(Route.Safety) } }
             item(key = "ble-sos") { BleSosSightings(app) { la, lo -> nav.go(Route.MapR(lat = la, lon = lo, routeTo = true, label = tr("سیگنال SOS بلوتوث (تأییدنشده)", "إشارة SOS بلوتوث (غير موثقة)", "Bluetooth SOS signal (unverified)"))) } }
             item(key = "meshcard") { MeshControlCard(app) }
