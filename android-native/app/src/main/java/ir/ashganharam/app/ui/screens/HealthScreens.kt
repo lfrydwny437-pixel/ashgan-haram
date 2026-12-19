@@ -94,6 +94,11 @@ fun HealthScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                 SettingsRow(tr("التماس دعا و نیابت", "طلبات الدعاء والنيابة", "Prayer requests & proxy pilgrimage"), tr("نزدیک حرم یادآوری می‌کند", "يذكّرك قرب الحرم", "Reminds you near a shrine"), R.drawable.ic3d_folded_hands) { nav.go(Route.Requests) }
                 SettingsRow(tr("تسبیح دیجیتال", "مسبحة رقمية", "Digital tasbih"), tr("با دکمهٔ صدا و لرزش", "بأزرار الصوت والاهتزاز", "With volume keys and vibration"), R.drawable.ic3d_prayer_beads) { nav.go(Route.Tasbih) }
             }
+            SettingsGroup(tr("تقویم، خاطرات و پشتیبان", "التقويم والمذكرات والنسخ", "Calendar, journal & backup"), 2) {
+                SettingsRow(tr("تقویم قمری و شمارش معکوس اربعین", "التقويم الهجري والعدّ للأربعين", "Lunar calendar & Arbaeen countdown"), tr("اعلان اذان، ساعت ایران/عراق، بی‌صدا در حرم", "تنبيه الأذان، ساعة إيران/العراق، صامت في الحرم", "Prayer alerts, Iran/Iraq clock, silent at the shrine"), R.drawable.ic3d_crescent_moon) { nav.go(Route.CalendarR) }
+                SettingsRow(tr("دفترچهٔ خاطرات سفر", "دفتر مذكرات الرحلة", "Travel journal"), tr("یادداشت با عکس، زمان و مکان؛ خروجی PDF", "ملاحظات بصورة ووقت ومكان؛ PDF", "Notes with photo, time and place; PDF"), R.drawable.ic3d_notebook) { nav.go(Route.Journal) }
+                SettingsRow(tr("پشتیبان و انتقال به گوشی جدید", "النسخ والنقل لهاتف جديد", "Backup & move to a new phone"), tr("رمزنگاری با گذرواژه", "مشفّر بكلمة مرور", "Encrypted with a password"), R.drawable.ic3d_key) { nav.go(Route.BackupR) }
+            }
         }
     }
 }

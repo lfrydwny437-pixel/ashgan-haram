@@ -91,7 +91,10 @@ fun PhrasesScreen(onBack: () -> Unit) {
                             .pressable({ big = p }, RoundedCornerShape(20.dp)).padding(14.dp)) {
                             Text(if (I18n.lang == AppLang.EN) p.en else p.fa, color = Ash.Muted, style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(4.dp))
-                            Text(p.ar, color = Ash.GoldLight, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(p.ar, color = Ash.GoldLight, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                SpeakButton(p.ar)
+                            }
                             Text(if (I18n.lang == AppLang.EN) p.latin else p.faPron, color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
                             if (I18n.lang != AppLang.EN) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(p.latin, color = Ash.Muted.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)

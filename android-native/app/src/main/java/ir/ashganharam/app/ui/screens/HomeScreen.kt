@@ -108,6 +108,10 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
         listOf(
             HomeTile(tr("نقشه", "الخريطة", "Map"), R.drawable.ic3d_world_map, Route.MapR()),
             HomeTile(tr("اضطراری", "الطوارئ", "Emergency"), R.drawable.ic3d_police_car_light, Route.Emergency),
+            HomeTile(tr("ایمنی فردی", "السلامة", "Safety"), R.drawable.ic3d_shield, Route.Safety),
+            HomeTile(tr("مسیر و همراه", "الطريق والرفاق", "Walk & find"), R.drawable.ic3d_footprints, Route.Walk),
+            HomeTile(tr("سلامت و سفر", "الصحة والسفر", "Health & travel"), R.drawable.ic3d_medical_symbol, Route.Health),
+            HomeTile(tr("تقویم اربعین", "تقويم الأربعين", "Arbaeen calendar"), R.drawable.ic3d_crescent_moon, Route.CalendarR),
             HomeTile(tr("خدمات", "الخدمات", "Services"), R.drawable.ic3d_open_hands, Route.Services),
             HomeTile(tr("همراهان", "الرفاق", "Companions"), R.drawable.ic3d_busts_in_silhouette, Route.Companions),
             HomeTile(tr("قرآن", "القرآن", "Quran"), R.drawable.ic3d_open_book, Route.Quran),
@@ -163,6 +167,8 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             Text(statusText, color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Box(Modifier.size(10.dp).clip(CircleShape).background(if (mesh.running && mesh.connectedCount > 0) Ash.Green else if (mesh.running) Ash.Gold else Ash.Muted))
         }
+        Spacer(Modifier.height(10.dp))
+        DualClock(Modifier.align(Alignment.CenterHorizontally))
         AnimatedVisibility(activeSos.first.isNotEmpty(), enter = fadeIn() + expandVertically()) {
             Row(
                 Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Red.copy(alpha = 0.16f))

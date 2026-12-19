@@ -257,6 +257,38 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
     }.toString()
     fun joinCode(c: CaravanEntity): String? = c.joinCodeSealed?.let { LocalVault.open(it)?.let(::String) }
 
+    /** Backup (feature 38): caravans with their keys in the clear — the caller encrypts the whole file with a password. */
+    suspend fun exportBackup(): JSONObject {
+        val arr = JSONArray()
+        dao.caravansNow().filter { it.status != "pending" }.forEach { c ->
+            val keys = JSONObject(); keysOf(c).forEach { (k, v) -> keys.put(k.toString(), b64(v)) }
+            arr.put(JSONObject().put("gid", c.groupId).put("name", c.name).put("photo", c.photoB64 ?: "").put("leader", c.isLeader).put("leaderKey", c.leaderKeyId)
+                .put("epoch", c.epoch).put("keys", keys).put("code", joinCode(c) ?: "").put("tag", c.codeTag).put("members", c.membersJson)
+                .put("status", c.status).put("created", c.createdAtMs))
+        }
+        return JSONObject().put("caravans", arr).put("x", b64(myX25519Priv()))
+    }
+
+    /** Restores caravans (keys re-sealed with THIS phone's Keystore) and the private-message key. Returns caravans restored. */
+    suspend fun importBackup(o: JSONObject): Int = lock.withLock {
+        o.optString("x").takeIf { it.isNotBlank() }?.let { runCatching { val k = unb64(it); if (k.size == 32) prefs.edit().putString("x_priv", LocalVault.seal(k)).apply() } }
+        val arr = o.optJSONArray("caravans") ?: return@withLock 0
+        var n = 0
+        for (i in 0 until arr.length()) runCatching {
+            val c = arr.getJSONObject(i)
+            val kj = c.getJSONObject("keys")
+            val keys = kj.keys().asSequence().associate { it.toInt() to unb64(kj.getString(it)) }
+            val code = c.optString("code")
+            val now = System.currentTimeMillis()
+            dao.upsertCaravan(CaravanEntity(c.getString("gid"), c.optString("name").take(60), c.optString("photo").takeIf { it.length in 16..16000 }, c.optBoolean("leader"),
+                c.getString("leaderKey"), c.optInt("epoch"), sealKeys(keys), if (code.isNotBlank()) LocalVault.seal(code.toByteArray()) else null, c.optString("tag"),
+                c.optString("members", "[]"), c.optString("status", "active"), c.optLong("created", now), now))
+            n++
+        }
+        refreshMates()
+        n
+    }
+
     // ---------------------------------------------------------------- leader: create / remove
     suspend fun create(name: String, photoB64: String?): CaravanEntity = lock.withLock {
         val gid = b64url(CaravanCrypto.randomBytes(16))

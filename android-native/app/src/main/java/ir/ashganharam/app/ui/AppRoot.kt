@@ -113,6 +113,10 @@ sealed interface Route {
     data object Expenses : Route
     data object Requests : Route
     data object Tasbih : Route
+    // v1.10
+    data object CalendarR : Route
+    data object Journal : Route
+    data object BackupR : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -280,5 +284,8 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Expenses -> ExpensesScreen(app, back)
         Route.Requests -> RequestsScreen(app, back)
         Route.Tasbih -> TasbihScreen(app, back)
+        Route.CalendarR -> CalendarScreen(app, back)
+        Route.Journal -> JournalScreen(app, back)
+        Route.BackupR -> BackupScreen(app, back)
     }
 }

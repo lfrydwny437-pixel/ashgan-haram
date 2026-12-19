@@ -30,5 +30,6 @@ object Keys {
     const val FINDABLE = "walk_findable_radar"           // default false (v1.8)
     const val WATER_REMINDER = "health_water_reminder"   // default false (v1.9)
     const val SURVIVAL_MODE = "app_survival_mode"        // default false (v1.9)
+    const val SHRINE_SILENT = "shrine_auto_silent"       // default false (v1.10)
     const val RELAY_STATION = "mesh_relay_station"        // default false (relay-station mode, v1.6)
 }

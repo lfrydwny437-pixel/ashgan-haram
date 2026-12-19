@@ -62,6 +62,17 @@ object HealthWatch {
         val b = ir.ashganharam.app.core.power.Battery.read(app)
         if (b.charging || b.pct == null) { battery.clear(); _emptyAt.value = null }
         else { battery.add(now to b.pct); battery.removeAll { now - it.first > 40 * 60_000 }; _emptyAt.value = Energy.emptyAt(battery, now) }
+        if (now - app.health.getLong("prayer_sched") > 30 * 60_000) { app.health.putLong("prayer_sched", now); PrayerAlarm.schedule(app) }
+        // 40: silent (vibrate) near a shrine; restored when leaving. SOS alerts still vibrate and show.
+        if (app.settings.isOn(Keys.SHRINE_SILENT, false)) ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 10 * 60_000 }?.let { l ->
+            val d = Shrines.nearest(l.latitude, l.longitude).second
+            val am = app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val silenced = app.health.getLong("silenced") == 1L
+            if (d < 150 && !silenced && am.ringerMode == android.media.AudioManager.RINGER_MODE_NORMAL) runCatching {
+                am.ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE; app.health.putLong("silenced", 1L)
+                notify(app, 5703, tr("حالت بی‌صدا در حرم", "الوضع الصامت في الحرم", "Silent at the shrine"), tr("گوشی روی لرزش رفت؛ با دور شدن برمی‌گردد.", "صار الهاتف على الاهتزاز؛ يعود عند الابتعاد.", "The phone is on vibrate; it returns when you leave."))
+            } else if (d > 250 && silenced) runCatching { if (am.ringerMode == android.media.AudioManager.RINGER_MODE_VIBRATE) am.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL; app.health.putLong("silenced", 0L) }
+        }
         // 32: prayer requests near a shrine (once a day per shrine)
         val open = app.health.requests.value.count { !it.done }
         if (open > 0) ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 15 * 60_000 }?.let { l ->
@@ -140,7 +151,7 @@ class MedReceiver : BroadcastReceiver() {
             MedAlarm.ACTION_FIRE -> id?.let { MedAlarm.fire(c, it) }
             MedAlarm.ACTION_TAKEN -> id?.let { NotificationManagerCompat.from(c).cancel(5800 + (it.hashCode() and 0xff)) }
             MedAlarm.ACTION_LATER -> id?.let { MedAlarm.later(c, it) }
-            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> MedAlarm.rescheduleAll(c)
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { MedAlarm.rescheduleAll(c); PrayerAlarm.schedule(c) }
         }
     }
 }
