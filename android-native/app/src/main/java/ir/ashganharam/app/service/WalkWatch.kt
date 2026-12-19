@@ -48,7 +48,7 @@ object WalkWatch {
         val record = app.settings.isOn(Keys.TRACK_RECORD, false)
         if (record) startTrack(app) else stopTrack(app)
         if (record || app.settings.isOn(Keys.STEP_COUNT, false)) startSteps(app) else stopSteps(app)
-        if (loop?.isActive != true) loop = scope.launch { while (isActive) { runCatching { tick(app) }; delay(60_000) } }
+        if (loop?.isActive != true) loop = scope.launch { while (isActive) { runCatching { tick(app) }; runCatching { HealthWatch.tick(app) }; delay(60_000) } }
     }
 
     fun stopAll(c: Context) {

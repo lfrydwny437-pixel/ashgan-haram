@@ -31,6 +31,9 @@ class AshganApplication : Application() {
     val safety: ir.ashganharam.app.core.safety.SafetyStore by lazy { ir.ashganharam.app.core.safety.SafetyStore(this) }
     /** Walking data (track, home point, steps, drafts). */
     val walk: ir.ashganharam.app.core.walk.WalkStore by lazy { ir.ashganharam.app.core.walk.WalkStore(this) }
+    /** Health, money and devotion data; encrypted document wallet (v1.9). */
+    val health: ir.ashganharam.app.core.health.HealthStore by lazy { ir.ashganharam.app.core.health.HealthStore(this) }
+    val docs: ir.ashganharam.app.core.health.DocVault by lazy { ir.ashganharam.app.core.health.DocVault(this) }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }
     /** Private 1:1 chat (end-to-end encrypted). Created after the caravan service (shares its X25519 identity). */
     val dm: ir.ashganharam.app.mesh.DmService by lazy { ir.ashganharam.app.mesh.DmService(this, mesh, profile, caravan) { it in settings.blocked.value } }
@@ -55,6 +58,7 @@ class AshganApplication : Application() {
             ir.ashganharam.app.update.UpdateManager.schedule(this)
             ir.ashganharam.app.update.UpdateManager.watchConnectivity(this)   // check as soon as internet appears
             ir.ashganharam.app.service.DraftsWatch.register(this)
+            ir.ashganharam.app.service.MedAlarm.rescheduleAll(this)
         }
     }
 }

@@ -28,5 +28,7 @@ object Keys {
     const val STEP_COUNT = "walk_step_count"             // default false (v1.8)
     const val SEPARATION_ALERT = "walk_separation_alert" // default false (v1.8)
     const val FINDABLE = "walk_findable_radar"           // default false (v1.8)
+    const val WATER_REMINDER = "health_water_reminder"   // default false (v1.9)
+    const val SURVIVAL_MODE = "app_survival_mode"        // default false (v1.9)
     const val RELAY_STATION = "mesh_relay_station"        // default false (relay-station mode, v1.6)
 }

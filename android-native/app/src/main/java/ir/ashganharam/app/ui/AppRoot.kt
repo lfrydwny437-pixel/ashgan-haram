@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +105,14 @@ sealed interface Route {
     data object RollCallR : Route
     data object Drafts : Route
     data object AddressCard : Route
+    // v1.9 health, energy, documents, money
+    data object Health : Route
+    data object FirstAid : Route
+    data object Meds : Route
+    data object Docs : Route
+    data object Expenses : Route
+    data object Requests : Route
+    data object Tasbih : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -209,6 +218,8 @@ private fun MainShell(app: AshganApplication) {
 @Composable
 private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
     val back = { nav.back(); Unit }
+    val survival by app.settings.flag(ir.ashganharam.app.core.Keys.SURVIVAL_MODE, false).collectAsState()
+    if (survival && route.isTab()) { SurvivalScreen(app, nav); return }
     when (route) {
         Route.Home -> HomeScreen(app, nav)
         is Route.MapR -> MapScreen(app, route, onBack = if (route.isTab()) null else back, nav = nav)
@@ -262,5 +273,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.RollCallR -> RollCallScreen(app, back)
         Route.Drafts -> DraftsScreen(app, back)
         Route.AddressCard -> AddressCardScreen(app, back)
+        Route.Health -> HealthScreen(app, nav, back)
+        Route.FirstAid -> FirstAidScreen(back)
+        Route.Meds -> MedsScreen(app, back)
+        Route.Docs -> DocsScreen(app, back)
+        Route.Expenses -> ExpensesScreen(app, back)
+        Route.Requests -> RequestsScreen(app, back)
+        Route.Tasbih -> TasbihScreen(app, back)
     }
 }

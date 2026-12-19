@@ -77,6 +77,14 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
         <receiver android:name=".service.SafetyReceiver" android:exported="false" />
+        <receiver android:name=".service.MedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name=".service.SosTileService" android:exported="true" android:label="SOS"
             android:icon="@drawable/ic_stat_mesh" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
