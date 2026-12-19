@@ -125,6 +125,8 @@ sealed interface Route {
     data object LostChildR : Route
     data object Wellness : Route
     data object Vitals : Route
+    // v1.12 caravan & family (roadmap §2 9–16)
+    data class CaravanTools(val groupId: String) : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -302,5 +304,6 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.LostChildR -> LostChildScreen(app, nav, back)
         Route.Wellness -> WellnessScreen(app, back)
         Route.Vitals -> VitalsScreen(app, back)
+        is Route.CaravanTools -> CaravanToolsScreen(app, route.groupId, nav, back)
     }
 }

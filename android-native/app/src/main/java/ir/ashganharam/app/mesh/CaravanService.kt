@@ -4,6 +4,9 @@ import ir.ashganharam.app.core.i18n.tr
 
 import android.content.Context
 import android.util.Base64
+import ir.ashganharam.app.core.Geo
+import ir.ashganharam.app.core.caravan.BatchJoin
+import ir.ashganharam.app.core.caravan.Family
 import ir.ashganharam.app.core.LocalVault
 import ir.ashganharam.app.core.ProfileStore
 import ir.ashganharam.app.core.caravan.CaravanCrypto
@@ -192,10 +195,147 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         return ((h[0].toInt() and 0xff) shl 24) or ((h[1].toInt() and 0xff) shl 16) or ((h[2].toInt() and 0xff) shl 8) or (h[3].toInt() and 0xff)
     }
 
+    // ------------------------------------------------ §2.9–15: roles, schedule, polls, status (all encrypted in the caravan)
+    private val xprefs by lazy { context.getSharedPreferences("caravan_extras", Context.MODE_PRIVATE) }
+    private val _extrasVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** Bumps whenever stored roles or schedules change (screens recompose on it). */
+    val extrasVersion: kotlinx.coroutines.flow.StateFlow<Int> = _extrasVersion
+
+    fun roles(gid: String): Map<String, String> = runCatching { ir.ashganharam.app.core.caravan.Roles.fromJson(JSONObject(xprefs.getString("ro_$gid", "{}")!!).optJSONObject("r")) }.getOrDefault(emptyMap())
+    private fun saveRoles(gid: String, r: Map<String, String>, at: Long): Boolean {
+        val old = runCatching { JSONObject(xprefs.getString("ro_$gid", "{}")!!).optLong("at") }.getOrDefault(0L)
+        if (at < old) return false
+        xprefs.edit().putString("ro_$gid", JSONObject().put("at", at).put("r", ir.ashganharam.app.core.caravan.Roles.toJson(r)).toString()).apply(); _extrasVersion.value++
+        return true
+    }
+    fun canManage(c: CaravanEntity, who: String = me) = ir.ashganharam.app.core.caravan.Roles.canManage(who, c.leaderKeyId, roles(c.groupId))
+
+    /** Leader only: assigns roles (deputy / sisters' guide); members store the newest assignment. */
+    suspend fun setRoles(gid: String, r: Map<String, String>): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (!c.isLeader || keysOf(c)[c.epoch] == null) return false
+        val now = System.currentTimeMillis(); saveRoles(gid, r, now)
+        sendEncrypted(c, JSONObject().put("y", "ro").put("d", JSONObject().put("r", ir.ashganharam.app.core.caravan.Roles.toJson(r)).put("at", now)).put("n", profile.name), TTL_MS)
+        return true
+    }
+
+    fun schedule(gid: String): ir.ashganharam.app.core.caravan.Schedule.Plan? = runCatching {
+        val o = JSONObject(xprefs.getString("sch_$gid", null) ?: return null); ir.ashganharam.app.core.caravan.Schedule.fromJson(o.optJSONObject("p"), o.optLong("at"))
+    }.getOrNull()
+    fun allSchedules(): List<Pair<String, ir.ashganharam.app.core.caravan.Schedule.Plan>> = xprefs.all.keys.filter { it.startsWith("sch_") }.mapNotNull { k -> schedule(k.removePrefix("sch_"))?.let { k.removePrefix("sch_") to it } }
+    private fun saveSchedule(gid: String, p: ir.ashganharam.app.core.caravan.Schedule.Plan): Boolean {
+        if ((schedule(gid)?.atMs ?: 0L) > p.atMs) return false
+        xprefs.edit().putString("sch_$gid", JSONObject().put("at", p.atMs).put("p", ir.ashganharam.app.core.caravan.Schedule.toJson(p)).toString()).apply(); _extrasVersion.value++
+        ir.ashganharam.app.service.ScheduleAlarm.schedule(context)
+        return true
+    }
+
+    /** Leader or deputy: sends the day's plan; every member's phone reminds 10 minutes before each item. */
+    suspend fun sendSchedule(gid: String, plan: ir.ashganharam.app.core.caravan.Schedule.Plan): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (!canManage(c) || keysOf(c)[c.epoch] == null) return false
+        saveSchedule(gid, plan)
+        sendEncrypted(c, JSONObject().put("y", "sch").put("d", ir.ashganharam.app.core.caravan.Schedule.toJson(plan)).put("n", profile.name), TTL_MS)
+        return true
+    }
+
+    suspend fun createPoll(gid: String, question: String, options: List<String>): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (!canManage(c)) return false
+        val poll = ir.ashganharam.app.core.caravan.Polls.Poll(Envelope.newId().take(16), question.trim().take(120), options.map { it.trim().take(60) }.filter { it.isNotBlank() }.take(6), me, System.currentTimeMillis())
+        if (!ir.ashganharam.app.core.caravan.Polls.valid(poll) || keysOf(c)[c.epoch] == null) return false
+        sendEncrypted(c, JSONObject().put("y", "pl").put("d", JSONObject().put("id", poll.id).put("q", poll.question).put("o", JSONArray(poll.options))).put("n", profile.name), TTL_MS)
+        return true
+    }
+    suspend fun vote(gid: String, pollId: String, option: Int) {
+        val c = dao.caravan(gid) ?: return
+        sendEncrypted(c, JSONObject().put("y", "pv").put("d", JSONObject().put("id", pollId).put("o", option)).put("n", profile.name), TTL_MS)
+    }
+    fun polls(rows: List<MeshMessageEntity>): Pair<List<ir.ashganharam.app.core.caravan.Polls.Poll>, List<ir.ashganharam.app.core.caravan.Polls.Vote>> {
+        val ps = ctrl(rows, "pl").mapNotNull { (m, d) -> val a = d.optJSONArray("o") ?: return@mapNotNull null
+            ir.ashganharam.app.core.caravan.Polls.Poll(d.optString("id"), d.optString("q"), (0 until a.length()).map { a.optString(it) }, m.senderKeyId, m.createdAtMs).takeIf { ir.ashganharam.app.core.caravan.Polls.valid(it) } }
+        val vs = ctrl(rows, "pv").map { (m, d) -> ir.ashganharam.app.core.caravan.Polls.Vote(d.optString("id"), m.senderKeyId, d.optInt("o", -1), m.createdAtMs) }
+        return ps.sortedByDescending { it.atMs } to vs
+    }
+
+    /** One-tap status next to my name; carries today's walked distance when the track has it. */
+    suspend fun sendStatus(gid: String, code: String, km: Double?) {
+        val c = dao.caravan(gid) ?: return
+        if (code !in ir.ashganharam.app.core.caravan.MemberStatus.CODES) return
+        val d = JSONObject().put("s", code); km?.let { d.put("km", Math.round(it * 10) / 10.0) }
+        sendEncrypted(c, JSONObject().put("y", "st").put("d", d).put("n", profile.name), ir.ashganharam.app.core.caravan.MemberStatus.TTL_MS)
+    }
+    fun statuses(rows: List<MeshMessageEntity>, now: Long) = ir.ashganharam.app.core.caravan.MemberStatus.latest(ctrl(rows, "st").map { (m, d) ->
+        ir.ashganharam.app.core.caravan.MemberStatus.S(m.senderKeyId, d.optString("s"), m.createdAtMs, d.optDouble("km", Double.NaN).takeIf { !it.isNaN() }) }, now)
+
+    /** Decrypted control rows of one type with their payload. */
+    fun ctrl(rows: List<MeshMessageEntity>, y: String): List<Pair<MeshMessageEntity, JSONObject>> = rows.mapNotNull { m ->
+        val x = m.extra?.takeIf { it.contains("\"$y\"") }?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@mapNotNull null
+        if (x.optString("y") != y || !x.optBoolean("dec")) return@mapNotNull null
+        x.optJSONObject("d")?.let { m to it }
+    }
+
+    // ------------------------------------------------ §2.13 batch join (leader side session, member side request)
+    private val _batch = kotlinx.coroutines.flow.MutableStateFlow<BatchJoin.Session?>(null)
+    val batch: kotlinx.coroutines.flow.StateFlow<BatchJoin.Session?> = _batch
+    fun startBatch(gid: String): BatchJoin.Session { val s = BatchJoin.Session(gid, BatchJoin.newPin(), System.currentTimeMillis() + BatchJoin.WINDOW_MS); _batch.value = s; return s }
+    fun stopBatch() { _batch.value = null }
+    /** Member: join the caravan of the leader standing next to me, with the 4-digit PIN on the leader's screen. */
+    suspend fun requestBatchJoin(pin: String): Boolean = lock.withLock {
+        if (!BatchJoin.validPin(pin)) return@withLock false
+        val tag = BatchJoin.tag(pin)
+        val p = JSONObject().put("tag", tag).put("x", b64(myX25519Pub())).put("p", b64(BatchJoin.proof(pin, myX25519Pub(), me)))
+        if (profile.name.isNotBlank()) p.put("n", profile.name)
+        val now = System.currentTimeMillis()
+        dao.upsertCaravan(CaravanEntity("pending-$tag", tr("در انتظار تأیید مدیر کاروان", "بانتظار موافقة قائد القافلة", "Waiting for the caravan leader"), null, false, "", 0, "", null, tag, "[]", "pending", now, now))
+        mesh.publish("caravan-join", p, BatchJoin.WINDOW_MS + 60_000, BatchJoin.HOPS, recipients = listOf("join-$tag"), refId = tag)
+        true
+    }
+    /** Members admitted in the current batch session (their join tag is the session's tag). */
+    fun batchJoined(c: CaravanEntity, s: BatchJoin.Session) = members(c).filter { !it.removed && it.joinTag == BatchJoin.tag(s.pin) }
+
+    // ------------------------------------------------ §2.12 family subgroup
+    fun families(gid: String): List<Family.Info> = Family.listFrom(xprefs.getString("fam", null)).filter { it.gid == gid }
+    private fun saveFamilies(l: List<Family.Info>) { xprefs.edit().putString("fam", Family.listToJson(l)).apply(); _extrasVersion.value++ }
+    fun createFamily(gid: String, name: String): Family.Info {
+        val sec = Family.newSecret(); val f = Family.Info(gid, Family.fid(sec), name.trim().take(40).ifBlank { tr("خانواده", "العائلة", "Family") }, sec)
+        saveFamilies(Family.listFrom(xprefs.getString("fam", null)) + f); return f
+    }
+    /** Joins a family from its code; I must already be in that caravan. */
+    suspend fun joinFamily(code: String): Family.Info? {
+        val f = Family.parse(code) ?: return null
+        if (dao.caravan(f.gid)?.status != "active") return null
+        saveFamilies(Family.listFrom(xprefs.getString("fam", null)).filter { it.fid != f.fid || it.gid != f.gid } + f); return f
+    }
+    fun leaveFamily(gid: String, fid: String) = saveFamilies(Family.listFrom(xprefs.getString("fam", null)).filter { !(it.gid == gid && it.fid == fid) })
+
+    /** Family message (text or position): sealed with the family key, then wrapped in the caravan's own encryption. */
+    suspend fun sendFamily(gid: String, f: Family.Info, d: JSONObject): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        val ck = keysOf(c)[c.epoch] ?: return false
+        val ct = CaravanCrypto.seal(Family.key(ck, f.secretHex), d.put("n", profile.name).toString().toByteArray(), Family.aad(gid, f.fid))
+        sendEncrypted(c, JSONObject().put("y", "fm").put("f", f.fid).put("fc", b64(ct)).put("n", profile.name), TTL_MS)
+        return true
+    }
+    private fun openFamily(c: CaravanEntity, ep: Int, f: Family.Info, fc: String): JSONObject? = runCatching {
+        val ck = keysOf(c)[ep] ?: return null
+        CaravanCrypto.open(Family.key(ck, f.secretHex), unb64(fc), Family.aad(c.groupId, f.fid))?.let { JSONObject(String(it)) }
+    }.getOrNull()
+    data class FamilyMsg(val id: String, val sender: String, val name: String, val mine: Boolean, val atMs: Long, val text: String?, val lat: Double?, val lon: Double?)
+    /** Readable family rows, decrypted lazily (so messages that arrived before I joined the family open too). */
+    fun familyMessages(c: CaravanEntity, rows: List<MeshMessageEntity>, f: Family.Info): List<FamilyMsg> = rows.mapNotNull { m ->
+        val x = m.extra?.takeIf { it.contains("\"fm\"") }?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@mapNotNull null
+        if (x.optString("y") != "fm" || x.optString("f") != f.fid) return@mapNotNull null
+        val ep = x.optInt("fe", c.epoch)
+        val d = openFamily(c, ep, f, x.optString("fc")) ?: return@mapNotNull null
+        FamilyMsg(m.messageId, m.senderKeyId, if (m.isMine) tr("من", "أنا", "Me") else d.optString("n").take(40).ifBlank { m.senderName.ifBlank { m.senderLabel } }, m.isMine, m.createdAtMs,
+            d.optString("t").take(1000).takeIf { it.isNotBlank() }, d.optDouble("lat", Double.NaN).takeIf { !it.isNaN() && it in -90.0..90.0 }, d.optDouble("lon", Double.NaN).takeIf { !it.isNaN() && it in -180.0..180.0 })
+    }.sortedBy { it.atMs }
+
     /** Roll call (feature 19): the leader asks; members' phones answer automatically (encrypted, signed). */
     suspend fun startRollCall(gid: String): String? {
         val c = dao.caravan(gid) ?: return null
-        if (!c.isLeader || keysOf(c)[c.epoch] == null) return null
+        if (!canManage(c) || keysOf(c)[c.epoch] == null) return null
         val id = Envelope.newId().take(16)
         sendEncrypted(c, JSONObject().put("y", "rc").put("rc", id).put("n", profile.name), 2L * 60 * 60 * 1000)
         return id
@@ -205,7 +345,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
     /** [remind]: the members who have not answered the current check; they alone are asked again (same check id). */
     suspend fun startWellness(gid: String, remind: Pair<String, List<String>>? = null): String? {
         val c = dao.caravan(gid) ?: return null
-        if (!c.isLeader || keysOf(c)[c.epoch] == null) return null
+        if (!canManage(c) || keysOf(c)[c.epoch] == null) return null
         val id = remind?.first ?: Envelope.newId().take(16)
         val p = JSONObject().put("y", "wc").put("wc", id).put("n", profile.name)
         remind?.let { p.put("only", JSONArray(it.second)) }
@@ -414,6 +554,8 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         for (k in listOf("rc", "wc")) if (plain.has(k)) extra.put(k, plain.optString(k))
         if (plain.has("ok")) extra.put("ok", plain.optBoolean("ok"))
         if (plain.has("only")) extra.put("re", true)
+        plain.optJSONObject("d")?.let { extra.put("d", it) }
+        if (plain.has("fc")) extra.put("f", plain.optString("f")).put("fc", plain.optString("fc")).put("fe", c.epoch)
         mesh.publish("caravan-msg", JSONObject().put("gid", c.groupId).put("ep", c.epoch).put("c", b64(ct)), ttl, HOPS,
             recipients = listOf(groupRecipient(c.groupId)), refId = c.groupId, id = id, extra = extra.toString())
     }
@@ -447,11 +589,22 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         when (e.kind) {
             "caravan-join" -> {
                 val tag = p.optString("tag")
-                val c = dao.caravansNow().firstOrNull { it.isLeader && it.codeTag == tag && it.status == "active" } ?: return@withLock
-                val code = joinCode(c) ?: return@withLock
                 val x = runCatching { unb64(p.getString("x")) }.getOrNull()?.takeIf { it.size == 32 } ?: return@withLock
                 val proof = runCatching { unb64(p.getString("p")) }.getOrNull() ?: return@withLock
-                if (!CaravanCrypto.verifyJoinProof(code, x, e.senderKeyId, proof)) return@withLock
+                val c: CaravanEntity
+                if (tag.startsWith("bj")) {
+                    // §2.13 batch join: only while my session for this PIN is open; wrong proofs count against it
+                    val now = System.currentTimeMillis()
+                    val s = _batch.value?.takeIf { BatchJoin.open(it, now) && BatchJoin.tag(it.pin) == tag } ?: return@withLock
+                    c = dao.caravan(s.gid)?.takeIf { it.isLeader && it.status == "active" } ?: return@withLock
+                    if (members(c).any { it.key == e.senderKeyId && !it.removed }) return@withLock
+                    if (!BatchJoin.verify(s.pin, x, e.senderKeyId, proof)) { _batch.value = s.copy(failures = s.failures + 1); return@withLock }
+                    _batch.value = s.copy(joined = s.joined + 1)
+                } else {
+                    c = dao.caravansNow().firstOrNull { it.isLeader && it.codeTag == tag && it.status == "active" } ?: return@withLock
+                    val code = joinCode(c) ?: return@withLock
+                    if (!CaravanCrypto.verifyJoinProof(code, x, e.senderKeyId, proof)) return@withLock
+                }
                 val name = p.optString("n").take(40)
                 val ms = members(c).filter { it.key != e.senderKeyId } + CaravanMember(e.senderKeyId, name, b64(x), false, tag)
                 val updated = c.copy(membersJson = membersJson(ms), updatedAtMs = System.currentTimeMillis())
@@ -523,6 +676,8 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             "rc", "rcr" -> extra.put("rc", plain.optString("rc").take(32))
             "wc", "wcr" -> { extra.put("wc", plain.optString("wc").take(32)); if (y == "wcr") extra.put("ok", plain.optBoolean("ok")); if (plain.has("only")) extra.put("re", true) }
             "a" -> extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
+            "fm" -> { val f = plain.optString("f").take(32); val fc = plain.optString("fc"); if (f.isBlank() || fc.length !in 16..4000) return false; extra.put("f", f).put("fc", fc).put("fe", ep) }
+            "ro", "sch", "pl", "pv", "st" -> plain.optJSONObject("d")?.takeIf { it.toString().length <= 4000 }?.let { extra.put("d", it) } ?: return false
             "r" -> if (e.senderKeyId == c.leaderKeyId) {
                 val ma = plain.optJSONArray("m") ?: JSONArray()
                 learnRoster(ma, e.createdAtMs)
@@ -549,12 +704,30 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         }
         refreshMates()
         if (y == "lr" && e.senderKeyId == c.leaderKeyId && !c.isLeader) answerRequest(c, e.createdAtMs)
-        if (y == "wc" && e.senderKeyId == c.leaderKeyId && !c.isLeader && System.currentTimeMillis() - e.createdAtMs < 6L * 60 * 60 * 1000 &&
+        val manager = canManage(c, e.senderKeyId) && e.senderKeyId != me
+        val who = plain.optString("n").take(40).ifBlank { e.senderLabel }
+        val d = plain.optJSONObject("d")
+        if (y == "ro" && e.senderKeyId == c.leaderKeyId && d != null) {
+            val r = ir.ashganharam.app.core.caravan.Roles.fromJson(d.optJSONObject("r"))
+            if (saveRoles(gid, r, d.optLong("at", e.createdAtMs)) && r[me] == ir.ashganharam.app.core.caravan.Roles.DEPUTY)
+                ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("شما معاون کاروان شدید.", "أصبحت نائب قائد القافلة.", "You are now the caravan deputy."), gid)
+        }
+        if (y == "sch" && manager && d != null) ir.ashganharam.app.core.caravan.Schedule.fromJson(d, e.createdAtMs)?.let { p ->
+            if (saveSchedule(gid, p)) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("🗓 برنامهٔ روزانهٔ کاروان رسید (", "🗓 وصل برنامج القافلة (", "🗓 Caravan day plan arrived (") + Geo.faDigits("${p.items.size}") + tr(" مورد)", " بنود)", " items)"), gid)
+        }
+        if (y == "fm" && e.senderKeyId != me) families(gid).firstOrNull { it.fid == plain.optString("f") }?.let { f ->
+            openFamily(c, ep, f, plain.optString("fc"))?.let { fd ->
+                ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name + " • " + f.name, who, if (fd.has("lat")) tr("📍 موقعیتش را برای خانواده فرستاد", "📍 أرسل موقعه للعائلة", "📍 shared their position with the family") else fd.optString("t").take(200), gid)
+            }
+        }
+        if (y == "pl" && d != null && e.senderKeyId != me) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("📊 نظرسنجی: ", "📊 استطلاع: ", "📊 Poll: ") + d.optString("q").take(120), gid)
+        if (y == "st" && d?.optString("s") == "help" && e.senderKeyId != me) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("🆘 وضعیت: نیاز به کمک", "🆘 الحالة: يحتاج مساعدة", "🆘 Status: needs help"), gid)
+        if (y == "wc" && manager && System.currentTimeMillis() - e.createdAtMs < 6L * 60 * 60 * 1000 &&
             (plain.optJSONArray("only")?.let { a -> (0 until a.length()).any { a.optString(it) == me } } ?: true))
             ir.ashganharam.app.service.WellnessReceiver.ask(context, gid, c.name, plain.optString("wc").take(32))
-        if (y == "wcr" && c.isLeader && !plain.optBoolean("ok", true))
+        if (y == "wcr" && canManage(c) && e.senderKeyId != me && !plain.optBoolean("ok", true))
             ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, tr("🆘 به کمک نیاز دارد", "🆘 يحتاج مساعدة", "🆘 needs help"), gid)
-        if (y == "rc" && e.senderKeyId == c.leaderKeyId && !c.isLeader && System.currentTimeMillis() - e.createdAtMs < 2L * 60 * 60 * 1000) {
+        if (y == "rc" && manager && System.currentTimeMillis() - e.createdAtMs < 2L * 60 * 60 * 1000) {
             val rc = plain.optString("rc").take(32)
             scope.launch { runCatching { sendEncrypted(c, JSONObject().put("y", "rcr").put("rc", rc).put("n", profile.name), 2L * 60 * 60 * 1000) } }
             ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { tr("مدیر کاروان", "قائد القافلة", "Caravan leader") },

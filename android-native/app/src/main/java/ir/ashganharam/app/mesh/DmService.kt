@@ -58,6 +58,56 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
         @Volatile var openPeer: String? = null
     }
 
+    // ------------------------------------------------------------------ §2.16 temporary live location
+    private val _live = MutableStateFlow(ir.ashganharam.app.core.caravan.LiveShare.listFrom(prefs.getString("live", null)).filter { it.untilMs > System.currentTimeMillis() })
+    val liveShares: StateFlow<List<ir.ashganharam.app.core.caravan.LiveShare.Share>> = _live
+    private var liveJob: Job? = null
+    private fun saveLive(l: List<ir.ashganharam.app.core.caravan.LiveShare.Share>) { _live.value = l; prefs.edit().putString("live", ir.ashganharam.app.core.caravan.LiveShare.listToJson(l)).apply() }
+
+    /** Shares my position with one contact every 3 minutes for [minutes], end-to-end encrypted; every point expires with the share. */
+    fun startLive(peer: String, minutes: Int): Boolean {
+        if (isBlocked(peer) || !hasKey(peer)) return false
+        saveLive(_live.value.filter { it.peer != peer } + ir.ashganharam.app.core.caravan.LiveShare.Share(peer, System.currentTimeMillis() + minutes * 60_000L, 0))
+        ensureLiveLoop(); return true
+    }
+    fun stopLive(peer: String) {
+        val had = _live.value.firstOrNull { it.peer == peer }
+        saveLive(_live.value.filter { it.peer != peer })
+        if (had != null) scope.launch { runCatching { sendSealed(peer, JSONObject().put("y", "ll").put("stop", true), "", JSONObject().put("y", "ll").put("dec", true).put("exp", 0L), ACK_TTL_MS) } }
+    }
+    fun ensureLiveLoop() {
+        if (liveJob?.isActive == true || _live.value.isEmpty()) return
+        liveJob = scope.launch {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val active = _live.value.filter { ir.ashganharam.app.core.caravan.LiveShare.active(it, now) }
+                if (active.size != _live.value.size) saveLive(active)
+                if (active.isEmpty()) break
+                val due = active.filter { ir.ashganharam.app.core.caravan.LiveShare.due(it, now) }
+                if (due.isNotEmpty()) {
+                    val loc = runCatching { ir.ashganharam.app.core.LocationHelper.current(context, 15_000) }.getOrNull()
+                    if (loc != null) {
+                        due.forEach { sh -> runCatching {
+                            val plain = JSONObject().put("y", "ll").put("lat", loc.latitude).put("lon", loc.longitude).put("exp", sh.untilMs).put("n", profile.name)
+                            sendSealed(sh.peer, plain, "", JSONObject().put("y", "ll").put("dec", true).put("lat", loc.latitude).put("lon", loc.longitude).put("exp", sh.untilMs),
+                                (sh.untilMs - now).coerceIn(60_000L, 3L * 60 * 60 * 1000))
+                        } }
+                        saveLive(_live.value.map { s -> if (due.any { it.peer == s.peer }) s.copy(lastSentMs = now) else s })
+                    }
+                }
+                delay(30_000)
+            }
+        }
+    }
+    data class LivePoint(val lat: Double, val lon: Double, val atMs: Long, val expMs: Long)
+    /** The contact's newest live point that has not expired (a «stop» ends it early). */
+    fun livePoint(rows: List<MeshMessageEntity>, peer: String, now: Long): LivePoint? {
+        val last = rows.filter { !it.isMine && it.senderKeyId == peer && it.extra?.contains("\"ll\"") == true }.maxByOrNull { it.createdAtMs } ?: return null
+        val x = runCatching { JSONObject(last.extra!!) }.getOrNull() ?: return null
+        val exp = x.optLong("exp"); if (!x.has("lat") || !ir.ashganharam.app.core.caravan.LiveShare.visible(exp, now)) return null
+        return LivePoint(x.optDouble("lat"), x.optDouble("lon"), last.createdAtMs, exp)
+    }
+
     // ------------------------------------------------------------------ key directory
     private val _directory = MutableStateFlow(loadDirectory())
     val directory: StateFlow<Map<String, KeyDirectory.Entry>> = _directory
@@ -198,6 +248,18 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
         }
         if (y == "a") extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
         val name = plain.optString("n").take(40)
+        if (y == "ll") {
+            val la = plain.optDouble("lat", Double.NaN); val lo = plain.optDouble("lon", Double.NaN)
+            val exp = if (plain.optBoolean("stop")) 0L else plain.optLong("exp").coerceAtMost(e.createdAtMs + 3L * 60 * 60 * 1000)
+            val first = dao.dmRowsNow(e.senderKeyId).none { !it.isMine && it.messageId != e.messageId && it.extra?.contains("\"ll\"") == true && e.createdAtMs - it.createdAtMs < 30 * 60_000 }
+            extra.put("exp", exp)
+            if (la in -90.0..90.0 && lo in -180.0..180.0) extra.put("lat", la).put("lon", lo)
+            dao.setDecrypted(e.messageId, "", name, null, extra.toString())
+            if (first && exp > System.currentTimeMillis() && extra.has("lat") && !isBlocked(e.senderKeyId) && openPeer != e.senderKeyId)
+                ir.ashganharam.app.service.Notifications.privateMessage(context, name.ifBlank { tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(e.senderKeyId).take(4) },
+                    tr("📍 موقعیت زنده‌اش را با شما به اشتراک گذاشت", "📍 شارك موقعه المباشر معك", "📍 shared their live location with you"), e.senderKeyId)
+            return
+        }
         dao.setDecrypted(e.messageId, if (y == "t" || media != null) plain.optString("t").take(1000) else "", name, null, extra.toString())
         if (media != null) runCatching { mesh.media?.expect(media, DmCrypto.mediaGroup(media.id), 0) }
         if ((y == "t" || media != null) && !isBlocked(e.senderKeyId)) {

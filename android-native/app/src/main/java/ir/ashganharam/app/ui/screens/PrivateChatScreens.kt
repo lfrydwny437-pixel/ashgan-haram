@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import ir.ashganharam.app.AshganApplication
 import ir.ashganharam.app.R
 import ir.ashganharam.app.core.Geo
@@ -147,6 +148,7 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
                     "لم يصل مفتاح تشفير هذا الشخص إلى هاتفك بعد. أُرسل طلب المفتاح؛ تبقى رسائلك جاهزة وتُشفَّر وتُرسَل تلقائيًا فور وصوله.",
                     "This person's encryption key has not reached your phone yet. A key request was sent; your messages stay ready and are encrypted and sent automatically as soon as it arrives."))
                 else InfoBanner(tr("🔒 رمزنگاری سرتاسری فعال است.", "🔒 التشفير الطرفي مفعّل.", "🔒 End-to-end encryption is on."), Ash.Green)
+                if (!blocked) LiveLocationCard(app, peer, rows, hasKey, title, nav)
             }
             if (!blocked && items.isEmpty() && myPending.isEmpty()) item(key = "empty") {
                 EmptyState(R.drawable.ic3d_locked_with_key, tr("هنوز پیامی نیست", "لا رسائل بعد", "No messages yet"), tr("اولین پیام خصوصی را بنویسید.", "اكتب أول رسالة خاصة.", "Write the first private message."))
@@ -199,5 +201,46 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
                 }
             } },
         )
+    }
+}
+
+
+/** §2.16 Temporary live location with one private contact (15 min / 1 h / 3 h), and the contact's live point if they share. */
+@Composable
+private fun LiveLocationCard(app: AshganApplication, peer: String, rows: List<ir.ashganharam.app.mesh.MeshMessageEntity>, hasKey: Boolean, title: String, nav: Navigator) {
+    val shares by app.dm.liveShares.collectAsState()
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(15_000); now = System.currentTimeMillis() } }
+    val mine = shares.firstOrNull { it.peer == peer && it.untilMs > now }
+    val theirs = remember(rows, now) { app.dm.livePoint(rows, peer, now) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pendingMin by remember { mutableStateOf(0) }
+    var choose by remember { mutableStateOf(false) }
+    val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it } && pendingMin > 0) app.dm.startLive(peer, pendingMin)
+    }
+    fun f(ms: Long) = ir.ashganharam.app.core.Geo.faDigits(java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ms)))
+    Column(Modifier.padding(top = 8.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (theirs != null) AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Gold) {
+            Text(tr("📍 موقعیت زندهٔ ", "📍 الموقع المباشر لـ ", "📍 Live location of ") + title, color = Ash.GoldLight, fontWeight = FontWeight.Bold)
+            Text(tr("به‌روزرسانی ", "تحديث ", "Updated ") + agoLabel(theirs.atMs) + tr(" • تا ", " • حتى ", " • until ") + f(theirs.expMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+            GoldButton(tr("نمایش و مسیر پیاده", "عرض ومسار المشي", "Show and walk there"), { nav.go(Route.MapR(lat = theirs.lat, lon = theirs.lon, routeTo = true, label = title)) }, Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
+        if (mine != null) AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Green) {
+            Text(tr("موقعیت شما هر ۳ دقیقه برای این شخص فرستاده می‌شود تا ", "يُرسَل موقعك كل ٣ دقائق لهذا الشخص حتى ", "Your position goes to this person every 3 minutes until ") + f(mine.untilMs), color = Ash.Cream)
+            Text(tr("رمزنگاری سرتاسری؛ هر نقطه با پایان اشتراک منقضی می‌شود.", "تشفير طرفي؛ تنتهي كل نقطة بانتهاء المشاركة.", "End-to-end encrypted; every point expires when the share ends."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+            GoldButton(tr("توقف اشتراک", "إيقاف المشاركة", "Stop sharing"), { app.dm.stopLive(peer) }, Modifier.fillMaxWidth().padding(top = 6.dp), color = Ash.Elevated, textColor = Ash.Cream)
+        } else if (hasKey) {
+            if (!choose) GoldButton(tr("📍 اشتراک موقتِ موقعیت زنده", "📍 مشاركة مؤقتة للموقع المباشر", "📍 Share live location for a while"), { choose = true }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
+            else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ir.ashganharam.app.core.caravan.LiveShare.DURATIONS_MIN.forEach { m ->
+                    GoldButton(when (m) { 15 -> tr("۱۵ دقیقه", "١٥ دقيقة", "15 min"); 60 -> tr("۱ ساعت", "ساعة", "1 hour"); else -> tr("۳ ساعت", "٣ ساعات", "3 hours") }, {
+                        choose = false
+                        if (ir.ashganharam.app.core.LocationHelper.hasPermission(ctx)) app.dm.startLive(peer, m)
+                        else { pendingMin = m; perm.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                    }, Modifier.weight(1f))
+                }
+            }
+        }
     }
 }

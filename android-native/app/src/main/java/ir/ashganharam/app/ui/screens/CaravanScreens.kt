@@ -118,6 +118,8 @@ fun CaravansScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     GoldButton(tr("ساخت کاروان", "إنشاء قافلة", "Create a caravan"), { mode = "create"; msg = null }, Modifier.weight(1f))
                     GoldButton(tr("پیوستن با کد", "الانضمام برمز", "Join with a code"), { mode = "join"; msg = null }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.Cream)
                 }
+                Spacer(Modifier.height(8.dp))
+                GoldButton(tr("پیوستن گروهی کنار مدیر (کد ۴ رقمی)", "الانضمام الجماعي قرب القائد (رمز من ٤ أرقام)", "Batch join next to the leader (4-digit PIN)"), { mode = "batch"; msg = null }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
             }
             if (mode == "create") item(key = "create") {
                 AshCard(Modifier.fillMaxWidth()) {
@@ -151,6 +153,25 @@ fun CaravansScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     }, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     GoldButton(tr("اسکن QR با دوربین (بدون اینترنت)", "مسح QR بالكاميرا (دون إنترنت)", "Scan QR with the camera (offline)"), { nav.go(Route.QrScan) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
+                }
+            }
+            if (mode == "batch") item(key = "batch") {
+                var pin by remember { mutableStateOf("") }
+                AshCard(Modifier.fillMaxWidth()) {
+                    Text(tr("پیوستن گروهی", "الانضمام الجماعي", "Batch join"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("کنار گوشی مدیر بایستید و شبکهٔ آفلاین را روشن نگه دارید. کد ۴ رقمی روی صفحهٔ مدیر را وارد کنید؛ تا ۳ دقیقه معتبر است و خود کد روی هوا فرستاده نمی‌شود.", "قف قرب هاتف القائد وأبقِ الشبكة دون إنترنت مفعّلة. أدخل الرمز ذا الأرقام الأربعة الظاهر على شاشة القائد؛ صالح ٣ دقائق ولا يُرسل الرمز نفسه.", "Stand next to the leader's phone with the offline network on. Enter the 4-digit PIN on the leader's screen; it is valid 3 minutes and the PIN itself never goes on the air."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(6.dp))
+                    AshField(pin, { pin = it.map { ch -> if (ch in '۰'..'۹') '0' + (ch - '۰') else ch }.filter(Char::isDigit).joinToString("").take(4) }, tr("کد ۴ رقمی", "رمز من ٤ أرقام", "4-digit PIN"), singleLine = true,
+                        keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                    Spacer(Modifier.height(8.dp))
+                    GoldButton(tr("درخواست پیوستن", "طلب الانضمام", "Request to join"), {
+                        scope.launch {
+                            if (app.caravan.requestBatchJoin(pin)) {
+                                if (app.mesh.hasPermissions() && !app.mesh.state.value.running) app.mesh.start()
+                                msg = tr("درخواست به گوشی‌های نزدیک فرستاده شد؛ با تأیید گوشی مدیر، کاروان در فهرست شما ظاهر می‌شود.", "أُرسل الطلب إلى الهواتف القريبة؛ تظهر القافلة في قائمتك بعد قبول هاتف القائد.", "Request sent to nearby phones; the caravan appears in your list once the leader's phone admits you."); mode = ""
+                            } else msg = tr("کد باید ۴ رقم باشد.", "يجب أن يكون الرمز ٤ أرقام.", "The PIN must be 4 digits.")
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = pin.length == 4)
                 }
             }
             msg?.let { m -> item(key = "msg") { InfoBanner(m) } }
@@ -208,6 +229,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
     val listState = rememberLazyListState()
     LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.size) }
     ScreenScaffold(c?.name ?: tr("کاروان", "القافلة", "Caravan"), onBack, Modifier.sharedContainer("caravan-$groupId"), actions = {
+        if (c?.status == "active") TextButtonSmall(tr("ابزار", "أدوات", "Tools")) { nav.go(Route.CaravanTools(groupId)) }
         TextButtonSmall(if (showInfo) tr("پیام‌ها", "الرسائل", "Messages") else tr("اعضا و کد", "الأعضاء والرمز", "Members & code")) { showInfo = !showInfo }
     }) {
         if (c == null) { EmptyState(R.drawable.ic3d_busts_in_silhouette, tr("این کاروان پیدا نشد", "لم يُعثر على هذه القافلة", "Caravan not found"), ""); return@ScreenScaffold }
@@ -230,6 +252,31 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         Spacer(Modifier.height(6.dp))
                         Text(tr("این کد را فقط به همراهان کاروان بدهید. هر کس کد را داشته باشد می‌تواند عضو شود؛ با حذف هر عضو، کد و کلید گروه عوض می‌شوند.", "أعطِ هذا الرمز لمرافقي القافلة فقط. من يملك الرمز يستطيع الانضمام؛ وعند إزالة أي عضو يتغيّر الرمز ومفتاح المجموعة.", "Give this code only to your caravan companions. Anyone with the code can join; removing a member changes the code and the group key."),
                             color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (c.isLeader && c.status == "active") item(key = "batch") {
+                    val session by app.caravan.batch.collectAsState()
+                    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                    LaunchedEffect(session) { while (session != null) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+                    val s = session?.takeIf { it.gid == groupId }
+                    val open = ir.ashganharam.app.core.caravan.BatchJoin.open(s, now)
+                    AshCard(Modifier.fillMaxWidth().animateContentSize(), borderColor = if (open) Ash.Gold else Ash.Border) {
+                        Text(tr("پیوستن گروهی (بدون اسکن تک‌تک)", "الانضمام الجماعي (دون مسح فردي)", "Batch join (no one-by-one scanning)"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                        if (open && s != null) {
+                            Text(Geo.faDigits(s.pin), color = Ash.Cream, fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            val left = ((s.untilMs - now) / 1000).coerceAtLeast(0)
+                            Text(tr("باقی‌مانده: ", "المتبقي: ", "Left: ") + Geo.faDigits("%d:%02d".format(left / 60, left % 60)) + tr(" • پیوسته: ", " • انضم: ", " • joined: ") + Geo.faDigits("${s.joined}"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            val joined = remember(s.joined, c) { app.caravan.batchJoined(c, s) }
+                            joined.forEach { m -> Text("✓ " + m.name.ifBlank { MeshIdentity.fingerprintOf(m.key).take(4) }, color = Ash.Green) }
+                            GoldButton(tr("پایان", "إنهاء", "Stop"), { app.caravan.stopBatch() }, Modifier.fillMaxWidth().padding(top = 6.dp), color = Ash.Elevated, textColor = Ash.Cream)
+                        } else {
+                            Text(tr("یک کد ۴ رقمی ۳ دقیقه‌ای نشان داده می‌شود؛ اعضای کنار شما در «کاروان‌ها ← پیوستن گروهی» آن را وارد می‌کنند. هر کسی که این کد را ببیند و نزدیک باشد می‌تواند بپیوندد؛ فهرست تازه‌واردها را نگاه کنید و در صورت لزوم حذف کنید.", "يظهر رمز من ٤ أرقام لمدة ٣ دقائق؛ يدخله الأعضاء القريبون في «القوافل ← الانضمام الجماعي». من يرى الرمز ويكون قريبًا يمكنه الانضمام؛ راجع قائمة المنضمين وأزل عند الحاجة.", "A 4-digit PIN is shown for 3 minutes; members next to you enter it under «Caravans → Batch join». Anyone nearby who sees it can join, so check the newcomers and remove if needed."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            if (s != null && s.failures >= ir.ashganharam.app.core.caravan.BatchJoin.MAX_FAILURES) Text(tr("به‌خاطر چند تلاش نادرست بسته شد.", "أُغلق بسبب محاولات خاطئة.", "Closed after several wrong attempts."), color = Ash.Red, style = MaterialTheme.typography.labelSmall)
+                            GoldButton(tr("شروع پیوستن گروهی", "بدء الانضمام الجماعي", "Start batch join"), {
+                                app.caravan.startBatch(groupId); if (app.mesh.hasPermissions() && !app.mesh.state.value.running) scope.launch { app.mesh.start() }
+                            }, Modifier.fillMaxWidth().padding(top = 6.dp))
+                        }
                     }
                 }
                 item(key = "autoloc") {
@@ -263,13 +310,16 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                 }
                 item(key = "mtitle") { Text(tr("اعضا", "الأعضاء", "Members"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium) }
                 items(members.filter { !it.removed }, key = { it.key }) { m ->
+                    val stNow = remember(rows) { app.caravan.statuses(rows, System.currentTimeMillis()) }
+                    val roleNow = remember(m.key) { app.caravan.roles(groupId)[m.key] }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(16.dp)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Avatar(null, m.name.ifBlank { tr("ع", "ع", "M") }, 36.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(m.name.ifBlank { tr("بی‌نام", "بلا اسم", "No name") } + (if (m.key == me) tr(" (شما)", " (أنت)", " (you)") else "") + (if (m.key == c.leaderKeyId) tr(" • مدیر", " • القائد", " • leader") else ""), color = Ash.Cream)
-                            Text(tr("شناسهٔ گوشی ", "معرّف الهاتف ", "Phone ID ") + MeshIdentity.fingerprintOf(m.key).take(4), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(tr("شناسهٔ گوشی ", "معرّف الهاتف ", "Phone ID ") + MeshIdentity.fingerprintOf(m.key).take(4) + (roleNow?.let { " • " + roleLabel(it) } ?: ""), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            stNow[m.key]?.let { st -> Text(memberStatusLabel(st.code) + " • " + agoLabel(st.atMs), color = if (st.code == "help") Ash.Red else Ash.GoldLight, style = MaterialTheme.typography.labelSmall) }
                             val seen = locs.firstOrNull { it.key == m.key }
                             if (seen != null && m.key != me) Text(tr("📍 آخرین موقعیت: ", "📍 آخر موقع: ", "📍 Last position: ") + agoLabel(seen.atMs), color = Ash.Gold, style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = seen.lat, lon = seen.lon, routeTo = true, label = seen.name)) }, RoundedCornerShape(8.dp)))

@@ -137,6 +137,15 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
             else if (d.phone.isNotBlank()) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + d.phone))) }
             return
         }
+        if (raw.trim().startsWith(ir.ashganharam.app.core.caravan.Family.PREFIX)) {
+            handled = true
+            scope.launch {
+                val f = app.caravan.joinFamily(raw)
+                if (f != null) { result = tr("به خانوادهٔ «", "انضممت إلى عائلة «", "Joined the family «") + f.name + "» ✓"; nav.go(ir.ashganharam.app.ui.Route.CaravanTools(f.gid)) }
+                else { result = tr("اول باید عضو همان کاروان باشید.", "يجب أن تكون عضوًا في القافلة نفسها أولًا.", "You must be in that caravan first."); handled = false }
+            }
+            return
+        }
         if (!raw.startsWith(CARAVAN_QR_PREFIX)) { result = tr("این QR مربوط به کاروان عاشقان حرم نیست.", "هذا الرمز ليس لقافلة عشّاق الحرم.", "This QR is not an Ashgan Haram caravan code."); return }
         handled = true
         scope.launch {
