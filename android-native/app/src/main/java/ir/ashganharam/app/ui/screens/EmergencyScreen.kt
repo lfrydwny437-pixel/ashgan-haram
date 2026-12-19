@@ -238,6 +238,7 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                 }
             }
             result?.let { r -> item(key = "result") { InfoBanner(r) } }
+            item(key = "ble-sos") { BleSosSightings(app) { la, lo -> nav.go(Route.MapR(lat = la, lon = lo, routeTo = true, label = tr("سیگنال SOS بلوتوث (تأییدنشده)", "إشارة SOS بلوتوث (غير موثقة)", "Bluetooth SOS signal (unverified)"))) } }
             item(key = "meshcard") { MeshControlCard(app) }
             item(key = "title") {
                 Text(tr("درخواست‌های کمک نزدیک", "طلبات المساعدة القريبة", "Help requests nearby"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)

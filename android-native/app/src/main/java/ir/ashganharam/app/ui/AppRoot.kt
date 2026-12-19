@@ -87,6 +87,9 @@ sealed interface Route {
     data class PrivateChat(val peer: String) : Route
     data object Phrases : Route
     data object Currency : Route
+    // v1.6
+    data object MeshHealth : Route
+    data object OemGuide : Route
 }
 
 val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
@@ -230,5 +233,7 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         is Route.PrivateChat -> PrivateChatScreen(app, route.peer, nav, back)
         Route.Phrases -> PhrasesScreen(back)
         Route.Currency -> CurrencyScreen(app, back)
+        Route.MeshHealth -> MeshHealthScreen(app, back)
+        Route.OemGuide -> OemGuideScreen(back)
     }
 }

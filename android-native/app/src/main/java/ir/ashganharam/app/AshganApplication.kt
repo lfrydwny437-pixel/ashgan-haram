@@ -23,7 +23,8 @@ class AshganApplication : Application() {
     val mesh: MeshManager by lazy {
         MeshManager(this, meshDb, profile).also { m -> m.media = ir.ashganharam.app.mesh.MediaStore(this, m); m.freshLocation = { ir.ashganharam.app.core.LocationHelper.current(this, 8000) }
             m.privacy = { settings.isOn(ir.ashganharam.app.core.Keys.SHARE_NAME, true) to settings.isOn(ir.ashganharam.app.core.Keys.SHARE_PHOTO, true) }
-            m.powerPrefs = { settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_MESH, false) to settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_AUTO, true) } }
+            m.powerPrefs = { settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_MESH, false) to settings.isOn(ir.ashganharam.app.core.Keys.LOW_POWER_AUTO, true) }
+            m.relayStation = { settings.isOn(ir.ashganharam.app.core.Keys.RELAY_STATION, false) } }
     }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }
     /** Private 1:1 chat (end-to-end encrypted). Created after the caravan service (shares its X25519 identity). */

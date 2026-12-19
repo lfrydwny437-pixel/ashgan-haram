@@ -52,6 +52,23 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
+import ir.ashganharam.app.core.mesh2.BatteryTier
+import ir.ashganharam.app.core.mesh2.BeaconCodec
+import ir.ashganharam.app.core.mesh2.BloomFilter
+import ir.ashganharam.app.core.mesh2.Backoff
+import ir.ashganharam.app.core.mesh2.ConnectPolicy
+import ir.ashganharam.app.core.mesh2.DutyCycle
+import ir.ashganharam.app.core.mesh2.EndpointHeader
+import ir.ashganharam.app.core.mesh2.EvictionPolicy
+import ir.ashganharam.app.core.mesh2.Frame
+import ir.ashganharam.app.core.mesh2.Gossip
+import ir.ashganharam.app.core.mesh2.InventoryDigest
+import ir.ashganharam.app.core.mesh2.MeshMetrics
+import ir.ashganharam.app.core.mesh2.Prio
+import ir.ashganharam.app.core.mesh2.ServantCounts
+import ir.ashganharam.app.core.mesh2.WfqScheduler
+import ir.ashganharam.app.core.mesh2.WireEnvelope
+import ir.ashganharam.app.core.mesh2.Watchdog
 
 /** A nearby phone. [key]/[displayName]/[avatar] are filled once its signed "hello" arrived (v1.4+ phones). */
 data class MeshPeer(val endpointId: String, val name: String, val connected: Boolean, val key: String? = null, val displayName: String = "", val avatar: String? = null)
@@ -66,6 +83,8 @@ data class MeshState(
     val attempt: Int = 0,
     val playServicesOk: Boolean = true,
     val radio: RadioStatus? = null,
+    /** Battery tier D: Nearby is off; only the BLE beacon and low-power scanning run (roadmap §3.12). */
+    val survival: Boolean = false,
 ) {
     val connectedCount get() = peers.count { it.connected }
     /** The user wants the network on (the switch). */
@@ -76,6 +95,9 @@ data class MeshState(
 sealed interface MeshEvent {
     data class SosChanged(val sosId: String, val kind: String, val fromOther: Boolean) : MeshEvent
 }
+
+/** One message waiting on one link (roadmap §3.5): its class, its JSON (v1 phones) and binary form (v2 phones). */
+private class OutItem(val messageId: String, val prio: Prio, val json: String, val wire: WireEnvelope?, val size: Int, val foreign: Boolean, val sos: Boolean)
 
 /**
  * Offline nearby network over Google Nearby Connections (Strategy.P2P_CLUSTER: Bluetooth, BLE and Wi-Fi,
@@ -115,6 +137,13 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         /** Signed hello sent once to each directly connected phone: who I am (name/photo per privacy, X25519 key). Never stored or relayed. */
         const val HELLO = "hello"
         const val HELLO_RCPT = "direct-hello-channel-v1"
+        /** Anti-message (roadmap §3.3): a signed list of private-message ids that reached their recipient; relays drop their copies. */
+        const val ANTI = "anti"
+        const val ANTI_TTL_MS = 6L * 60 * 60 * 1000
+        const val ANTI_MAX_HOPS = 8
+        /** Payloads in flight per link: small, so a new SOS never waits behind a long backlog inside Nearby. */
+        private const val MAX_INFLIGHT = 3
+        const val MAX_STORED_FOREIGN_RELAY = 3000
 
         fun requiredPermissions(): Array<String> = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -137,11 +166,47 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     val events: SharedFlow<MeshEvent> = _events
 
     private val client: ConnectionsClient by lazy { Nearby.getConnectionsClient(context) }
-    private val localName: String by lazy { "AH1-" + MeshIdentity.fingerprint }
+    /** Endpoint name: "AH2-<fingerprint>-<header>" (version, battery tier, role, inventory digest, SOS flag). */
+    @Volatile private var currentName: String = "AH2-" + MeshIdentity.fingerprint
+    private val localName: String get() = currentName
+    @Volatile private var advertisedName: String = ""
+
+    // ---- v1.6 mesh engine (roadmap §3): metrics, links, policies
+    val metrics = MeshMetrics()
+    val ble by lazy { BleSos(context) }
+    private val motion by lazy { MotionProbe(context) }
+    private val peerName = ConcurrentHashMap<String, String>()            // endpointId -> endpoint name (latest)
+    private val backoff = Backoff()
+    private val lastSync = ConcurrentHashMap<String, Long>()              // identity -> last sync
+    private val lastActivity = ConcurrentHashMap<String, Long>()          // endpointId -> last payload in/out
+    private val connectStart = ConcurrentHashMap<String, Long>()
+    private val newPeerTimes = java.util.Collections.synchronizedList(ArrayList<Long>())
+    private val heard = object : LinkedHashMap<String, Int>(256, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Int>?) = size > 4000 }
+    private val sprayCopies = ConcurrentHashMap<String, Int>()
+    private val links = ConcurrentHashMap<String, Link>()
+    private val bloomWait = ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<BloomFilter?>>()
+    private val servantCounted = object : LinkedHashMap<String, Boolean>(256, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Boolean>?) = size > 4000 }
+    private val antiPending = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+    private var antiJob: Job? = null
+    @Volatile private var myDigest = ByteArray(8)
+    @Volatile private var mySosOpen = false
+    @Volatile private var lastEventMs = System.currentTimeMillis()
+    @Volatile private var lastRestartMs = 0L
+    @Volatile private var clockOffsetMs = 0L
+    @Volatile private var lastClockCheck = 0L
+    private val _tier = MutableStateFlow(BatteryTier.B)
+    /** Current battery tier A–D (Settings and the mesh-health screen show it). */
+    val tier: StateFlow<BatteryTier> = _tier
+    /** Relay-station mode (Settings): tier A permanently, more storage, preferred in connections. Set by the app. */
+    var relayStation: () -> Boolean = { false }
+    private val servantPrefs by lazy { context.getSharedPreferences("mesh_servant", Context.MODE_PRIVATE) }
+    private val _servant = MutableStateFlow(ServantCounts("", 0, 0, 0, 0))
+    /** "خادم شبکه": what this phone carried for others today (and in total). Local only. */
+    val servant: StateFlow<ServantCounts> by lazy { _servant.value = loadServant(); _servant }
     private val found = ConcurrentHashMap<String, String>()      // endpointId -> name
     private val connected = ConcurrentHashMap<String, String>()  // endpointId -> name
     private val pending = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())  // newKeySet() needs API 24
-    private val outgoing = ConcurrentHashMap<Long, String>()     // payloadId -> messageId
+    private val outgoing = ConcurrentHashMap<Long, List<Triple<String, Boolean, Boolean>>>()  // payloadId -> (messageId, foreign, sos)
     private var startJob: Job? = null
     private var receiverRegistered = false
 
@@ -207,7 +272,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     }
 
     private fun publishPeers() {
-        val list = (found.keys + connected.keys).toSet().map { id ->
+        val connectedIds = connected.keys.map { identityOf(it) }.toSet()
+        val list = (found.keys.filter { connected.containsKey(it) || identityOf(it) !in connectedIds } + connected.keys).toSet().map { id ->
             val h = helloInfo[id]
             MeshPeer(id, connected[id] ?: found[id] ?: id, connected.containsKey(id), h?.first, h?.second.orEmpty(), h?.third)
         }.sortedByDescending { it.connected }
@@ -225,11 +291,14 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     fun stop() {
         startJob?.cancel(); startJob = null
         stopRadios()
+        runCatching { ble.stopAll() }
+        links.values.forEach { it.close() }; links.clear(); outgoing.clear()
         found.clear(); connected.clear(); pending.clear()
         _state.update { MeshState(phase = MeshPhase.OFF, playServicesOk = it.playServicesOk, radio = it.radio) }
     }
 
     private fun stopRadios() {
+        links.values.forEach { it.close() }; links.clear(); outgoing.clear()
         runCatching { client.stopAdvertising() }
         runCatching { client.stopDiscovery() }
         runCatching { client.stopAllEndpoints() }
@@ -269,6 +338,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             val lowPower = attempt >= 3 || _power.value.lowPower
             discoveryPaused = false
             val strategy = Strategy.P2P_CLUSTER
+            advertisedName = localName
             val adv = client.startAdvertising(localName, SERVICE_ID, lifecycle,
                 AdvertisingOptions.Builder().setStrategy(strategy).setLowPower(lowPower).build()).awaitCode()
             val advOk = adv == null || adv == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING
@@ -338,13 +408,12 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
             if (info.serviceId != SERVICE_ID) return
             found[endpointId] = info.endpointName
+            peerName[endpointId] = info.endpointName
+            val now = System.currentTimeMillis()
+            lastEventMs = now; metrics.discovered()
+            synchronized(newPeerTimes) { newPeerTimes.add(now); newPeerTimes.removeAll { now - it > 5 * 60_000 } }
             publishPeers()
-            // Tie-break so that only one side initiates; the other side retries later if needed.
-            if (localName > info.endpointName || _state.value.phase == MeshPhase.PARTIAL) requestConnection(endpointId)
-            else scope.launch {
-                delay(8000)
-                if (found.containsKey(endpointId) && !connected.containsKey(endpointId)) requestConnection(endpointId)
-            }
+            maybeConnect(endpointId)
         }
 
         override fun onEndpointLost(endpointId: String) {
@@ -352,24 +421,58 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         }
     }
 
+    private fun identityOf(endpointId: String) = EndpointHeader.identity(peerName[endpointId] ?: found[endpointId] ?: endpointId)
+    private fun headerOf(endpointId: String) = (peerName[endpointId] ?: found[endpointId])?.let { EndpointHeader.parse(it) }
+    private fun protoOf(endpointId: String) = EndpointHeader.protocolOf(peerName[endpointId] ?: found[endpointId] ?: "")
+    private fun maxLinks() = ConnectPolicy.maxLinks(_tier.value, relayStation())
+
+    /**
+     * Selective connect (roadmap §3.2): a phone with the same queue digest is skipped (unless not synced for 10 min),
+     * an SOS phone always gets a link, the link budget follows the battery tier, and failing endpoints back off.
+     */
+    private fun maybeConnect(endpointId: String) {
+        if (connected.containsKey(endpointId) || pending.contains(endpointId)) return
+        val name = found[endpointId] ?: return
+        val id = EndpointHeader.identity(name)
+        if (connected.keys.any { identityOf(it) == id } || pending.any { identityOf(it) == id }) return   // same phone, new advertisement
+        val now = System.currentTimeMillis()
+        if (!backoff.allowed(id, now)) return
+        if (!ConnectPolicy.shouldConnect(EndpointHeader.parse(name), myDigest, mySosOpen, lastSync[id], now, connected.size + pending.size, maxLinks())) return
+        // Tie-break so that only one side initiates; the other side retries later if needed.
+        if (EndpointHeader.iInitiate(localName, name) || _state.value.phase == MeshPhase.PARTIAL) requestConnection(endpointId)
+        else scope.launch {
+            delay(8000)
+            if (found.containsKey(endpointId) && !connected.containsKey(endpointId) && !pending.contains(endpointId)) requestConnection(endpointId)
+        }
+    }
+
     private fun requestConnection(endpointId: String, tries: Int = 0) {
         if (connected.containsKey(endpointId) || !pending.add(endpointId)) return
+        metrics.attempt(); connectStart[endpointId] = System.currentTimeMillis()
         client.requestConnection(localName, endpointId, lifecycle)
             .addOnFailureListener { e ->
                 pending.remove(endpointId)
                 val code = (e as? ApiException)?.statusCode
                 Log.d(TAG, "requestConnection failed $endpointId: $code")
-                if (code != ConnectionsStatusCodes.STATUS_ALREADY_CONNECTED_TO_ENDPOINT && tries < 3) scope.launch {
-                    delay(2000L * (tries + 1) + (0..1500).random())
-                    if (found.containsKey(endpointId)) requestConnection(endpointId, tries + 1)
+                if (code != ConnectionsStatusCodes.STATUS_ALREADY_CONNECTED_TO_ENDPOINT) {
+                    metrics.failed()
+                    val wait = backoff.onFailure(identityOf(endpointId), System.currentTimeMillis())
+                    if (tries < 3) scope.launch {
+                        delay(wait + (0..1500).random())
+                        if (found.containsKey(endpointId)) requestConnection(endpointId, tries + 1)
+                    }
                 }
             }
     }
 
     private val lifecycle = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
-            // No Bluetooth pairing dialog: both sides accept automatically.
+            // No Bluetooth pairing dialog: both sides accept automatically (within the link budget; SOS always).
             found[endpointId] = info.endpointName
+            peerName[endpointId] = info.endpointName
+            connectStart.putIfAbsent(endpointId, System.currentTimeMillis())
+            val urgent = mySosOpen || EndpointHeader.parse(info.endpointName)?.sosOpen == true
+            if (!urgent && connected.size >= maxLinks() + 1) { runCatching { client.rejectConnection(endpointId) }; return }
             client.acceptConnection(endpointId, payloads)
         }
 
@@ -378,30 +481,49 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             when (result.status.statusCode) {
                 ConnectionsStatusCodes.STATUS_OK -> {
                     connected[endpointId] = found[endpointId] ?: endpointId
+                    val now = System.currentTimeMillis()
+                    lastEventMs = now; lastActivity[endpointId] = now
+                    backoff.onSuccess(identityOf(endpointId))
+                    metrics.connected(endpointId, now - (connectStart.remove(endpointId) ?: now), connected.size, now)
+                    links.getOrPut(endpointId) { Link(endpointId) }
                     publishPeers()
-                    scope.launch { runCatching { sendHello(endpointId) }; syncTo(endpointId) }
+                    scope.launch {
+                        runCatching { sendHello(endpointId) }
+                        if (protoOf(endpointId) >= 2) runCatching { sendBloom(endpointId) }
+                        syncTo(endpointId)
+                    }
                 }
-                else -> publishPeers()
+                else -> {
+                    connectStart.remove(endpointId)
+                    if (result.status.statusCode != ConnectionsStatusCodes.STATUS_CONNECTION_REJECTED) backoff.onFailure(identityOf(endpointId), System.currentTimeMillis())
+                    publishPeers()
+                }
             }
         }
 
         override fun onDisconnected(endpointId: String) {
-            connected.remove(endpointId); helloInfo.remove(endpointId); publishPeers()
+            connected.remove(endpointId); helloInfo.remove(endpointId); lastActivity.remove(endpointId)
+            links.remove(endpointId)?.close(); bloomWait.remove(endpointId)?.complete(null); metrics.disconnected(endpointId)
+            publishPeers()
         }
     }
 
     private val payloads = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
             val bytes = payload.asBytes() ?: return
-            scope.launch { runCatching { handleIncoming(String(bytes, Charsets.UTF_8), endpointId) }.onFailure { Log.w(TAG, "incoming", it) } }
+            val now = System.currentTimeMillis()
+            lastEventMs = now; lastActivity[endpointId] = now
+            metrics.inbound(endpointId, bytes.size)
+            scope.launch { runCatching { onBytes(bytes, endpointId) }.onFailure { Log.w(TAG, "incoming", it) } }
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
+            if (update.status == PayloadTransferUpdate.Status.IN_PROGRESS) return
+            val sent = outgoing.remove(update.payloadId) ?: return
+            links[endpointId]?.done()
             if (update.status == PayloadTransferUpdate.Status.SUCCESS) {
-                val id = outgoing.remove(update.payloadId) ?: return
-                scope.launch { dao.incHanded(id) }
-            } else if (update.status == PayloadTransferUpdate.Status.FAILURE || update.status == PayloadTransferUpdate.Status.CANCELED) {
-                outgoing.remove(update.payloadId)
+                lastActivity[endpointId] = System.currentTimeMillis()
+                scope.launch { sent.forEach { (id, foreign, sos) -> dao.incHanded(id); if (foreign) countServant(id, sos) } }
             }
         }
     }
@@ -412,45 +534,239 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     private suspend fun syncTo(endpointId: String) {
         housekeeping()
         reannounceMawkibs(force = false)
+        // v2 neighbour: wait (≤ 5 s) for its Bloom filter and send only what it lacks (roadmap §3.3). v1: everything.
+        val peerFilter = if (protoOf(endpointId) >= 2) {
+            val d = bloomWait.getOrPut(endpointId) { kotlinx.coroutines.CompletableDeferred() }
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { d.await() }.also { bloomWait.remove(endpointId) }
+        } else null
         val now = System.currentTimeMillis()
         val closed = SosRepo.closedIds(dao.sosNow(), now)
+        var skipped = 0
         dao.forwardable(now).forEach { m ->
             if (m.kind in SOS_KINDS && !SosRepo.isTerminal(m.kind)) {
                 val sid = m.refId ?: m.messageId
                 if (sid in closed) return@forEach
             }
-            transmit(m, listOf(endpointId))
+            if (peerFilter != null && peerFilter.mightContain(m.messageId)) { skipped++; return@forEach }
+            transmit(m, listOf(endpointId), sync = true)
         }
+        metrics.bloomSkip(skipped)
+        lastSync[identityOf(endpointId)] = now
         runCatching { extraSync?.invoke() }
     }
 
-    private fun transmit(m: MeshMessageEntity, targets: List<String>) {
+    /** Sends my Bloom filter (fresh random salt per session) of every message id I hold or have seen recently. */
+    private suspend fun sendBloom(endpointId: String) {
+        val ids = dao.recentSeen(System.currentTimeMillis() - 24L * 60 * 60 * 1000, 3000)
+        val f = BloomFilter.of(ids, 0.01, java.security.SecureRandom().nextLong())
+        sendRaw(endpointId, Frame.bloom(f, ids.size), emptyList(), binary = true)
+    }
+
+    private fun prioOf(m: MeshMessageEntity) = Prio.of(m.kind, m.kind == "caravan-msg" && m.extra?.contains("\"lat\"") == true)
+
+    /**
+     * Queues a message for neighbours (roadmap §3.4/§3.5): battery tier filter ("essential only" in tier C),
+     * density-aware hop cap for relayed traffic, Spray-and-Wait for private messages, then the link's WFQ queue.
+     */
+    private fun transmit(m: MeshMessageEntity, targets: List<String>, sync: Boolean = false) {
         if (targets.isEmpty()) return
         val hop = if (m.isMine) m.hopCount else m.hopCount + 1
         if (hop > m.maxHops) return
-        val json = JSONObject(m.envelopeJson).put("hopCount", hop).toString()
+        val prio = prioOf(m)
+        val tier = _tier.value
+        val ownCaravan = m.kind == MEDIA_CHUNK && m.isMine
+        if (!m.isMine && !tier.allows(prio, ownCaravan) && prio != Prio.P0) return
+        if (!m.isMine && hop > Gossip.hopCap(prio, connected.size, m.maxHops)) return
+        val isDm = m.kind == DM_MSG
+        val recipient = if (m.kind == DM_MSG) runCatching { JSONObject(m.envelopeJson).getJSONArray("recipientKeyIds").getString(0) }.getOrNull() else null
+        val json by lazy { JSONObject(m.envelopeJson).put("hopCount", hop).toString() }
         targets.forEach { ep ->
-            val p = Payload.fromBytes(json.toByteArray(Charsets.UTF_8))
-            outgoing[p.id] = m.messageId
-            client.sendPayload(ep, p).addOnFailureListener { outgoing.remove(p.id) }
+            var give = 0
+            if (isDm) {
+                val have = sprayCopies[m.messageId] ?: if (m.isMine) Gossip.SPRAY_COPIES else Gossip.defaultCopies(m.hopCount)
+                val toRecipient = recipient != null && helloInfo[ep]?.first == recipient
+                val (g, keep) = Gossip.spray(have, toRecipient)
+                if (g == 0) return@forEach            // wait phase: only direct delivery from now on
+                give = if (toRecipient) 1 else g
+                if (!toRecipient) sprayCopies[m.messageId] = keep
+            }
+            val link = links.getOrPut(ep) { Link(ep) }
+            val v2 = protoOf(ep) >= 2
+            val wire = if (v2) WireEnvelope.fromJson(m.envelopeJson, hop, give) else null
+            val size = wire?.payload?.size?.plus(200) ?: json.length
+            link.add(OutItem(m.messageId, prio, if (v2) "" else json, wire, size, !m.isMine, prio == Prio.P0))
         }
     }
+
+    /** Sends raw bytes now (frames that are not queued messages: Bloom, ping). */
+    private fun sendRaw(endpointId: String, bytes: ByteArray, ids: List<Triple<String, Boolean, Boolean>>, binary: Boolean) {
+        val p = Payload.fromBytes(bytes)
+        if (ids.isNotEmpty()) outgoing[p.id] = ids
+        metrics.out(endpointId, bytes.size, binary)
+        client.sendPayload(endpointId, p).addOnFailureListener { if (outgoing.remove(p.id) != null) links[endpointId]?.done() }
+    }
+
+    /**
+     * One link's outbound queue: weighted fair queuing over P0–P4 with a few payloads in flight, so an SOS queued now
+     * goes out before a backlog of photos. v2 neighbours get compact binary batches (Deflate + preset dictionary,
+     * under Nearby's 32 KiB payload limit); v1.4/1.5 neighbours get the JSON envelope they understand.
+     */
+    private inner class Link(val ep: String) {
+        private val q = WfqScheduler<OutItem> { it.size }.also { it.quantum = 256 }
+        private val queued = HashSet<String>()
+        private val inflight = java.util.concurrent.atomic.AtomicInteger(0)
+        private val kick = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        private val job = scope.launch { loop() }
+
+        fun add(item: OutItem) {
+            synchronized(q) { if (!queued.add(item.messageId)) return; q.add(item.prio, item) }
+            kick.trySend(Unit)
+        }
+        fun remove(ids: Set<String>) = synchronized(q) { q.removeIf { it.messageId in ids }; queued.removeAll(ids) }
+        fun done() { inflight.updateAndGetCompat(); kick.trySend(Unit) }
+        fun close() { job.cancel() }
+        fun pending(): Map<Prio, Int> = synchronized(q) { Prio.entries.associateWith { q.sizeOf(it) } }
+
+        private fun java.util.concurrent.atomic.AtomicInteger.updateAndGetCompat() { while (true) { val c = get(); if (c <= 0 || compareAndSet(c, c - 1)) return } }
+
+        private suspend fun loop() {
+            while (scope.isActive) {
+                kotlinx.coroutines.withTimeoutOrNull(10_000) { kick.receive() }
+                while (inflight.get() < MAX_INFLIGHT) {
+                    val batch = ArrayList<OutItem>()
+                    var bytes = 0
+                    synchronized(q) {
+                        while (true) {
+                            val (_, it) = q.poll() ?: break
+                            queued.remove(it.messageId)
+                            batch += it; bytes += it.size
+                            if (it.wire == null || bytes >= Frame.MAX_FRAME - 4_000) break   // JSON: one per payload
+                        }
+                    }
+                    if (batch.isEmpty()) break
+                    if (batch.first().wire != null) {
+                        val byId = batch.associateBy { it.messageId }
+                        Frame.groups(batch.mapNotNull { it.wire }).forEach { g ->
+                            inflight.incrementAndGet()
+                            sendRaw(ep, Frame.batch(g), g.mapNotNull { w -> byId[w.messageId]?.let { Triple(it.messageId, it.foreign, it.sos) } }, binary = true)
+                        }
+                    } else batch.forEach {
+                        inflight.incrementAndGet()
+                        sendRaw(ep, it.json.toByteArray(Charsets.UTF_8), listOf(Triple(it.messageId, it.foreign, it.sos)), binary = false)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Bytes from a neighbour: a v2 binary frame, or a v1 JSON envelope. */
+    private suspend fun onBytes(bytes: ByteArray, fromEndpoint: String) {
+        if (!Frame.isFrame(bytes)) { handleIncoming(String(bytes, Charsets.UTF_8), fromEndpoint); return }
+        when (val f = Frame.decode(bytes) ?: return) {
+            is Frame.Decoded.Batch -> f.items.forEach { w -> runCatching { handleIncoming(w.toJson(), fromEndpoint, w.copies) }.onFailure { Log.w(TAG, "frame item", it) } }
+            is Frame.Decoded.Bloom -> bloomWait.getOrPut(fromEndpoint) { kotlinx.coroutines.CompletableDeferred() }.complete(f.filter)
+            is Frame.Decoded.Ping -> if (f.pong) metrics.rtt(System.currentTimeMillis() - f.t) else sendRaw(fromEndpoint, Frame.ping(f.t, pong = true), emptyList(), true)
+        }
+    }
+
+    /** Measures round-trip time to every v2 neighbour (mesh-health screen). */
+    fun pingAll() { val t = System.currentTimeMillis(); connected.keys.filter { protoOf(it) >= 2 }.forEach { sendRaw(it, Frame.ping(t), emptyList(), true) } }
+
+    /** Relay right after receipt: probabilistic, density-aware, suppressed when already heard from 3 neighbours. */
+    private fun relayPush(entity: MeshMessageEntity, fromEndpoint: String) {
+        val targets = connected.keys.filter { it != fromEndpoint }
+        if (targets.isEmpty()) return
+        val prio = prioOf(entity)
+        val heardN = synchronized(heard) { heard[entity.messageId] ?: 1 }
+        if (entity.kind != DM_MSG && !Gossip.shouldPush(prio, connected.size, heardN, kotlin.random.Random.nextDouble())) { metrics.gossipSkip(); return }
+        transmit(entity, targets)
+    }
+
+    private fun noteHeard(id: String) = synchronized(heard) { heard[id] = (heard[id] ?: 1) + 1 }
+
+    // ---- storage pressure by priority (roadmap §3.5/§3.7)
+    private suspend fun evictByPriority() {
+        val counts = HashMap<Prio, Int>()
+        dao.foreignCountsByKind().forEach { kc -> if (kc.kind != MEDIA_CHUNK) { val p = Prio.of(kc.kind); counts[p] = (counts[p] ?: 0) + kc.n } }
+        val relay = relayStation()
+        val plan = EvictionPolicy.plan(counts, if (relay) MAX_STORED_FOREIGN_RELAY else MAX_STORED_FOREIGN, relay)
+        plan.forEach { (p, n) -> if (n > 0 && p != Prio.P0) dao.evictOldestForeignIn(kindsOf(p), n) }
+    }
+
+    private fun kindsOf(p: Prio): List<String> = when (p) {
+        Prio.P1 -> listOf("caravan-join", "caravan-key", "caravan-remove", ANTI, DM_KEY)
+        Prio.P2 -> listOf("caravan-msg", DM_MSG)
+        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND)
+        Prio.P4 -> listOf(MEDIA_CHUNK)
+        Prio.P0 -> emptyList()
+    }
+
+    // ---- anti-messages (roadmap §3.3)
+    private fun queueAnti(id: String) {
+        antiPending.add(id)
+        if (antiJob?.isActive == true) return
+        antiJob = scope.launch {
+            delay(4_000)
+            val ids = synchronized(antiPending) { antiPending.take(64).also { antiPending.removeAll(it.toSet()) } }
+            if (ids.isNotEmpty()) runCatching {
+                publish(ANTI, JSONObject().put("ids", org.json.JSONArray(ids)), ANTI_TTL_MS, ANTI_MAX_HOPS)
+            }
+            if (antiPending.isNotEmpty()) { antiJob = null; queueAnti(antiPending.first()) }
+        }
+    }
+
+    /** A recipient's signed receipt: drop my relay copies of those private messages and never take them again. */
+    private suspend fun applyAnti(signer: String, payload: JSONObject) {
+        val arr = payload.optJSONArray("ids") ?: return
+        val ids = (0 until minOf(arr.length(), 64)).map { arr.optString(it) }.filter { it.length in 16..128 }
+        val now = System.currentTimeMillis()
+        val dropped = HashSet<String>()
+        for (id in ids) {
+            val row = dao.byId(id)
+            if (row != null && (row.kind == DM_MSG || row.kind == MEDIA_CHUNK)) {
+                val rcpt = runCatching { JSONObject(row.envelopeJson).getJSONArray("recipientKeyIds").getString(0) }.getOrNull()
+                if (rcpt != signer) continue
+                if (row.isMine) { if (row.kind == DM_MSG) metrics.dmAck(now - row.createdAtMs); continue }
+                dao.deleteById(id); dropped += id
+            }
+            dao.markSeen(SeenIdEntity(id, now))
+        }
+        if (dropped.isNotEmpty()) { links.values.forEach { it.remove(dropped) }; dropped.forEach { sprayCopies.remove(it) }; metrics.antiDelete(dropped.size) }
+    }
+
+    // ---- "خادم شبکه" counter (roadmap §3.13)
+    private fun today() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    private fun loadServant(): ServantCounts = ServantCounts(servantPrefs.getString("day", "") ?: "", servantPrefs.getInt("relayed", 0),
+        servantPrefs.getInt("sos", 0), servantPrefs.getInt("total", 0), servantPrefs.getInt("sosTotal", 0)).today(today())
+    private fun countServant(id: String, sos: Boolean) {
+        synchronized(servantCounted) { if (servantCounted.put(id, true) != null) return }
+        servant  // ensure loaded
+        val c = _servant.value.add(sos, today())
+        _servant.value = c
+        servantPrefs.edit().putString("day", c.day).putInt("relayed", c.relayed).putInt("sos", c.sosRelayed).putInt("total", c.total).putInt("sosTotal", c.sosTotal).apply()
+    }
+
+    /** Messages waiting per class over all links (mesh-health screen). */
+    fun queueByClass(): Map<Prio, Int> { val m = HashMap<Prio, Int>(); links.values.forEach { l -> l.pending().forEach { (p, n) -> m[p] = (m[p] ?: 0) + n } }; return m }
+    fun linkCount() = connected.size
+    fun clockOffset() = clockOffsetMs
+    fun peerProtocols(): Map<String, Int> = connected.keys.associate { (helloInfo[it]?.second?.takeIf { n -> n.isNotBlank() } ?: identityOf(it)) to protoOf(it) }
 
     private fun cleanAvatar(s: String?) = s?.takeIf { it.length in 16..4000 && it.matches(Regex("^[A-Za-z0-9+/=]+$")) }
     private fun cleanName(s: String?) = s.orEmpty().replace(Regex("[\\p{Cntrl}]"), "").trim().take(40)
 
-    private suspend fun handleIncoming(json: String, fromEndpoint: String) {
+    private suspend fun handleIncoming(json: String, fromEndpoint: String, copiesIn: Int = 0) {
         val env = Envelope.parseAndVerify(json) ?: run { Log.d(TAG, "dropped invalid envelope"); return }
         if (env.senderKeyId == MeshIdentity.senderKeyId) return // our own message echoed back
         val payload = runCatching { JSONObject(String(env.payloadBytes(), Charsets.UTF_8)) }.getOrNull() ?: return
         val kind = payload.optString("kind")
         if (kind == HELLO) { onHello(env, payload, fromEndpoint); return }
         val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND || kind == MEDIA_CHUNK ||
-            kind in DM_KINDS || kind == LOST_FOUND
+            kind in DM_KINDS || kind == LOST_FOUND || kind == ANTI
         if (!known) return
         if (kind == MEDIA_CHUNK) { handleChunk(env, payload, json, fromEndpoint); return }
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
-        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND || kind == LOST_FOUND) && !isPublic) return
+        if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND || kind == LOST_FOUND || kind == ANTI) && !isPublic) return
         val now = System.currentTimeMillis()
         val isDm = kind in DM_KINDS
         if (isDm && (env.recipientKeyIds.size != 1 || isPublic)) return
@@ -470,8 +786,9 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val lfTitle = if (kind == LOST_FOUND) payload.optString("ti").take(80) else null
         val chatMedia = if (kind == "chat") ir.ashganharam.app.core.media.MediaMeta.parse(payload.optJSONObject("m")) else null
         val entity = writeLock.withLock {
-            if (dao.seenCount(env.messageId) > 0) return
+            if (dao.seenCount(env.messageId) > 0) { noteHeard(env.messageId); return }
             dao.markSeen(SeenIdEntity(env.messageId, now))
+            metrics.hop(env.hopCount)
             val e = MeshMessageEntity(
                 messageId = env.messageId, kind = kind, senderKeyId = env.senderKeyId,
                 senderLabel = tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(env.senderKeyId).take(4),
@@ -486,12 +803,14 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                 envelopeJson = json, isMine = false, receivedAtMs = now, handedToPeers = 0,
             )
             if (dao.insert(e) == -1L) return
-            val over = dao.foreignCount() - MAX_STORED_FOREIGN
-            if (over > 0) dao.evictOldestForeign(over)
+            evictByPriority()
             e
         }
         if (chatMedia != null) runCatching { media?.expect(chatMedia, null, 0) }
+        if (isDm && !dmForMe && kind == DM_MSG) sprayCopies[env.messageId] = if (copiesIn > 0) copiesIn else Gossip.defaultCopies(env.hopCount)
+        if (dmForMe && kind == DM_MSG) queueAnti(env.messageId)
         when {
+            kind == ANTI -> applyAnti(env.senderKeyId, payload)
             kind == "mawkib" -> applyMawkib(env.senderKeyId, payload, now)
             kind == REPORT_KIND -> dao.insertReport(ReportEntity(env.messageId, env.senderKeyId, payload.optString("t"), refId!!,
                 ir.ashganharam.app.core.abuse.Abuse.Reason.of(payload.optString("r")).wire, env.createdAtMs))
@@ -508,7 +827,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             _events.tryEmit(MeshEvent.SosChanged(refId!!, kind, true))
             if (!SosRepo.isTerminal(kind) && refId in SosRepo.closedIds(dao.sosNow(), now)) relay = false  // stop relaying closed SOS
         }
-        if (relay) transmit(entity, connected.keys.filter { it != fromEndpoint })
+        if (relay) relayPush(entity, fromEndpoint)
     }
 
     /**
@@ -525,10 +844,11 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         else if (gid != null && env.recipientKeyIds != listOf(CaravanService.groupRecipient(gid))) return
         val mid = payload.optString("mid").takeIf { Regex("^[0-9a-f]{32}$").matches(it) } ?: return
         writeLock.withLock {
-            if (dao.seenCount(env.messageId) > 0) return
+            if (dao.seenCount(env.messageId) > 0) { noteHeard(env.messageId); return }
             dao.markSeen(SeenIdEntity(env.messageId, now))
         }
         val mine = dmChunk && env.recipientKeyIds[0] == MeshIdentity.senderKeyId
+        if (mine) queueAnti(env.messageId)
         val member = gid != null && (if (dmChunk) mine else isCaravanMember(gid))
         if (gid == null || member) runCatching { media?.onChunk(payload) }.onFailure { Log.w(TAG, "chunk", it) }
         if (mine) return   // reached its recipient
@@ -542,7 +862,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             val over = dao.foreignCountOf(MEDIA_CHUNK) - ir.ashganharam.app.core.media.MediaPolicy.MAX_FOREIGN_CHUNKS
             if (over > 0) dao.evictOldestForeignOf(MEDIA_CHUNK, over)
         }
-        transmit(e, connected.keys.filter { it != fromEndpoint })
+        relayPush(e, fromEndpoint)
     }
 
     /** Adds my name/photo to a public payload according to the privacy switches. */
@@ -597,6 +917,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             dao.markSeen(SeenIdEntity(env.messageId, env.createdAtMs))
             dao.insert(e)
         }
+        if (kind == DM_MSG) metrics.dm()
+        if (kind in SOS_KINDS) { mySosOpen = true; powerKick.trySend(Unit) }
         val targets = connected.keys.toList()
         transmit(e, targets)
         return e to targets.size
@@ -728,36 +1050,124 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         if (powerJob?.isActive == true) return
         powerJob = scope.launch {
             var wasBattery = false
-            var phaseUntil = 0L
+            var lastDigestMs = 0L
+            var lastAdvertiseMs = 0L
             while (isActive) {
                 val st = _state.value
-                if (st.phase == MeshPhase.OFF) { _power.value = ir.ashganharam.app.core.power.MeshPower.NORMAL; break }
+                if (st.phase == MeshPhase.OFF) { _power.value = ir.ashganharam.app.core.power.MeshPower.NORMAL; ble.stopAll(); break }
+                val now = System.currentTimeMillis()
                 val b = ir.ashganharam.app.core.power.Battery.read(context); _battery.value = b
                 val (manual, auto) = powerPrefs()
-                val mode = ir.ashganharam.app.core.power.MeshPower.decide(manual, auto, b.pct, b.charging, sosActiveNow(), wasBattery)
+                val sosActive = sosActiveNow()
+                val mySos = runCatching { mySosNow(now) }.getOrNull()
+                mySosOpen = mySos != null
+                val mode = ir.ashganharam.app.core.power.MeshPower.decide(manual, auto, b.pct, b.charging, sosActive, wasBattery)
                 wasBattery = mode.reason == ir.ashganharam.app.core.power.MeshPower.Reason.BATTERY
                 val prev = _power.value
                 _power.value = mode
-                if (st.working) {
-                    if (prev.lowPower != mode.lowPower && st.phase == MeshPhase.ACTIVE) {
-                        // Re-advertise in the new power mode (low power = BLE only). Connections stay up.
+                val relay = relayStation()
+                val tier = BatteryTier.of(b.pct, b.charging, relay, mode.lowPower)
+                _tier.value = tier
+                runCatching { motion.sampleIfDue(now) }
+                if (now - lastClockCheck > 5 * 60_000) { lastClockCheck = now; refreshClockOffset(now) }
+                runCatching { if (metrics.battery0 == null) metrics.batteryStart(chargeCounter()) }
+
+                // Tier D (< 8 %): Nearby off, BLE only — unless an SOS of mine is open (it must get out).
+                val survival = !tier.nearbyOn && mySos == null
+                if (survival && !st.survival && st.working) {
+                    stopRadios(); found.clear(); connected.clear(); links.values.forEach { it.close() }; links.clear(); publishPeers()
+                    _state.update { it.copy(survival = true) }
+                } else if (!survival && st.survival) {
+                    _state.update { it.copy(survival = false) }
+                    start(); break
+                }
+
+                // BLE side-channel: my open SOS is beaconed (any tier); scan in rendezvous windows.
+                val plan = DutyCycle.plan(tier, motion.moving, synchronized(newPeerTimes) { newPeerTimes.count { now - it < 5 * 60_000 } }, sosActive,
+                    critical = b.pct != null && !b.charging && b.pct < ir.ashganharam.app.core.power.MeshPower.CRITICAL_PCT)
+                val shared = DutyCycle.sharedNow(now, clockOffsetMs)
+                val window = DutyCycle.inWindow(if (plan.continuous) DutyCycle.Plan(false, DutyCycle.MINUTE, DutyCycle.WINDOW_MS) else plan, shared)
+                runCatching {
+                    if (mySos != null) ble.startBeacon(mySos, lowPower = tier == BatteryTier.D) else ble.stopBeacon()
+                    if (window) ble.startScan(lowPower = tier != BatteryTier.A) else ble.stopScan()
+                    ble.prune(now)
+                }
+
+                if (st.working && !_state.value.survival) {
+                    // Inventory digest and endpoint header (re-advertise at most once a minute, at once for SOS).
+                    if (now - lastDigestMs > 30_000) { lastDigestMs = now; runCatching { myDigest = InventoryDigest.of(dao.liveIds(now)) } }
+                    val role = if (relay) EndpointHeader.Role.RELAY else if (runCatching { dao.myMawkibs().isNotEmpty() }.getOrDefault(false)) EndpointHeader.Role.MAWKIB else EndpointHeader.Role.PILGRIM
+                    currentName = EndpointHeader.name(MeshIdentity.fingerprint, EndpointHeader(EndpointHeader.PROTOCOL, mySosOpen, role, tier, myDigest))
+                    val lowAdv = mode.lowPower || tier == BatteryTier.C
+                    val nameChanged = currentName != advertisedName
+                    if (st.phase == MeshPhase.ACTIVE && (prev.lowPower != mode.lowPower || (nameChanged && (now - lastAdvertiseMs > 60_000 || mySosOpen)))) {
+                        // Re-advertise with the new header / power mode. Connections stay up.
+                        lastAdvertiseMs = now
                         runCatching { client.stopAdvertising() }
                         client.startAdvertising(localName, SERVICE_ID, lifecycle,
-                            AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).setLowPower(mode.lowPower).build()).awaitCode()
+                            AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).setLowPower(lowAdv).build()).awaitCode()
+                        advertisedName = localName
                     }
-                    val now = System.currentTimeMillis()
-                    if (!mode.dutyCycled) {
-                        if (discoveryPaused) { startDiscoveryNow(); discoveryPaused = false }
-                        phaseUntil = 0L
-                    } else if (now >= phaseUntil) {
-                        if (!discoveryPaused) { runCatching { client.stopDiscovery() }; discoveryPaused = true; phaseUntil = now + mode.discoveryOffMs }
-                        else { startDiscoveryNow(); discoveryPaused = false; phaseUntil = now + mode.discoveryOnMs }
+                    // Adaptive duty cycle, aligned to the shared (GPS) clock so saving phones still meet.
+                    val searchNow = plan.continuous || DutyCycle.inWindow(plan, shared)
+                    if (searchNow && discoveryPaused) { startDiscoveryNow(); discoveryPaused = false }
+                    else if (!searchNow && !discoveryPaused) { runCatching { client.stopDiscovery() }; discoveryPaused = true }
+                    // Connect to the best waiting neighbours; rotate an idle link when better ones wait.
+                    connectCandidates(now)
+                    // Watchdog: silent for 5 minutes → restart Nearby.
+                    if (Watchdog.shouldRestart(true, lastEventMs, lastRestartMs, now) && !discoveryPaused) {
+                        lastRestartMs = now; lastEventMs = now; metrics.restart()
+                        Log.i(TAG, "watchdog restart")
+                        start(); break
                     }
                 }
-                kotlinx.coroutines.withTimeoutOrNull(5_000) { powerKick.receive() }
+                val wait = if (plan.continuous) 5_000L else DutyCycle.msToNextChange(plan, shared).coerceIn(500, 5_000)
+                kotlinx.coroutines.withTimeoutOrNull(wait) { powerKick.receive() }
             }
         }
     }
+
+    /** My open SOS as a BLE beacon, or null. */
+    private suspend fun mySosNow(now: Long): BeaconCodec.Beacon? {
+        val rows = dao.sosNow()
+        val mine = SosRepo.cards(rows, now).firstOrNull { it.view.requesterKey == MeshIdentity.senderKeyId && !it.view.isClosed } ?: return null
+        val age = ((now - mine.open.createdAtMs) / 60_000).toInt()
+        return BeaconCodec.Beacon(true, BeaconCodec.shortId(mine.view.sosId), mine.view.lat, mine.view.lon, age)
+    }
+
+    private fun connectCandidates(now: Long) {
+        val waiting = found.keys.filter { !connected.containsKey(it) && !pending.contains(it) }
+        if (waiting.isEmpty()) return
+        val ranked = waiting.sortedByDescending { ConnectPolicy.score(headerOf(it), myDigest) }
+        val max = maxLinks()
+        if (connected.size + pending.size >= max) {
+            val best = ranked.first()
+            val bestH = headerOf(best)
+            if (!ConnectPolicy.shouldConnect(bestH, myDigest, mySosOpen, lastSync[identityOf(best)], now, 0, max)) return
+            val idle = connected.keys.associateWith { now - (lastActivity[it] ?: now) }
+            val busy = links.filter { (_, l) -> l.pending().values.sum() > 0 }.keys
+            ConnectPolicy.linkToRotate(idle, connected.size, max, ranked.size, busy)?.let { ep ->
+                Log.d(TAG, "rotating idle link $ep")
+                runCatching { client.disconnectFromEndpoint(ep) }
+                lifecycle.onDisconnected(ep)
+            }
+            return
+        }
+        ranked.take(max - connected.size - pending.size).forEach { maybeConnect(it) }
+    }
+
+    private fun refreshClockOffset(now: Long) = runCatching {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return@runCatching
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        @Suppress("MissingPermission") val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: return@runCatching
+        val ageMs = (android.os.SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1_000_000
+        DutyCycle.gpsOffset(loc.time, ageMs, now)?.let { clockOffsetMs = it }
+    }
+
+    /** Remaining battery charge in µAh (API 21), for "battery per MB" on the mesh-health screen. */
+    fun chargeCounter(): Long = runCatching {
+        (context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+    }.getOrDefault(0L).let { if (it == Long.MIN_VALUE) 0L else it }
 
     private suspend fun startDiscoveryNow() {
         client.startDiscovery(SERVICE_ID, discovery, DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()).awaitCode()

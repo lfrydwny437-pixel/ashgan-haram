@@ -247,6 +247,16 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 }
                 Divider()
                 LowPowerRows(app)
+                Divider()
+                FlagSwitch(app, Keys.RELAY_STATION, false, tr("حالت ایستگاه رله", "وضع محطة الترحيل", "Relay-station mode"),
+                    tr("برای گوشی وصل به پاوربانک یا ثابت در موکب: همیشه توان کامل، حافظهٔ بیشتر و ۵ اتصال", "لهاتف موصول بشاحن أو ثابت في موكب: قوة كاملة وذاكرة أكبر و٥ اتصالات", "For a phone on a power bank or parked at a mawkib: full power, more storage, 5 links"),
+                    R.drawable.ic3d_tent) { app.mesh.powerChanged() }
+                Divider()
+                SettingsRow(tr("سلامت شبکه", "صحة الشبكة", "Network health"), tr("اتصال‌ها، صف اولویت، پرش‌ها، خادم شبکه", "الاتصالات والطابور والقفزات وخادم الشبكة", "Links, priority queue, hops, network servant"),
+                    R.drawable.ic3d_antenna_bars) { nav.go(Route.MeshHealth) }
+                Divider()
+                SettingsRow(tr("ماندگاری در پس‌زمینه (راهنمای گوشی)", "البقاء في الخلفية (دليل الهاتف)", "Background survival (phone guide)"), tr("شیائومی، هواوی، اوپو، ویوو، سامسونگ و...", "شاومي، هواوي، أوبو، فيفو، سامسونج...", "Xiaomi, Huawei, Oppo, Vivo, Samsung…"),
+                    R.drawable.ic3d_gear) { nav.go(Route.OemGuide) }
                 AnimatedVisibility(bg && !batteryOk) {
                     Column {
                         Divider()

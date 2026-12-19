@@ -95,8 +95,33 @@ data class ReportEntity(
     val atMs: Long,
 )
 
+/** Row of a GROUP BY kind count. */
+data class KindCount(val kind: String, val n: Int)
+
 @Dao
 interface MeshDao {
+    // ---- v1.6 mesh engine (no schema change)
+    @Query("SELECT messageId FROM mesh_seen WHERE seenAtMs > :since ORDER BY seenAtMs DESC LIMIT :limit")
+    suspend fun recentSeen(since: Long, limit: Int): List<String>
+
+    @Query("SELECT messageId FROM mesh_messages WHERE expiresAtMs > :now AND maxHops > 0 ORDER BY createdAtMs DESC LIMIT 2000")
+    suspend fun liveIds(now: Long): List<String>
+
+    @Query("SELECT kind, COUNT(*) AS n FROM mesh_messages WHERE isMine = 0 GROUP BY kind")
+    suspend fun foreignCountsByKind(): List<KindCount>
+
+    @Query("DELETE FROM mesh_messages WHERE messageId IN (SELECT messageId FROM mesh_messages WHERE isMine = 0 AND kind IN (:kinds) ORDER BY receivedAtMs ASC LIMIT :n)")
+    suspend fun evictOldestForeignIn(kinds: List<String>, n: Int)
+
+    @Query("SELECT * FROM mesh_messages WHERE messageId = :id")
+    suspend fun byId(id: String): MeshMessageEntity?
+
+    @Query("DELETE FROM mesh_messages WHERE messageId = :id AND isMine = 0")
+    suspend fun deleteById(id: String)
+
+    @Query("SELECT COUNT(*) FROM mesh_messages WHERE expiresAtMs > :now")
+    suspend fun liveCount(now: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertReport(r: ReportEntity): Long
 

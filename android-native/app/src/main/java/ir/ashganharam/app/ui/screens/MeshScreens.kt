@@ -188,6 +188,7 @@ fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit)
     val state by app.mesh.state.collectAsState()
     ScreenScaffold(tr("همراهان نزدیک", "الرفاق القريبون", "Nearby companions"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            run { val sv by app.mesh.servant.collectAsState(); if (sv.total > 0) ServantCard(sv.today(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()))) }
             MeshControlCard(app)
             InfoBanner(tr("شناسهٔ این گوشی: ", "معرّف هذا الهاتف: ", "This phone's ID: ") + MeshIdentity.fingerprint + tr(" — این کد را به همراهانتان بگویید تا پیام‌هایتان را بشناسند.", " — أخبر رفاقك بهذا الرمز ليتعرّفوا على رسائلك.", " — tell your companions this code so they recognise your messages."))
             InfoBanner(tr("برد هر اتصال محدود است (معمولاً ده‌ها متر) و پیام‌ها از گوشی‌ای به گوشی دیگر دست‌به‌دست می‌شوند؛ رسیدن پیام تضمین نمی‌شود. در پس‌زمینه فقط وقتی کار می‌کند که «کار در پس‌زمینه» را در تنظیمات روشن کنید.", "مدى كل اتصال محدود (عادةً عشرات الأمتار) والرسائل تنتقل من هاتف لآخر؛ وصول الرسالة غير مضمون. يعمل في الخلفية فقط إن شغّلت «العمل في الخلفية» في الإعدادات.", "Each connection has limited range (usually tens of metres) and messages hop from phone to phone; delivery is not guaranteed. It runs in the background only if you turn on «Run in the background» in Settings."))
