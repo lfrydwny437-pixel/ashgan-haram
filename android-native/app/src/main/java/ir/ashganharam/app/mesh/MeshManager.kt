@@ -145,7 +145,11 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         /** Pilgrim problems N5 (border queue report) and N6 («return companion» ride offer). */
         const val BORDER_Q = "border-q"; const val RIDE = "ride"
         const val ACCESS = "access"; const val ASSIST = "assist"; const val ASSIST_ACT = "assist-act"
-        val BOARD_KINDS = setOf(HAZARD, HAZARD_VOTE, CROWD, LOST_CHILD, LOST_CHILD_CANCEL, BORDER_Q, RIDE, ACCESS, ASSIST, ASSIST_ACT)
+        /** v1.17 service boards (roadmap §2.25–2.31): mawkib status, ratings, host homes, spots, «still here?» votes, queues, volunteer needs. */
+        const val MK_STATUS = "mk-status"; const val MK_RATE = "mk-rate"; const val HOUSING = "housing"; const val SPOT = "spot"; const val CONFIRM = "confirm"
+        const val MK_QUEUE = "mk-queue"; const val MK_TICKET = "mk-ticket"; const val VOLUNTEER = "volunteer"
+        val SERVICE_KINDS = setOf(MK_STATUS, MK_RATE, HOUSING, SPOT, CONFIRM, MK_QUEUE, MK_TICKET, VOLUNTEER)
+        val BOARD_KINDS = setOf(HAZARD, HAZARD_VOTE, CROWD, LOST_CHILD, LOST_CHILD_CANCEL, BORDER_Q, RIDE, ACCESS, ASSIST, ASSIST_ACT) + SERVICE_KINDS
         const val ANTI_TTL_MS = 6L * 60 * 60 * 1000
         const val ANTI_MAX_HOPS = 8
         /** Payloads in flight per link: small, so a new SOS never waits behind a long backlog inside Nearby. */
@@ -703,7 +707,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     private fun kindsOf(p: Prio): List<String> = when (p) {
         Prio.P1 -> listOf("caravan-join", "caravan-key", "caravan-remove", ANTI, DM_KEY, HAZARD, HAZARD_VOTE)
         Prio.P2 -> listOf("caravan-msg", DM_MSG, ASSIST, ASSIST_ACT)
-        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND, CROWD, BORDER_Q, RIDE, ACCESS)
+        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND, CROWD, BORDER_Q, RIDE, ACCESS) + SERVICE_KINDS
         Prio.P4 -> listOf(MEDIA_CHUNK)
         Prio.P0 -> emptyList()
     }
@@ -774,7 +778,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         if (kind == MEDIA_CHUNK) { handleChunk(env, payload, json, fromEndpoint); return }
         val isPublic = Envelope.PUBLIC_CHANNEL in env.recipientKeyIds
         if ((kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind == REPORT_KIND || kind == LOST_FOUND || kind == ANTI || kind in BOARD_KINDS) && !isPublic) return
-        if (kind in BOARD_KINDS && !boardValid(kind, payload)) return
+        if (kind in BOARD_KINDS && !boardValid(kind, payload, env.createdAtMs)) return
         val now = System.currentTimeMillis()
         val isDm = kind in DM_KINDS
         if (isDm && (env.recipientKeyIds.size != 1 || isPublic)) return
@@ -792,6 +796,10 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             kind == HAZARD_VOTE -> payload.optString("hid").takeIf { it.length in 16..128 } ?: return
             kind == LOST_CHILD_CANCEL -> payload.optString("lid").takeIf { it.length in 16..128 } ?: return
             kind == CROWD -> payload.optString("gh")
+            kind == MK_STATUS || kind == MK_RATE -> payload.optString("mid")
+            kind == MK_QUEUE || kind == MK_TICKET -> ir.ashganharam.app.core.services.Queue.key(payload.optString("mid"), payload.optString("svc"))
+            kind == CONFIRM -> payload.optString("rid")
+            kind == HOUSING || kind == SPOT || kind == VOLUNTEER -> env.messageId
             isDm -> if (dmForMe) env.senderKeyId else "relay"
             else -> null
         }
@@ -980,7 +988,15 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     /** Medic role (Settings): advertised in the endpoint header. */
     var medicRole: () -> Boolean = { false }
 
-    private fun boardValid(kind: String, p: JSONObject): Boolean = when (kind) {
+    private fun boardValid(kind: String, p: JSONObject, createdMs: Long): Boolean = when (kind) {
+        MK_STATUS -> ir.ashganharam.app.core.services.MawkibStatus.valid(p)
+        MK_RATE -> ir.ashganharam.app.core.services.Rating.valid(p)
+        HOUSING -> ir.ashganharam.app.core.services.Housing.valid(p, createdMs)
+        SPOT -> ir.ashganharam.app.core.services.Spot.valid(p)
+        CONFIRM -> ir.ashganharam.app.core.services.Confirm.valid(p)
+        MK_QUEUE -> ir.ashganharam.app.core.services.Queue.valid(p)
+        MK_TICKET -> ir.ashganharam.app.core.services.Queue.ticketValid(p)
+        VOLUNTEER -> ir.ashganharam.app.core.services.VolunteerNeed.valid(p, createdMs)
         HAZARD -> ir.ashganharam.app.core.rescue.Hazard.validPayload(p)
         HAZARD_VOTE -> p.has("up")
         CROWD -> ir.ashganharam.app.core.rescue.Geohash.valid(p.optString("gh")) && p.optInt("nb", -1) in 0..200

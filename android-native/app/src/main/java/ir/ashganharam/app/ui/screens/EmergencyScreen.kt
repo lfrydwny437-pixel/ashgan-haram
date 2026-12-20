@@ -120,6 +120,8 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r == "lostchild") nav.go(ir.ashganharam.app.ui.Route.LostChildR)
                     else if (r == "border") nav.go(ir.ashganharam.app.ui.Route.BorderTrip)
                     else if (r == "access") nav.go(ir.ashganharam.app.ui.Route.AccessR)
+                    else if (r == "services") nav.go(ir.ashganharam.app.ui.Route.ServiceBoardsR)
+                    else if (r.startsWith("mawkib:")) nav.go(ir.ashganharam.app.ui.Route.MawkibDetail(r.removePrefix("mawkib:")))
                     else if (r.startsWith("city:")) nav.go(ir.ashganharam.app.ui.Route.CityR(r.removePrefix("city:")))
                     else if (r == "food") nav.go(ir.ashganharam.app.ui.Route.FoodSafety)
                     else if (r == "coolwalk") nav.go(ir.ashganharam.app.ui.Route.CoolWalkR)

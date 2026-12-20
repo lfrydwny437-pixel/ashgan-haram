@@ -221,7 +221,7 @@ private fun kindLabel(app: AshganApplication, kind: String) = when (kind) {
     "caravan" -> tr("کاروان", "القافلة", "Caravan"); "pin" -> tr("نقطه", "نقطة", "Point"); "hazard" -> tr("خطر", "خطر", "Hazard")
     "city" -> tr("شهر", "مدينة", "City"); "town" -> tr("شهرک", "بلدة", "Town"); "village" -> tr("روستا", "قرية", "Village")
     "street" -> tr("خیابان", "شارع", "Street"); "suburb", "hood" -> tr("محله", "حي", "District")
-    "religious" -> tr("مذهبی", "ديني", "Religious")
+    "religious" -> tr("مذهبی", "ديني", "Religious"); "spot" -> tr("شارژ / آب سرد", "شحن / ماء بارد", "Charging / cold water")
     else -> app.content.categoryLabel(kind)
 }
 
@@ -366,6 +366,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
         "cpin" -> tr("نقطهٔ مشترک کاروان (رمزنگاری‌شده، فقط اعضا می‌بینند)", "نقطة مشتركة للقافلة (مشفّرة، للأعضاء فقط)", "Shared caravan pin (encrypted, members only)")
         "access", "women" -> tr("گزارش زائرها روی شبکه یا خبر منبع‌دار (جای عمود تخمینی)؛ تأییدنشده", "بلاغ زوار أو خبر موثّق المصدر (موقع العمود تقديري)؛ غير موثَّق", "Pilgrims' report or a sourced news item (pole position estimated); unverified")
         "pin" -> tr("نقطه‌ای که روی نقشه انتخاب کردید", "نقطة اخترتها على الخريطة", "A point you picked on the map")
+        "spot" -> tr("گزارش امضاشدهٔ زائرها (۱۲ ساعت)؛ تأییدنشده", "بلاغ موقّع من الزوار (١٢ ساعة)؛ غير موثَّق", "Pilgrims' signed report (12 h); unverified")
         else -> tr("دادهٔ OpenStreetMap — روی زمین تأیید نشده", "بيانات OpenStreetMap — غير موثَّقة ميدانيًا", "OpenStreetMap data — not verified on the ground")
     }
 
@@ -449,6 +450,8 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                 s.addSource(GeoJsonSource("access-src"))
                 s.addImage("access-icon", bitmapFromRes(context, R.drawable.ic3d_manual_wheelchair, 84, 0xFF5B8DEF.toInt()))
                 s.addSource(GeoJsonSource("women-src"))
+                s.addSource(GeoJsonSource("spot-src"))
+                s.addImage("spot-icon", bitmapFromRes(context, R.drawable.ic3d_electric_plug, 84, 0xFF5BC0D9.toInt()))
                 s.addImage("women-icon", bitmapFromRes(context, R.drawable.ic3d_female_sign, 84, 0xFFE07AB8.toInt()))
                 s.addSource(GeoJsonSource("caravan-src"))
                 s.addSource(GeoJsonSource("route-src"))
@@ -505,6 +508,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                 s.addLayer(pinLayer("cpin-layer", "cpin-src", "cpin-icon", "#E5B65D", 0f))
                 s.addLayer(pinLayer("access-layer", "access-src", "access-icon", "#9DBBF5", 10f))
                 s.addLayer(pinLayer("women-layer", "women-src", "women-icon", "#F0A8D2", 10f))
+                s.addLayer(pinLayer("spot-layer", "spot-src", "spot-icon", "#9FDCEB", 11f))
                 s.addLayer(pinLayer("hazard-layer", "hazard-src", "hazard-icon", "#E08A3C", 0f))
                 s.addLayer(pinLayer("sos-layer", "sos-src", "sos-icon", "#FF8A8A", 0f))
                 style = s
@@ -519,7 +523,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     (cluster.geometry() as? Point)?.let { c -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.latitude(), c.longitude()), m.cameraPosition.zoom + 2.2), 600) }
                     return@addOnMapClickListener true
                 }
-                val f = m.queryRenderedFeatures(box, "sos-layer", "hazard-layer", "cpin-layer", "access-layer", "women-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
+                val f = m.queryRenderedFeatures(box, "sos-layer", "hazard-layer", "cpin-layer", "access-layer", "women-layer", "spot-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
                 if (f == null) { selection = null; return@addOnMapClickListener false }
                 val pt = f.geometry() as? Point ?: return@addOnMapClickListener false
                 val kind = f.getStringProperty("kind") ?: ""
@@ -613,6 +617,18 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
             listOfNotNull(poles.position(1403)?.let { feat(it.first, it.second, "zeynabiyeh-1403", tr("قرارگاه زینبیه (بانوان) — عمود ۱۴۰۳", "مقر الزينبية (نساء) — العمود ١٤٠٣", "Zeynabiyeh (women) — pole 1403"), "women") })
         (s.getSource("access-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(wc))
         (s.getSource("women-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(women))
+    }
+    // v1.17 §2.28: pilgrim-reported charging / cold-water points (not «probably gone» ones).
+    val spotRows by app.services.flow(ir.ashganharam.app.mesh.MeshManager.SPOT).collectAsState(initial = emptyList())
+    val confirmRows by app.services.flow(ir.ashganharam.app.mesh.MeshManager.CONFIRM).collectAsState(initial = emptyList())
+    LaunchedEffect(style, spotRows, confirmRows) {
+        val s = style ?: return@LaunchedEffect
+        val votes = app.services.votes(confirmRows)
+        val feats = spotRows.filter { it.lat != null && it.lon != null && ir.ashganharam.app.core.services.Confirm.state(votes, it.messageId, it.senderKeyId).first != ir.ashganharam.app.core.services.Confirm.State.GONE }.map { r ->
+            val ty = runCatching { org.json.JSONObject(r.extra ?: "{}").optString("ty") }.getOrDefault("")
+            Feature.fromGeometry(Point.fromLngLat(r.lon!!, r.lat!!)).apply { addStringProperty("id", r.messageId); addStringProperty("name", ir.ashganharam.app.mesh.ServiceBoardService.spotLabel(ty)); addStringProperty("kind", "spot") }
+        }
+        (s.getSource("spot-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(feats))
     }
     LaunchedEffect(style, sosRows) {
         val s = style ?: return@LaunchedEffect
@@ -903,6 +919,8 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                         Text(tr("فاصلهٔ مستقیم: ", "المسافة المباشرة: ", "Straight-line distance: ") + Geo.formatDistance(d) + tr(" به سمت ", " باتجاه ", " towards ") + Geo.compassFa(Geo.bearingDeg(me.lat, me.lon, sel.lat, sel.lon)),
                             color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
                     }
+                    // v1.17 §2.29: crowd confirmation of OSM service points («still here?»)
+                    if (sel.kind != "mawkib" && app.content.categories.any { it.id == sel.kind }) OsmConfirmRow(app, sel.id)
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GoldButton(tr("مسیر پیاده", "مسار المشي", "Walking route"), { routeTo(sel) })
@@ -912,6 +930,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                         GoldButton(tr("پیکان روی دوربین", "سهم على الكاميرا", "Camera arrow"), { nav.go(Route.ArrowR(sel.lat, sel.lon, sel.name)) }, color = Ash.Elevated, textColor = Ash.Cream, icon = R.drawable.ic3d_camera)
                         if (sel.kind == "access") GoldButton(tr("جزئیات و تأیید", "التفاصيل والتأكيد", "Details & confirm"), { nav.go(Route.AccessR) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind == "women") GoldButton(tr("سلامت بانوان", "صحة المرأة", "Women's health"), { nav.go(Route.WomenHealth) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        if (sel.kind == "spot") GoldButton(tr("جزئیات و تأیید", "التفاصيل والتأكيد", "Details & confirm"), { nav.go(Route.ServiceBoardsR) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind != "sos" && sel.kind != "caravan" && sel.kind != "hazard") GoldButton(if (isSaved) tr("حذف از ذخیره‌ها", "إزالة من المحفوظات", "Remove from saved") else tr("ذخیره", "حفظ", "Save"), {
                             app.settings.toggleSaved(SavedPlace(sel.id, sel.name, sel.lat, sel.lon, sel.kind))
                         }, color = Ash.Elevated, textColor = Ash.Cream)

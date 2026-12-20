@@ -19,7 +19,7 @@ android {
         // CI passes VERSION_CODE (github.run_number + 100) so every pushed build is a strictly newer update.
         val vc = (System.getenv("VERSION_CODE") ?: project.findProperty("versionCodeOverride")?.toString())?.toIntOrNull() ?: 2
         versionCode = vc
-        versionName = "1.16.$vc"
+        versionName = "1.17.$vc"
         multiDexEnabled = true  // native multidex on API 21+ (ART); no support library needed
         // Build channel shown in Settings → About and diagnostics.
         buildConfigField("String", "CHANNEL", "\"" + (System.getenv("BUILD_CHANNEL") ?: "local") + "\"")

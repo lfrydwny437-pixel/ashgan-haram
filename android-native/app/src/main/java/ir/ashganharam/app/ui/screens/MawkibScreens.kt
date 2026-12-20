@@ -105,6 +105,8 @@ fun MawkibsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
             item(key = "add") {
                 GoldButton(tr("ثبت موکب من", "تسجيل موكبي", "Register my mawkib"), { nav.mawkibDraft = null; nav.go(Route.MawkibEdit(null)) }, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
+                GoldButton(tr("تابلوی خدمات: شارژ، آب سرد، اسکان، داوطلب", "لوحة الخدمات: شحن، ماء بارد، مبيت، متطوعون", "Service boards: charging, cold water, host homes, volunteers"), { nav.go(Route.ServiceBoardsR) }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight, icon = R.drawable.ic3d_electric_plug)
+                Spacer(Modifier.height(8.dp))
                 InfoBanner(tr("موکب‌ها را صاحبانشان روی گوشی خود ثبت می‌کنند و از طریق شبکهٔ آفلاین به گوشی‌های نزدیک می‌رسد. هیچ‌کدام توسط تیم برنامه بررسی نشده‌اند: «$MAWKIB_UNVERIFIED».", "يسجّل أصحاب المواكب مواكبهم على هواتفهم وتصل عبر الشبكة دون إنترنت إلى الهواتف القريبة. لم يراجع فريق التطبيق أيًّا منها: «$MAWKIB_UNVERIFIED».", "Mawkib owners register them on their own phones and they reach nearby phones over the offline network. None is checked by the app team: «$MAWKIB_UNVERIFIED»."))
             }
             if (sorted.isEmpty()) item(key = "empty") {
@@ -160,6 +162,7 @@ fun MawkibDetailScreen(app: AshganApplication, id: String, nav: Navigator, onBac
                     tr(" • به‌روزرسانی ", " • تحديث ", " • updated ") + timeFa(m.updatedAtMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
             }
             GoldButton(tr("مسیر پیاده روی نقشه", "مسار المشي على الخريطة", "Walking route on the map"), { nav.go(Route.MapR(lat = m.lat, lon = m.lon, routeTo = true, label = m.name)) }, Modifier.fillMaxWidth())
+            MawkibServicePanel(app, m, nav)
             if (m.isMine) {
                 GoldButton(tr("ویرایش", "تعديل", "Edit"), {
                     nav.mawkibDraft = MawkibDraft(m.id, m.name, m.services.split(',').filter { it.isNotBlank() }.toSet(), m.capacity?.toString() ?: "", m.hours, m.contact, m.photoB64, m.lat, m.lon)

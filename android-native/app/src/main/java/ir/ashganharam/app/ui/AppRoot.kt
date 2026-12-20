@@ -143,6 +143,7 @@ sealed interface Route {
     data object FoodSafety : Route
     data object CoolWalkR : Route
     data object AccessR : Route
+    data object ServiceBoardsR : Route
     data object PhoneIds : Route
     // v1.16 roadmap §2.17–2.24
     data class CityR(val city: String) : Route
@@ -337,6 +338,7 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.FoodSafety -> FoodSafetyScreen(app, back)
         Route.CoolWalkR -> CoolWalkScreen(app, back)
         Route.AccessR -> AccessScreen(app, nav, back)
+        Route.ServiceBoardsR -> ServiceBoardsScreen(app, nav, back)
         Route.PhoneIds -> PhoneIdsScreen(app, back)
         is Route.CityR -> CityCardScreen(app, route.city, nav, back)
         is Route.ArrowR -> CameraArrowScreen(route.lat, route.lon, route.label, back)

@@ -44,7 +44,9 @@ class AshganApplication : Application() {
     val lostFound: ir.ashganharam.app.mesh.LostFoundService by lazy { ir.ashganharam.app.mesh.LostFoundService(this, mesh, profile) { runCatching { caravan.xPublicB64() }.getOrNull() } }
     val rescue: ir.ashganharam.app.mesh.RescueService by lazy { ir.ashganharam.app.mesh.RescueService(this, mesh) }
     /** Registers every mesh handler (caravan, private chat, lost & found, rescue boards) before any traffic arrives. */
-    fun meshServices() { caravan; dm; lostFound; rescue; dm.ensureLiveLoop() }
+    /** v1.17 service boards; created after lost & found and rescue because it chains their mesh hooks. */
+    val services: ir.ashganharam.app.mesh.ServiceBoardService by lazy { lostFound; rescue; ir.ashganharam.app.mesh.ServiceBoardService(this, mesh) }
+    fun meshServices() { caravan; dm; lostFound; rescue; services; dm.ensureLiveLoop() }
     val routing: RoutingService by lazy { RoutingService(this) }
     /** Route requested by a notification tap ("sos", "caravan:<id>"), consumed by the UI. */
     @Volatile var pendingIntentRoute: String? = null
