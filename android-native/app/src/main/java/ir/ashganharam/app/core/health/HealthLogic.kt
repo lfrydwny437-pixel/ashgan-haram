@@ -22,8 +22,15 @@ object Hydration {
 }
 
 /** Feature 26: a medication with daily times. Times are wall-clock "HH:mm" in [zone] (phone zone when followLocal). */
-data class Medication(val id: String, val name: String, val dose: String, val times: List<String>, val followLocal: Boolean = true, val homeZone: String = "Asia/Tehran") {
+data class Medication(
+    val id: String, val name: String, val dose: String, val times: List<String>, val followLocal: Boolean = true, val homeZone: String = "Asia/Tehran",
+    /** N7 (v1.13): generic (active ingredient) name for the Arabic pharmacy card, and the encrypted box photo's id in the document wallet. */
+    val generic: String = "", val boxDoc: String? = null,
+) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("n", name).put("d", dose).put("t", JSONArray(times)).put("loc", followLocal).put("z", homeZone)
+        .put("g", generic).also { o -> boxDoc?.let { o.put("box", it) } }
+    /** Doses per day = number of daily times (at least 1). */
+    val perDay: Int get() = times.size.coerceAtLeast(1)
 
     /** Next fire time after [now]; [phoneZone] is the phone's current zone. */
     fun nextFire(now: Long, phoneZone: String): Long? {
@@ -42,7 +49,8 @@ data class Medication(val id: String, val name: String, val dose: String, val ti
             val a = JSONArray(s ?: return emptyList())
             (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
                 val t = o.optJSONArray("t") ?: JSONArray()
-                Medication(o.getString("id"), o.optString("n"), o.optString("d"), (0 until t.length()).map { t.getString(it) }, o.optBoolean("loc", true), o.optString("z", "Asia/Tehran"))
+                Medication(o.getString("id"), o.optString("n"), o.optString("d"), (0 until t.length()).map { t.getString(it) }, o.optBoolean("loc", true), o.optString("z", "Asia/Tehran"),
+                    o.optString("g"), o.optString("box").takeIf { it.isNotBlank() })
             }
         }.getOrDefault(emptyList())
         fun listToJson(l: List<Medication>) = JSONArray().also { a -> l.forEach { a.put(it.toJson()) } }.toString()

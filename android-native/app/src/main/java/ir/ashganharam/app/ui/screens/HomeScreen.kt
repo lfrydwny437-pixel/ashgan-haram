@@ -113,8 +113,9 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             HomeTile(tr("مسیر و همراه", "الطريق والرفاق", "Walk & find"), R.drawable.ic3d_footprints, Route.Walk),
             HomeTile(tr("سلامت و سفر", "الصحة والسفر", "Health & travel"), R.drawable.ic3d_medical_symbol, Route.Health),
             HomeTile(tr("تقویم اربعین", "تقويم الأربعين", "Arbaeen calendar"), R.drawable.ic3d_crescent_moon, Route.CalendarR),
+            // v1.13 (owner): «همراهان» is now a bottom tab; «خدمات» takes its old slot here, and the freed slot holds the new border hub.
+            HomeTile(tr("مرز و بازگشت", "الحدود والعودة", "Border & return"), R.drawable.ic3d_passport_control, Route.Border),
             HomeTile(tr("خدمات", "الخدمات", "Services"), R.drawable.ic3d_open_hands, Route.Services),
-            HomeTile(tr("همراهان", "الرفاق", "Companions"), R.drawable.ic3d_busts_in_silhouette, Route.Companions),
             HomeTile(tr("قرآن", "القرآن", "Quran"), R.drawable.ic3d_open_book, Route.Quran),
             HomeTile(tr("زیارت‌نامه", "الزيارة", "Ziyarat"), R.drawable.ic3d_prayer_beads, Route.ZiyaratTexts),
             HomeTile(tr("اوقات شرعی و قبله", "الصلاة والقبلة", "Prayer & Qibla"), R.drawable.ic3d_kaaba, Route.Prayer),
@@ -155,7 +156,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
         // Mesh status + nearby SOS
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
-                .pressable({ nav.go(Route.Companions) }, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp).animateContentSize(),
+                .pressable({ nav.tab(Route.Companions) }, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp).animateContentSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon3D(R.drawable.ic3d_antenna_bars, 28.dp)

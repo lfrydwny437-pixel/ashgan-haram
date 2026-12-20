@@ -118,6 +118,7 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r == "requests") nav.go(ir.ashganharam.app.ui.Route.Requests)
                     else if (r == "hazards") nav.go(ir.ashganharam.app.ui.Route.Hazards)
                     else if (r == "lostchild") nav.go(ir.ashganharam.app.ui.Route.LostChildR)
+                    else if (r == "border") nav.go(ir.ashganharam.app.ui.Route.BorderTrip)
                 }
             }
             delay(400)
@@ -245,6 +246,7 @@ fun EmergencyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                 }
             }
             result?.let { r -> item(key = "result") { InfoBanner(r) } }
+            item(key = "iran") { SettingsRow(tr("خدمات ایران در عراق", "خدمات إيران في العراق", "Iranian services in Iraq"), tr("۱۲۸ (رایگان، فارسی)، ۱۱۷، سفارت و کنسولگری‌ها", "١٢٨ (مجاني، بالفارسية)، ١١٧، السفارة والقنصليات", "128 (free, Persian), 117, embassy and consulates"), ir.ashganharam.app.R.drawable.ic3d_telephone_receiver) { nav.go(Route.IranServicesR) } }
             item(key = "rescue") { SettingsRow(tr("ایمنی و امداد", "السلامة والإغاثة", "Safety & rescue"), tr("کودک گمشده، خطر مسیر، ازدحام، تریاژ", "طفل مفقود، مخاطر، ازدحام، فرز", "Lost child, hazards, crowding, triage"), ir.ashganharam.app.R.drawable.ic3d_ambulance) { nav.go(Route.Rescue) } }
             item(key = "safety") { SettingsRow(tr("ابزار ایمنی فردی", "أدوات السلامة الشخصية", "Personal safety tools"), tr("چراغ‌قوه، آژیر، کارت گم شده‌ام، تشخیص زمین خوردن", "مصباح، إنذار، بطاقة تائه، كشف السقوط", "Flashlight, siren, lost card, fall detection"), ir.ashganharam.app.R.drawable.ic3d_shield) { nav.go(Route.Safety) } }
             item(key = "ble-sos") { BleSosSightings(app) { la, lo -> nav.go(Route.MapR(lat = la, lon = lo, routeTo = true, label = tr("سیگنال SOS بلوتوث (تأییدنشده)", "إشارة SOS بلوتوث (غير موثقة)", "Bluetooth SOS signal (unverified)"))) } }

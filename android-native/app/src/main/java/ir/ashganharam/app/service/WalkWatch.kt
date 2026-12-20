@@ -50,7 +50,15 @@ object WalkWatch {
         val record = app.settings.isOn(Keys.TRACK_RECORD, false)
         if (record) startTrack(app) else stopTrack(app)
         if (record || app.settings.isOn(Keys.STEP_COUNT, false)) startSteps(app) else stopSteps(app)
-        if (loop?.isActive != true) loop = scope.launch { while (isActive) { runCatching { tick(app) }; runCatching { HealthWatch.tick(app) }; delay(60_000) } }
+        if (loop?.isActive != true) loop = scope.launch {
+            var n = 0
+            while (isActive) {
+                // N3 (v1.13): with the border watch on and no fresh fix from the track, take one location every 5 minutes.
+                if (n++ % 5 == 0 && app.settings.isOn(Keys.BORDER_WATCH, false) && (ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.let { System.currentTimeMillis() - it.time > 5 * 60_000 } != false))
+                    runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { ir.ashganharam.app.core.LocationHelper.current(app, 20_000) } }
+                runCatching { tick(app) }; runCatching { HealthWatch.tick(app) }; delay(60_000)
+            }
+        }
     }
 
     fun stopAll(c: Context) {

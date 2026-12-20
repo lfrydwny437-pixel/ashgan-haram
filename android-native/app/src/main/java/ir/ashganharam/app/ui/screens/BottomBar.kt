@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -48,7 +47,7 @@ fun BottomBar(current: Route, onSelect: (Route) -> Unit, modifier: Modifier = Mo
     val tabs = listOf(
         Tab(Route.Home, tr("خانه", "الرئيسية", "Home"), Icons.Filled.Home),
         Tab(Route.MapR(), tr("نقشه", "الخريطة", "Map"), Icons.Filled.LocationOn),
-        Tab(Route.Services, tr("خدمات", "الخدمات", "Services"), Icons.Filled.Menu),
+        Tab(Route.Companions, tr("همراهان", "الرفاق", "Companions"), PeopleIcon),
         Tab(Route.Quran, tr("قرآن", "القرآن", "Quran"), Icons.Filled.Star),
         Tab(Route.Profile, tr("پروفایل", "الملف", "Profile"), Icons.Filled.Person),
     )
@@ -91,4 +90,14 @@ fun BottomBar(current: Route, onSelect: (Route) -> Unit, modifier: Modifier = Mo
             }
         }
     }
+}
+
+/** Two people (Material "Group" path, Apache-2.0); the core icon set has no group icon. */
+private val PeopleIcon: ImageVector by lazy {
+    ImageVector.Builder("people", 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+            "M16,11c1.66,0 2.99,-1.34 2.99,-3S17.66,5 16,5c-1.66,0 -3,1.34 -3,3s1.34,3 3,3zM8,11c1.66,0 2.99,-1.34 2.99,-3S9.66,5 8,5C6.34,5 5,6.34 5,8s1.34,3 3,3zM8,13c-2.33,0 -7,1.17 -7,3.5L1,19h14v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5zM16,13c-0.29,0 -0.62,0.02 -0.97,0.05 1.16,0.84 1.97,1.97 1.97,3.45L17,19h6v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z"
+        ).toNodes(),
+        fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+    ).build()
 }

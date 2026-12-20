@@ -184,7 +184,7 @@ private fun RadioRow(title: String, ok: Boolean, detail: String, action: String?
 }
 
 @Composable
-fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
+fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: (() -> Unit)?) {
     val state by app.mesh.state.collectAsState()
     ScreenScaffold(tr("همراهان نزدیک", "الرفاق القريبون", "Nearby companions"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

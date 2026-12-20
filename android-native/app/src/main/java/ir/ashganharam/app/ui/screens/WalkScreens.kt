@@ -118,12 +118,10 @@ fun WalkScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val plus = loc?.let { PlusCode.encode(it.latitude, it.longitude) }
     val steps by app.walk.steps.collectAsState()
     val points by app.walk.points.collectAsState()
-    val home by app.walk.home.collectAsState()
     val record by app.settings.flag(Keys.TRACK_RECORD, false).collectAsState()
     val stepsOn by app.settings.flag(Keys.STEP_COUNT, false).collectAsState()
     val sep by app.settings.flag(Keys.SEPARATION_ALERT, false).collectAsState()
     val findable by app.settings.flag(Keys.FINDABLE, false).collectAsState()
-    val heading by rememberHeading()
     val now = System.currentTimeMillis()
     val todayKm = remember(points) { Track.distanceM(app.walk.todayPoints(now)) }
     val pace = remember(points) { Track.paceMps(points, now) }
@@ -176,35 +174,10 @@ fun WalkScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     }
                 }
             }
-            SettingsGroup(tr("ردپا و برگشت", "الأثر والعودة", "Track & way back"), 0) {
+            SettingsGroup(tr("ردپا و گام", "الأثر والخطى", "Track & steps"), 0) {
                 SettingsSwitch(tr("ثبت ردپا (کم‌مصرف)", "تسجيل الأثر (موفّر)", "Record my track (low power)"), tr("هر ۳۰ ثانیه یا ۱۵ متر؛ فقط روی گوشی خودتان", "كل ٣٠ ثانية أو ١٥ م؛ على هاتفك فقط", "Every 30 s or 15 m; only on your phone"), record, R.drawable.ic3d_footprints) { app.settings.setFlag(Keys.TRACK_RECORD, it); ensureService() }
                 SettingsSwitch(tr("گام‌شمار", "عدّاد الخطى", "Step counter"), tr("حسگر گام گوشی، یا شتاب‌سنج اگر نبود", "حساس الخطى، أو مقياس التسارع", "The step sensor, or the accelerometer"), stepsOn || record, R.drawable.ic3d_stopwatch) { app.settings.setFlag(Keys.STEP_COUNT, it); ensureService() }
                 if (points.isNotEmpty()) SettingsRow(tr("خروجی GPX ردپا", "تصدير GPX", "Export track as GPX"), f(points.size) + tr(" نقطه", " نقطة", " points"), R.drawable.ic3d_world_map) { gpx.launch("ashgan-track.gpx") }
-            }
-            AshCard {
-                Text(tr("برگرد به خیمه / موکب", "ارجع إلى الخيمة / الموكب", "Back to my tent / mawkib"), color = Ash.GoldLight, fontWeight = FontWeight.Bold)
-                val h = home; val l = loc
-                if (h != null && l != null) {
-                    val d = Geo.distanceM(l.latitude, l.longitude, h.lat, h.lon)
-                    val b = Geo.bearingDeg(l.latitude, l.longitude, h.lat, h.lon)
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                        Box(Modifier.size(96.dp).clip(CircleShape).background(Ash.Surface).border(1.dp, Ash.Border, CircleShape), contentAlignment = Alignment.Center) {
-                            Arrow(heading?.let { Track.arrowDeg(b, it.toDouble()).toFloat() } ?: b.toFloat(), Ash.Gold, Modifier.size(64.dp))
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text(Geo.formatDistance(d), color = Ash.Cream, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                            Text(h.label.ifBlank { tr("خیمهٔ من", "خيمتي", "My tent") } + " • " + Geo.compassFa(b), color = Ash.Muted)
-                            if (heading == null) Text(tr("قطب‌نما ندارد؛ پیکان سمت شمال را نشان می‌دهد.", "لا بوصلة؛ السهم بالنسبة للشمال.", "No compass; the arrow is relative to north."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    GoldButton(if (home == null) tr("همین‌جا را ذخیره کن", "احفظ هذا المكان", "Save this spot") else tr("جای تازه", "مكان جديد", "New spot"), {
-                        loc?.let { app.walk.setHome(ir.ashganharam.app.core.walk.WalkStore.Home(it.latitude, it.longitude, tr("خیمهٔ من", "خيمتي", "My tent"))) }
-                    }, Modifier.weight(1f), enabled = loc != null)
-                    if (home != null) GoldButton(tr("مسیر پیاده", "مسار المشي", "Walking route"), { nav.go(Route.MapR(lat = home!!.lat, lon = home!!.lon, routeTo = true, label = home!!.label)) }, Modifier.weight(1f), color = Ash.Surface, textColor = Ash.GoldLight)
-                }
             }
             SettingsGroup(tr("کاروان", "القافلة", "Caravan"), 1) {
                 SettingsSwitch(tr("هشدار جدا شدن از کاروان", "تنبيه الانفصال عن القافلة", "Separation alert"),

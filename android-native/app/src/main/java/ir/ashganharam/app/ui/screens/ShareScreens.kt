@@ -77,6 +77,7 @@ import ir.ashganharam.app.ui.theme.Ash
 import ir.ashganharam.app.ui.theme.LocalReduceMotion
 import ir.ashganharam.app.update.UpdateManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -246,6 +247,8 @@ fun ShareAppScreen(app: AshganApplication, onBack: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permsOk = app.mesh.hasPermissions() }
     DisposableEffect(Unit) { onDispose { ApkShare.stop(context) } }
     val sizeMb = remember { File(context.applicationInfo.sourceDir).length() / (1024 * 1024) }
+    val scope = rememberCoroutineScope()
+    var preparing by remember { mutableStateOf(false) }
 
     ScreenScaffold(tr("فرستادن برنامه", "إرسال التطبيق", "Send the app"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -284,7 +287,7 @@ fun ShareAppScreen(app: AshganApplication, onBack: () -> Unit) {
                     }
                     is ApkShare.State.Done -> {
                         InfoBanner(s.message, if (s.ok) Ash.Green else Ash.Red)
-                        if (s.apk != null) GoldButton(tr("نصب نسخهٔ ", "تثبيت الإصدار ", "Install version ") + s.versionName, { UpdateManager.install(context, s.apk, s.versionName) }, Modifier.fillMaxWidth().padding(top = 6.dp))
+                        if (s.apk != null) GoldButton(tr("نصب نسخهٔ ", "تثبيت الإصدار ", "Install version ") + s.versionName, { ApkShare.install(context, s.apk, s.versionName) }, Modifier.fillMaxWidth().padding(top = 6.dp))
                     }
                 }
             }
@@ -294,14 +297,18 @@ fun ShareAppScreen(app: AshganApplication, onBack: () -> Unit) {
                     "أرسله عبر مشاركة أندرويد (Quick Share أو البلوتوث). يجب أن يسمح المستلم بالتثبيت من مصادر غير معروفة.",
                     "Send it with Android sharing (Quick Share or Bluetooth). The receiver must allow installing unknown apps."), color = Ash.Muted, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                GoldButton(tr("اشتراک فایل نصب", "مشاركة ملف التثبيت", "Share the install file"), {
-                    runCatching {
-                        val dir = File(context.cacheDir, "share").apply { mkdirs() }
-                        val out = File(dir, "ashgan-haram.apk")
-                        if (!out.exists() || out.length() != File(context.applicationInfo.sourceDir).length()) File(context.applicationInfo.sourceDir).copyTo(out, overwrite = true)
-                        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", out)
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
-                            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Ashgan Haram"))
+                GoldButton(if (preparing) tr("در حال آماده‌سازی فایل...", "جارٍ تجهيز الملف...", "Preparing the file...") else tr("اشتراک فایل نصب", "مشاركة ملف التثبيت", "Share the install file"), {
+                    // v1.13 fix: the ~200 MB copy ran on the main thread (frozen screen / «not responding»); now it runs on IO,
+                    // and the content URI is granted through ClipData so the receiving app can read it.
+                    preparing = true
+                    scope.launch {
+                        val uri = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { ir.ashganharam.app.core.share.ApkFile.prepare(context) }.getOrNull() }
+                        preparing = false
+                        if (uri != null) runCatching {
+                            val send = Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive").putExtra(Intent.EXTRA_STREAM, uri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).also { it.clipData = android.content.ClipData.newRawUri("Ashgan Haram", uri) }
+                            context.startActivity(Intent.createChooser(send, "Ashgan Haram").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        }
                     }
                 }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.Cream)
             }

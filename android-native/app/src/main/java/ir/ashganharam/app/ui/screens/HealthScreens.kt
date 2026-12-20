@@ -166,42 +166,123 @@ fun FirstAidScreen(onBack: () -> Unit) {
 @Composable
 fun MedsScreen(app: AshganApplication, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val meds by app.health.meds.collectAsState()
     var name by remember { mutableStateOf("") }
+    var generic by remember { mutableStateOf("") }
     var dose by remember { mutableStateOf("") }
     var times by remember { mutableStateOf("08:00, 20:00") }
     var local by remember { mutableStateOf(true) }
+    var tripDays by remember { mutableStateOf(app.health.getLong("med_trip_days").takeIf { it > 0 }?.toInt() ?: 14) }
+    var cardFor by remember { mutableStateOf<Medication?>(null) }
+    var boxFor by remember { mutableStateOf<String?>(null) }
+    var viewBox by remember { mutableStateOf<String?>(null) }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    ScreenScaffold(tr("یادآور دارو", "تذكير الدواء", "Medication reminder"), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // N7: photo of the medicine box, kept encrypted in the document wallet (AES-GCM).
+    val boxPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val id = boxFor
+        if (uri != null && id != null) scope.launch(Dispatchers.IO) {
+            runCatching {
+                val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@runCatching
+                val scale = minOf(1f, 1600f / maxOf(bmp.width, bmp.height))
+                val sc = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
+                val out = java.io.ByteArrayOutputStream(); sc.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
+                val m = app.health.meds.value.firstOrNull { it.id == id } ?: return@runCatching
+                val doc = app.docs.add(tr("جعبهٔ دارو: ", "علبة الدواء: ", "Medicine box: ") + m.name, "medbox", "", out.toByteArray())
+                m.boxDoc?.let { old -> runCatching { app.docs.remove(old) } }
+                app.health.saveMed(m.copy(boxDoc = doc.id))
+            }
+        }
+    }
+    cardFor?.let { m -> MedArabicCard(m) { cardFor = null }; return }
+    viewBox?.let { v ->
+        val bytes = remember(v) { app.docs.read(v) }
+        val bmp = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        DisposableEffect(Unit) {
+            val w = (context as? Activity)?.window; w?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onDispose { w?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black).pressable({ viewBox = null }, RoundedCornerShape(0.dp)), contentAlignment = Alignment.Center) {
+            if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth()) else Text(tr("باز نشد", "تعذّر الفتح", "Could not open"), color = Ash.Red)
+        }
+        return
+    }
+    ScreenScaffold(tr("یادآور و کارت دارو", "تذكير الدواء وبطاقته", "Medication reminder & card"), onBack) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            InfoBanner(tr("ستاد اربعین: ورود داروهای کدئین‌دار و برخی داروهای ترک اعتیاد به عراق ممنوع است؛ نام دارو و نسخه را همراه داشته باشید.", "مقر الأربعين: يُمنع إدخال الأدوية التي تحتوي على الكودايين وبعض أدوية علاج الإدمان إلى العراق؛ احمل اسم الدواء والوصفة.", "Arbaeen HQ: medicines containing codeine and some addiction-treatment drugs may not be taken into Iraq; carry the drug name and prescription."), Ash.Gold)
+            Text(tr("منبع: ", "المصدر: ", "Source: ") + ir.ashganharam.app.core.pilgrim.MedCard.SRC_BAN.title + " — " + ir.ashganharam.app.core.pilgrim.MedCard.SRC_BAN.date, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+            AshCard {
+                Text(tr("روزهای سفر (برای شمارش قرص)", "أيام الرحلة (لعدّ الحبوب)", "Trip days (for the pill count)"), color = Ash.GoldLight, fontWeight = FontWeight.Bold)
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(7, 10, 14, 21, 30).forEach { d ->
+                        Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (tripDays == d) Ash.Gold else Ash.Surface)
+                            .pressable({ tripDays = d; app.health.putLong("med_trip_days", d.toLong()) }, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                            Text(Geo.faDigits("$d"), color = if (tripDays == d) Color(0xFF1A1206) else Ash.Cream)
+                        }
+                    }
+                }
+                Text(tr("به‌اضافهٔ ۳ روز ذخیره برای تأخیر در بازگشت.", "مع ٣ أيام احتياط لتأخر العودة.", "Plus 3 spare days in case the return is delayed."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+            }
             meds.forEach { m ->
-                AshCard {
+                val banned = ir.ashganharam.app.core.pilgrim.MedCard.banned(m.name) || ir.ashganharam.app.core.pilgrim.MedCard.banned(m.generic)
+                AshCard(borderColor = if (banned) Ash.Red else Ash.Border) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon3D(R.drawable.ic3d_pill, 36.dp); Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(m.name, color = Ash.Cream, fontWeight = FontWeight.Bold)
+                            Text(m.name + (if (m.generic.isNotBlank()) " (" + m.generic + ")" else ""), color = Ash.Cream, fontWeight = FontWeight.Bold)
                             Text(listOf(m.dose, Geo.faDigits(m.times.joinToString("، ")), if (m.followLocal) tr("ساعت محلی", "التوقيت المحلي", "local time") else tr("ساعت ایران", "توقيت إيران", "Iran time")).filter { it.isNotBlank() }.joinToString(" • "), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                             m.nextFire(System.currentTimeMillis(), java.util.TimeZone.getDefault().id)?.let { Text(tr("بعدی: ", "التالي: ", "Next: ") + hm(it), color = Ash.GoldLight, style = MaterialTheme.typography.labelSmall) }
+                            Text(tr("برای ", "لـ ", "For ") + Geo.faDigits("$tripDays") + tr(" روز سفر: ", " يوم سفر: ", " trip days: ") + Geo.faDigits("${ir.ashganharam.app.core.pilgrim.MedCard.pillsNeeded(m.perDay, tripDays)}") + tr(" نوبت (با ۳ روز ذخیره)", " جرعة (مع ٣ أيام احتياط)", " doses (with 3 spare days)"), color = Ash.Cream, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text("×", color = Ash.Muted, fontSize = 22.sp, modifier = Modifier.clip(CircleShape).pressable({ MedAlarm.cancel(context, m.id); app.health.removeMed(m.id) }, CircleShape).padding(10.dp))
+                        Text("×", color = Ash.Muted, fontSize = 22.sp, modifier = Modifier.clip(CircleShape).pressable({ MedAlarm.cancel(context, m.id); m.boxDoc?.let { runCatching { app.docs.remove(it) } }; app.health.removeMed(m.id) }, CircleShape).padding(10.dp))
+                    }
+                    if (banned) Text(tr("⚠ این دارو کدئین دارد؛ ورودش به عراق ممنوع اعلام شده است. پیش از سفر با پزشک دربارهٔ جایگزین مشورت کنید.", "⚠ هذا الدواء يحتوي على الكودايين؛ أُعلن منع إدخاله إلى العراق. استشر طبيبك عن بديل قبل السفر.", "⚠ This medicine contains codeine; taking it into Iraq has been announced as banned. Ask your doctor about an alternative before travelling."), color = Ash.Red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GoldButton(tr("کارت عربی", "بطاقة عربية", "Arabic card"), { cardFor = m }, Modifier.weight(1f))
+                        GoldButton(if (m.boxDoc == null) tr("عکس جعبه", "صورة العلبة", "Box photo") else tr("دیدن جعبه", "عرض العلبة", "View box"), {
+                            if (m.boxDoc == null) { boxFor = m.id; boxPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } else viewBox = m.boxDoc
+                        }, Modifier.weight(1f), color = Ash.Surface, textColor = Ash.GoldLight)
                     }
                 }
             }
             AshCard {
                 Text(tr("داروی تازه", "دواء جديد", "New medication"), color = Ash.GoldLight, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp)); AshField(name, { name = it.take(40) }, tr("نام دارو", "اسم الدواء", "Name"), singleLine = true)
-                Spacer(Modifier.height(6.dp)); AshField(dose, { dose = it.take(40) }, tr("مقدار (مثلاً یک قرص)", "الجرعة", "Dose"), singleLine = true)
+                Spacer(Modifier.height(6.dp)); AshField(name, { name = it.take(40) }, tr("نام دارو (روی جعبه)", "اسم الدواء (على العلبة)", "Name (on the box)"), singleLine = true)
+                Spacer(Modifier.height(6.dp)); AshField(generic, { generic = it.take(60) }, tr("نام ژنریک / مادهٔ مؤثر (مثلاً Metformin)", "الاسم العلمي / المادة الفعالة", "Generic name / active ingredient"), singleLine = true)
+                Spacer(Modifier.height(6.dp)); AshField(dose, { dose = it.take(40) }, tr("مقدار (مثلاً ۵۰۰ میلی‌گرم، یک قرص)", "الجرعة", "Dose"), singleLine = true)
                 Spacer(Modifier.height(6.dp)); AshField(times, { times = it.take(60) }, tr("ساعت‌ها: 08:00, 20:00", "الأوقات: 08:00, 20:00", "Times: 08:00, 20:00"), singleLine = true, keyboard = KeyboardOptions(keyboardType = KeyboardType.Text))
+                if (ir.ashganharam.app.core.pilgrim.MedCard.banned(name) || ir.ashganharam.app.core.pilgrim.MedCard.banned(generic))
+                    Text(tr("⚠ کدئین‌دار — ورود به عراق ممنوع اعلام شده", "⚠ يحتوي على الكودايين — ممنوع إدخاله", "⚠ Contains codeine — announced as banned in Iraq"), color = Ash.Red, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
                 SettingsSwitch(tr("ساعت محلی همان‌جا که هستم", "التوقيت المحلي حيث أكون", "Local time where I am"), tr("خاموش = همیشه به ساعت ایران (برای داروهای دقیق مثل انسولین با پزشک مشورت کنید)", "مطفأ = دائمًا بتوقيت إيران", "Off = always Iran time (ask your doctor for time-critical drugs)"), local, null) { local = it }
                 val parsed = times.split(',', '،', ' ').map { it.trim() }.filter { it.isNotEmpty() }
                 val ok = name.isNotBlank() && parsed.isNotEmpty() && parsed.all { Medication.validTime(it) }
                 GoldButton(tr("افزودن", "إضافة", "Add"), {
-                    app.health.saveMed(Medication(ir.ashganharam.app.mesh.Envelope.newId().take(10), name.trim(), dose.trim(), parsed.map { t -> t.split(':').let { "%02d:%02d".format(it[0].toInt(), it[1].toInt()) } }, local))
-                    MedAlarm.rescheduleAll(context); name = ""; dose = ""
+                    app.health.saveMed(Medication(ir.ashganharam.app.mesh.Envelope.newId().take(10), name.trim(), dose.trim(), parsed.map { t -> t.split(':').let { "%02d:%02d".format(it[0].toInt(), it[1].toInt()) } }, local, generic = generic.trim()))
+                    MedAlarm.rescheduleAll(context); name = ""; dose = ""; generic = ""
                     if (android.os.Build.VERSION.SDK_INT >= 33) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 }, Modifier.fillMaxWidth().padding(top = 6.dp), enabled = ok)
             }
         }
+    }
+}
+
+/** N7: full-screen Arabic card for a pharmacy or medical mawkib (big text, max brightness). */
+@Composable
+private fun MedArabicCard(m: Medication, onClose: () -> Unit) {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val w = (context as? Activity)?.window
+        val old = w?.attributes?.screenBrightness
+        w?.let { it.attributes = it.attributes.apply { screenBrightness = 1f } }
+        onDispose { w?.let { it.attributes = it.attributes.apply { screenBrightness = old ?: -1f } } }
+    }
+    androidx.activity.compose.BackHandler { onClose() }
+    Column(Modifier.fillMaxSize().background(Color.White).pressable(onClose, RoundedCornerShape(0.dp)).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(ir.ashganharam.app.core.pilgrim.MedCard.arabicCard(m.generic, m.name, m.dose), color = Color.Black, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 44.sp)
+        Spacer(Modifier.height(18.dp))
+        Text(m.name + (if (m.generic.isNotBlank()) " — " + m.generic else ""), color = Color.DarkGray, fontSize = 22.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        Text(tr("برای بستن بزنید", "اضغط للإغلاق", "Tap to close"), color = Color.Gray, style = MaterialTheme.typography.labelMedium)
     }
 }
 

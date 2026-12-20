@@ -127,10 +127,19 @@ sealed interface Route {
     data object Vitals : Route
     // v1.12 caravan & family (roadmap §2 9–16)
     data class CaravanTools(val groupId: String) : Route
+    // v1.13 pilgrim problems N1–N7 (border, papers & return)
+    data object Border : Route
+    data object BorderTrip : Route
+    data object IranServicesR : Route
+    data object PassportLost : Route
+    data object Fares : Route
+    data object BorderQueueR : Route
+    data object Rides : Route
 }
 
-val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Services, Route.Quran, Route.Profile)
-fun Route.isTab() = this == Route.Home || this is Route.MapR && this == Route.MapR() || this == Route.Services || this == Route.Quran || this == Route.Profile
+/** v1.13 (owner): the third tab is «همراهان» (companions); «خدمات» moved into the Home grid. */
+val tabRoutes = listOf<Route>(Route.Home, Route.MapR(), Route.Companions, Route.Quran, Route.Profile)
+fun Route.isTab() = this == Route.Home || this is Route.MapR && this == Route.MapR() || this == Route.Companions || this == Route.Quran || this == Route.Profile
 
 /** A location chosen on the map picker, handed back to the screen that opened it. */
 data class PickedPoint(val lat: Double, val lon: Double)
@@ -196,6 +205,13 @@ private fun MainShell(app: AshganApplication) {
     val lite = ir.ashganharam.app.core.LocalPerf.current.lite
     BackHandler { if (!nav.back()) activity?.finish() }
     SosAlertEffect(app, nav)
+    // v1.13: one-time guided «keep running in the background» flow on first run (re-checks live; dismiss with back).
+    LaunchedEffect(Unit) {
+        if (!app.settings.isOn(ir.ashganharam.app.core.Keys.PERSIST_ONBOARDED, false)) {
+            kotlinx.coroutines.delay(1200)
+            if (nav.current == Route.Home) nav.go(Route.OemGuide)
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Ash.Bg)) {
         SharedTransitionLayout {
@@ -237,13 +253,13 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
     when (route) {
         Route.Home -> HomeScreen(app, nav)
         is Route.MapR -> MapScreen(app, route, onBack = if (route.isTab()) null else back, nav = nav)
-        Route.Services -> ServicesScreen(app, nav)
+        Route.Services -> ServicesScreen(app, nav, back)
         is Route.ServiceList -> ServiceListScreen(app, route.categoryId, nav, back)
         Route.Quran -> QuranScreen(app, nav)
         is Route.SurahR -> SurahScreen(app, route.number, back)
         Route.Profile -> ProfileScreen(app, nav)
         Route.Emergency -> EmergencyScreen(app, nav, back)
-        Route.Companions -> CompanionsScreen(app, nav, back)
+        Route.Companions -> CompanionsScreen(app, nav, null)
         Route.Chat -> ChatScreen(app, back, { nav.go(Route.Caravans) }, nav)
         Route.Pilgrimage -> PilgrimageScreen(app, nav, back)
         Route.ZiyaratTexts -> ZiyaratTextsScreen(app, back)
@@ -274,7 +290,7 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Phrases -> PhrasesScreen(back)
         Route.Currency -> CurrencyScreen(app, back)
         Route.MeshHealth -> MeshHealthScreen(app, back)
-        Route.OemGuide -> OemGuideScreen(back)
+        Route.OemGuide -> PersistenceScreen(app, back)
         Route.Safety -> SafetyScreen(app, nav, back)
         Route.LostCardEdit -> LostCardEditScreen(app, back)
         Route.MedicalEdit -> MedicalEditScreen(app, back)
@@ -305,5 +321,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Wellness -> WellnessScreen(app, back)
         Route.Vitals -> VitalsScreen(app, back)
         is Route.CaravanTools -> CaravanToolsScreen(app, route.groupId, nav, back)
+        Route.Border -> BorderHubScreen(app, nav, back)
+        Route.BorderTrip -> BorderTripScreen(app, back)
+        Route.IranServicesR -> IranServicesScreen(app, nav, back)
+        Route.PassportLost -> PassportLostScreen(app, nav, back)
+        Route.Fares -> FaresScreen(app, back)
+        Route.BorderQueueR -> BorderQueueScreen(app, back)
+        Route.Rides -> RidesScreen(app, nav, back)
     }
 }

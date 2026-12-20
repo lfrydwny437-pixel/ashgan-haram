@@ -73,6 +73,8 @@ object HealthWatch {
                 notify(app, 5703, tr("حالت بی‌صدا در حرم", "الوضع الصامت في الحرم", "Silent at the shrine"), tr("گوشی روی لرزش رفت؛ با دور شدن برمی‌گردد.", "صار الهاتف على الاهتزاز؛ يعود عند الابتعاد.", "The phone is on vibrate; it returns when you leave."))
             } else if (d > 250 && silenced) runCatching { if (am.ringerMode == android.media.AudioManager.RINGER_MODE_VIBRATE) am.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL; app.health.putLong("silenced", 0L) }
         }
+        // N3 (v1.13): at a land border ask «did you get the entry stamp?» (or close the trip on the way back); warn from day 25 of the 30-day stay.
+        borderTick(app, now)
         // 32: prayer requests near a shrine (once a day per shrine)
         val open = app.health.requests.value.count { !it.done }
         if (open > 0) ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 15 * 60_000 }?.let { l ->
@@ -81,6 +83,34 @@ object HealthWatch {
             if (d < 400 && app.health.getString("req_${s.id}") != day) {
                 app.health.putString("req_${s.id}", day)
                 notify(app, 5702, tr("نزدیک ", "قرب ", "Near ") + tr(s.fa, s.ar, s.en), Geo.faDigits("$open") + tr(" نفر التماس دعا یا نیابت سپرده‌اند.", " أشخاص طلبوا الدعاء أو النيابة.", " people asked for prayers or proxy pilgrimage."), "requests")
+            }
+        }
+    }
+
+    private fun borderTick(app: AshganApplication, now: Long) {
+        val trip = ir.ashganharam.app.core.pilgrim.Borders.tripFrom(app.health.getString("trip"))
+        if (app.settings.isOn(Keys.BORDER_WATCH, false)) ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 15 * 60_000 }?.let { l ->
+            val c = ir.ashganharam.app.core.pilgrim.Borders.near(l.latitude, l.longitude) { a, b, x, y -> Geo.distanceM(a, b, x, y) } ?: return@let
+            when (ir.ashganharam.app.core.pilgrim.Borders.ask(trip, now, app.health.getLong("border_ask"))) {
+                ir.ashganharam.app.core.pilgrim.Borders.Ask.ENTRY -> {
+                    app.health.putLong("border_ask", now); app.health.putString("border_pending", "entry:" + c.id)
+                    notify(app, 5704, tr("مرز ", "منفذ ", "Border: ") + tr(c.fa, c.iraqSide, c.id) + tr(" — مهر ورود را گرفتی؟", " — هل خُتم جوازك؟", " — did you get the entry stamp?"),
+                        tr("نبود مهر ورود یعنی ورود غیرقانونی. بزنید تا تاریخ ورود و مرز ثبت شود.", "عدم الختم يعني دخولًا غير قانوني. اضغط لتسجيل الدخول والمنفذ.", "No entry stamp means illegal entry. Tap to record the date and border."), "border")
+                }
+                ir.ashganharam.app.core.pilgrim.Borders.Ask.EXIT -> {
+                    app.health.putLong("border_ask", now); app.health.putString("border_pending", "exit:" + c.id)
+                    notify(app, 5704, tr("در مرز بازگشت هستید؟", "هل أنت عند منفذ العودة؟", "At the border on your way back?"),
+                        tr("مهر خروج را بگیرید و سفر را ببندید.", "احصل على ختم الخروج وأغلق الرحلة.", "Get the exit stamp and close the trip."), "border")
+                }
+                ir.ashganharam.app.core.pilgrim.Borders.Ask.NONE -> {}
+            }
+        }
+        if (trip != null && ir.ashganharam.app.core.pilgrim.Borders.mustWarn(trip, now)) {
+            val day = ir.ashganharam.app.core.pilgrim.Borders.dayOfStay(trip, now)
+            if (app.health.getLong("stay_warn_day") != day.toLong()) {
+                app.health.putLong("stay_warn_day", day.toLong())
+                notify(app, 5705, tr("روز ", "اليوم ", "Day ") + Geo.faDigits("$day") + tr(" از ۳۰ روز اقامت", " من ٣٠ يومًا للإقامة", " of your 30-day stay"),
+                    tr("مهلت اقامت با مهر ورود نزدیک است؛ بازگشت را برنامه‌ریزی کنید.", "اقتربت نهاية الإقامة؛ خطّط للعودة.", "Your stay limit is close; plan your return."), "border")
             }
         }
     }

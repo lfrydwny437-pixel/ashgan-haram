@@ -34,5 +34,7 @@ object Keys {
     const val MEDIC_ROLE = "rescue_medic_role"           // default false (v1.11)
     const val CROWD_SHARE = "rescue_crowd_share"         // default false (v1.11)
     const val FATIGUE_ALERT = "rescue_fatigue_alert"     // default false (v1.11)
+    const val BORDER_WATCH = "pilgrim_border_watch"      // default false (v1.13, N3)
+    const val PERSIST_ONBOARDED = "bg_persist_onboarded"  // default false (v1.13: one-time background-persistence flow shown)
     const val RELAY_STATION = "mesh_relay_station"        // default false (relay-station mode, v1.6)
 }

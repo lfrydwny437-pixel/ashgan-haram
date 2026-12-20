@@ -142,7 +142,9 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         /** Public boards of v1.11 (roadmap §2): hazards and votes, anonymous crowd cells, lost-child alerts. */
         const val HAZARD = "hazard"; const val HAZARD_VOTE = "hazard-vote"; const val CROWD = "crowd"
         const val LOST_CHILD = "lost-child"; const val LOST_CHILD_CANCEL = "lost-child-cancel"
-        val BOARD_KINDS = setOf(HAZARD, HAZARD_VOTE, CROWD, LOST_CHILD, LOST_CHILD_CANCEL)
+        /** Pilgrim problems N5 (border queue report) and N6 («return companion» ride offer). */
+        const val BORDER_Q = "border-q"; const val RIDE = "ride"
+        val BOARD_KINDS = setOf(HAZARD, HAZARD_VOTE, CROWD, LOST_CHILD, LOST_CHILD_CANCEL, BORDER_Q, RIDE)
         const val ANTI_TTL_MS = 6L * 60 * 60 * 1000
         const val ANTI_MAX_HOPS = 8
         /** Payloads in flight per link: small, so a new SOS never waits behind a long backlog inside Nearby. */
@@ -700,7 +702,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     private fun kindsOf(p: Prio): List<String> = when (p) {
         Prio.P1 -> listOf("caravan-join", "caravan-key", "caravan-remove", ANTI, DM_KEY, HAZARD, HAZARD_VOTE)
         Prio.P2 -> listOf("caravan-msg", DM_MSG)
-        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND, CROWD)
+        Prio.P3 -> listOf("chat", "mawkib", REPORT_KIND, LOST_FOUND, CROWD, BORDER_Q, RIDE)
         Prio.P4 -> listOf(MEDIA_CHUNK)
         Prio.P0 -> emptyList()
     }
@@ -784,7 +786,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             kind == REPORT_KIND -> payload.optString("id").takeIf { ir.ashganharam.app.core.abuse.Abuse.valid(payload.optString("t"), it, env.createdAtMs, now) } ?: return
             kind in CARAVAN_KINDS -> payload.optString("gid").takeIf { it.length in 8..64 } ?: payload.optString("tag")
             kind == LOST_FOUND -> payload.optString("id")
-            kind == HAZARD || kind == LOST_CHILD -> env.messageId
+            kind == HAZARD || kind == LOST_CHILD || kind == BORDER_Q || kind == RIDE -> env.messageId
             kind == HAZARD_VOTE -> payload.optString("hid").takeIf { it.length in 16..128 } ?: return
             kind == LOST_CHILD_CANCEL -> payload.optString("lid").takeIf { it.length in 16..128 } ?: return
             kind == CROWD -> payload.optString("gh")
@@ -981,6 +983,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         HAZARD_VOTE -> p.has("up")
         CROWD -> ir.ashganharam.app.core.rescue.Geohash.valid(p.optString("gh")) && p.optInt("nb", -1) in 0..200
         LOST_CHILD -> ir.ashganharam.app.core.rescue.LostChild.valid(p)
+        BORDER_Q -> ir.ashganharam.app.core.pilgrim.BorderQueue.valid(p)
+        RIDE -> ir.ashganharam.app.core.pilgrim.RideBoard.valid(p, System.currentTimeMillis())
         else -> true
     }
 

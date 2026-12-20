@@ -66,10 +66,10 @@ fun categoryIcon(id: String): Int = when (id) {
 }
 
 @Composable
-fun ServicesScreen(app: AshganApplication, nav: Navigator) {
+fun ServicesScreen(app: AshganApplication, nav: Navigator, onBack: (() -> Unit)? = null) {
     val counts = remember { app.content.servicePoints.groupingBy { it.category }.eachCount() }
     val cats = remember { app.content.categories.sortedByDescending { counts[it.id] ?: 0 } }
-    ScreenScaffold(tr("خدمات", "الخدمات", "Services"), null) {
+    ScreenScaffold(tr("خدمات", "الخدمات", "Services"), onBack) {
         LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(2) }) {
                 InfoBanner(Geo.faDigits("${app.content.servicePoints.size}") + tr(" نقطهٔ خدمات واقعی از OpenStreetMap در سراسر عراق. این داده‌ها روی زمین تأیید نشده‌اند و موکب‌های فصلی را شامل نمی‌شوند.", " نقطة خدمة حقيقية من OpenStreetMap في كل العراق. هذه البيانات غير موثَّقة ميدانيًا ولا تشمل المواكب الموسمية.", " real service points from OpenStreetMap across Iraq. Not verified on the ground and without seasonal mawkibs."))

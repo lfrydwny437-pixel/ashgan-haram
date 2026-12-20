@@ -5,20 +5,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
-/** Local walking data: track (JSON lines in private storage), home point, today's steps, drafts. Never leaves the phone. */
+/** Local walking data: track (JSON lines in private storage), today's steps, drafts. Never leaves the phone. */
 class WalkStore(context: Context) {
     private val c = context.applicationContext
     private val prefs = c.getSharedPreferences("ashgan_walk", Context.MODE_PRIVATE)
     private val trackFile = File(c.filesDir, "track.jsonl")
 
-    data class Home(val lat: Double, val lon: Double, val label: String)
-    private val _home = MutableStateFlow(loadHome())
-    val home: StateFlow<Home?> = _home
-    private fun loadHome(): Home? = if (!prefs.contains("home_lat")) null else Home(prefs.getFloat("home_lat", 0f).toDouble(), prefs.getFloat("home_lon", 0f).toDouble(), prefs.getString("home_label", "") ?: "")
-    fun setHome(h: Home?) {
-        _home.value = h
-        if (h == null) prefs.edit().remove("home_lat").remove("home_lon").remove("home_label").apply()
-        else prefs.edit().putFloat("home_lat", h.lat.toFloat()).putFloat("home_lon", h.lon.toFloat()).putString("home_label", h.label.take(60)).apply()
+    init {
+        // v1.13: the «back to my tent / mawkib» card was removed (owner request); drop its saved point once.
+        if (prefs.contains("home_lat")) prefs.edit().remove("home_lat").remove("home_lon").remove("home_label").apply()
     }
 
     private val _points = MutableStateFlow(readTrack())

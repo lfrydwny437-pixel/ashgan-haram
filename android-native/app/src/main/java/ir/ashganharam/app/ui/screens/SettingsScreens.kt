@@ -323,7 +323,7 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
             }
 
             SettingsGroup(tr("کاروان و اشتراک", "القافلة والمشاركة", "Caravan & sharing"), 7) {
-                SettingsRow(tr("مسیر و پیدا کردن هم", "الطريق والعثور على بعضنا", "Walking & finding each other"), tr("عمود من، گام‌شمار، برگشت به خیمه، رادار، حضور و غیاب", "عمودي، الخطى، العودة، الرادار، التفقّد", "My pole, steps, way back, radar, roll call"), R.drawable.ic3d_footprints) { nav.go(Route.Walk) }
+                SettingsRow(tr("مسیر و پیدا کردن هم", "الطريق والعثور على بعضنا", "Walking & finding each other"), tr("عمود من، گام‌شمار، رادار، حضور و غیاب", "عمودي، الخطى، الرادار، التفقّد", "My pole, steps, radar, roll call"), R.drawable.ic3d_footprints) { nav.go(Route.Walk) }
                 Divider()
                 SettingsRow(tr("سلامت، انرژی و سفر", "الصحة والطاقة والسفر", "Health, energy & travel"), tr("آب، کمک‌های اولیه، دارو، مدارک، خرج، تسبیح", "ماء، إسعافات، دواء، وثائق، مصاريف، مسبحة", "Water, first aid, meds, documents, expenses, tasbih"), R.drawable.ic3d_medical_symbol) { nav.go(Route.Health) }
                 Divider()

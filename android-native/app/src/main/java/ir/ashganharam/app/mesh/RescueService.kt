@@ -59,6 +59,19 @@ class RescueService(private val context: Context, private val mesh: MeshManager)
         mesh.publish(MeshManager.LOST_CHILD_CANCEL, p, LostChild.TTL_MS, 8, refId = alertId, extra = p.toString())
     }
 
+    /** N5: border queue report (signed, 1 h, P3). Confirmed or denied with [vote] like a route hazard. */
+    suspend fun reportBorderQueue(border: String, side: String, waitMin: Int, note: String, photoB64: String?) {
+        val p = JSONObject().put("b", border).put("sd", side).put("w", waitMin.coerceIn(0, 24 * 60)).put("note", note.take(200))
+        photoB64?.takeIf { it.length <= 12_000 }?.let { p.put("ph", it) }
+        mesh.publish(MeshManager.BORDER_Q, mesh.identityPayload(p), ir.ashganharam.app.core.pilgrim.BorderQueue.TTL_MS, 6, body = note.take(200), extra = p.toString())
+    }
+
+    /** N6: «return companion» offer (signed, 6 h); contact only by private message. */
+    suspend fun offerRide(from: String, to: String, vehicle: String, seats: Int, fare: Int, departAt: Long, note: String) {
+        val p = JSONObject().put("fr", from.trim().take(60)).put("to", to.trim().take(60)).put("vh", vehicle).put("st", seats).put("fa", fare).put("dep", departAt).put("note", note.take(200))
+        mesh.publish(MeshManager.RIDE, mesh.identityPayload(p), ir.ashganharam.app.core.pilgrim.RideBoard.TTL_MS, 6, body = (from + " → " + to).take(130), extra = p.toString())
+    }
+
     companion object {
         fun hazardLabel(t: String) = when (t) {
             "closed" -> tr("مسیر بسته", "طريق مغلق", "Road closed")
