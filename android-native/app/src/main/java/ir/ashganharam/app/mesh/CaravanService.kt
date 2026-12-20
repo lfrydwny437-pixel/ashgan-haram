@@ -82,6 +82,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         while (true) {
             delay(30_000)
             runCatching { autoTick() }.onFailure { android.util.Log.w("AshganCaravan", "auto location", it) }
+            runCatching { reannouncePins() }
         }
     }
 
@@ -487,6 +488,30 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         return runCatching { sendEncrypted(c, JSONObject().put("y", "stlr").put("k", memberKey).put("n", profile.name), TTL_MS); true }.getOrDefault(false)
     }
 
+    // ---- §2.24 shared caravan pins (persisted on every member's phone; the author re-sends every 12 h)
+    fun pins(gid: String) = ir.ashganharam.app.core.caravan.CaravanPins.visible(ir.ashganharam.app.core.caravan.CaravanPins.listFrom(xprefs.getString("pins_$gid", null)))
+    private fun savePin(gid: String, p: ir.ashganharam.app.core.caravan.CaravanPins.Pin, c: CaravanEntity) {
+        val l = ir.ashganharam.app.core.caravan.CaravanPins.listFrom(xprefs.getString("pins_$gid", null))
+        val m = ir.ashganharam.app.core.caravan.CaravanPins.merge(l, p) { canManage(c, it) }
+        if (m != l) { xprefs.edit().putString("pins_$gid", ir.ashganharam.app.core.caravan.CaravanPins.listToJson(m)).apply(); _extrasVersion.value++ }
+    }
+    suspend fun sharePin(gid: String, type: String, label: String, lat: Double, lon: Double, id: String? = null, delete: Boolean = false): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        val p = ir.ashganharam.app.core.caravan.CaravanPins.Pin(id ?: java.util.UUID.randomUUID().toString().take(16), type, label.take(60), lat, lon, System.currentTimeMillis(), me, delete)
+        savePin(gid, p, c)
+        return runCatching { sendEncrypted(c, JSONObject().put("y", "pin").put("d", ir.ashganharam.app.core.caravan.CaravanPins.toJson(p)).put("n", profile.name), TTL_MS); true }.getOrDefault(false)
+    }
+    private suspend fun reannouncePins() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("pins_re", 0) < 12L * 60 * 60 * 1000) return
+        prefs.edit().putLong("pins_re", now).apply()
+        dao.caravansNow().filter { it.status == "active" }.forEach { c ->
+            pins(c.groupId).filter { it.by == me }.forEach { p ->
+                runCatching { sendEncrypted(c, JSONObject().put("y", "pin").put("d", ir.ashganharam.app.core.caravan.CaravanPins.toJson(p)).put("n", profile.name), TTL_MS) }
+            }
+        }
+    }
+
     data class StolenReport(val memberKey: String, val by: String, val atMs: Long)
     fun stolenReports(gid: String): List<StolenReport> = runCatching {
         val a = org.json.JSONArray(xprefs.getString("stl_$gid", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { StolenReport(it.getString("k"), it.optString("b"), it.optLong("at")) }
@@ -709,7 +734,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
             "wc", "wcr" -> { extra.put("wc", plain.optString("wc").take(32)); if (y == "wcr") extra.put("ok", plain.optBoolean("ok")); if (plain.has("only")) extra.put("re", true) }
             "a" -> extra.put("ids", plain.optJSONArray("ids") ?: JSONArray())
             "fm" -> { val f = plain.optString("f").take(32); val fc = plain.optString("fc"); if (f.isBlank() || fc.length !in 16..4000) return false; extra.put("f", f).put("fc", fc).put("fe", ep) }
-            "ro", "sch", "pl", "pv", "st" -> plain.optJSONObject("d")?.takeIf { it.toString().length <= 4000 }?.let { extra.put("d", it) } ?: return false
+            "ro", "sch", "pl", "pv", "st", "pin" -> plain.optJSONObject("d")?.takeIf { it.toString().length <= 4000 }?.let { extra.put("d", it) } ?: return false
             "r" -> if (e.senderKeyId == c.leaderKeyId) {
                 val ma = plain.optJSONArray("m") ?: JSONArray()
                 learnRoster(ma, e.createdAtMs)
@@ -739,6 +764,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val manager = canManage(c, e.senderKeyId) && e.senderKeyId != me
         val who = plain.optString("n").take(40).ifBlank { e.senderLabel }
         val d = plain.optJSONObject("d")
+        if (y == "pin" && d != null) ir.ashganharam.app.core.caravan.CaravanPins.fromJson(d, e.senderKeyId)?.let { savePin(gid, it, c) }
         if (y == "stl" && e.senderKeyId == c.leaderKeyId && e.senderKeyId != me) {
             val k = plain.optString("k")
             ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who,

@@ -363,6 +363,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
         "sos" -> tr("درخواست کمک از شبکهٔ آفلاین", "طلب مساعدة من الشبكة دون إنترنت", "Help request from the offline network")
         "caravan" -> tr("آخرین موقعیتی که این همسفر در کاروان فرستاده", "آخر موقع أرسله هذا الرفيق في القافلة", "Last position this member shared in the caravan")
         "hazard" -> tr("گزارش امضاشدهٔ یک زائر روی شبکه؛ تأییدنشده", "بلاغ موقّع من زائر على الشبكة؛ غير موثَّق", "A pilgrim's signed report on the network; unverified")
+        "cpin" -> tr("نقطهٔ مشترک کاروان (رمزنگاری‌شده، فقط اعضا می‌بینند)", "نقطة مشتركة للقافلة (مشفّرة، للأعضاء فقط)", "Shared caravan pin (encrypted, members only)")
         "access", "women" -> tr("گزارش زائرها روی شبکه یا خبر منبع‌دار (جای عمود تخمینی)؛ تأییدنشده", "بلاغ زوار أو خبر موثّق المصدر (موقع العمود تقديري)؛ غير موثَّق", "Pilgrims' report or a sourced news item (pole position estimated); unverified")
         "pin" -> tr("نقطه‌ای که روی نقشه انتخاب کردید", "نقطة اخترتها على الخريطة", "A point you picked on the map")
         else -> tr("دادهٔ OpenStreetMap — روی زمین تأیید نشده", "بيانات OpenStreetMap — غير موثَّقة ميدانيًا", "OpenStreetMap data — not verified on the ground")
@@ -443,6 +444,8 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                 s.addSource(GeoJsonSource("crowd-src"))
                 s.addSource(GeoJsonSource("hazard-src"))
                 s.addImage("hazard-icon", bitmapFromRes(context, R.drawable.ic3d_warning, 84, 0xFFE08A3C.toInt()))
+                s.addSource(GeoJsonSource("cpin-src"))
+                s.addImage("cpin-icon", bitmapFromRes(context, R.drawable.ic3d_pushpin, 84, 0xFFE5B65D.toInt()))
                 s.addSource(GeoJsonSource("access-src"))
                 s.addImage("access-icon", bitmapFromRes(context, R.drawable.ic3d_manual_wheelchair, 84, 0xFF5B8DEF.toInt()))
                 s.addSource(GeoJsonSource("women-src"))
@@ -499,6 +502,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     PropertyFactory.circleColor(Expression.match(Expression.get("lv"), Expression.color(0xFF4F9B70.toInt()),
                         Expression.stop(1, Expression.color(0xFFE5B65D.toInt())), Expression.stop(2, Expression.color(0xFFE08A3C.toInt())), Expression.stop(3, Expression.color(0xFFD94848.toInt())))),
                     PropertyFactory.circleOpacity(0.38f), PropertyFactory.circleBlur(0.6f)))
+                s.addLayer(pinLayer("cpin-layer", "cpin-src", "cpin-icon", "#E5B65D", 0f))
                 s.addLayer(pinLayer("access-layer", "access-src", "access-icon", "#9DBBF5", 10f))
                 s.addLayer(pinLayer("women-layer", "women-src", "women-icon", "#F0A8D2", 10f))
                 s.addLayer(pinLayer("hazard-layer", "hazard-src", "hazard-icon", "#E08A3C", 0f))
@@ -515,7 +519,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     (cluster.geometry() as? Point)?.let { c -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.latitude(), c.longitude()), m.cameraPosition.zoom + 2.2), 600) }
                     return@addOnMapClickListener true
                 }
-                val f = m.queryRenderedFeatures(box, "sos-layer", "hazard-layer", "access-layer", "women-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
+                val f = m.queryRenderedFeatures(box, "sos-layer", "hazard-layer", "cpin-layer", "access-layer", "women-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
                 if (f == null) { selection = null; return@addOnMapClickListener false }
                 val pt = f.geometry() as? Point ?: return@addOnMapClickListener false
                 val kind = f.getStringProperty("kind") ?: ""
@@ -588,6 +592,9 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
             Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).apply { addNumberProperty("lv", c.level) } }))
         val live = hazardRows.filter { h -> h.lat != null && h.lon != null && ir.ashganharam.app.core.rescue.Hazard.state(h.senderKeyId, hazardVotes.filter { it.refId == h.messageId }.mapNotNull { v ->
             runCatching { org.json.JSONObject(v.extra ?: "{}") }.getOrNull()?.let { ir.ashganharam.app.core.rescue.Hazard.Vote(v.senderKeyId, it.optBoolean("up"), v.createdAtMs) } }).first != ir.ashganharam.app.core.rescue.Hazard.State.FADED }
+        app.routing.avoid = if (!app.settings.isOn(Keys.ROUTE_AVOID, true)) emptyList() else
+            live.map { h -> ir.ashganharam.app.core.routing.Avoid.fromHazard(runCatching { org.json.JSONObject(h.extra ?: "{}").optString("ty") }.getOrDefault(""), h.lat!!, h.lon!!) } +
+            cells.mapNotNull { c -> ir.ashganharam.app.core.routing.Avoid.fromCrowd(c.level, c.lat, c.lon) }
         (s.getSource("hazard-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(live.map { h ->
             Feature.fromGeometry(Point.fromLngLat(h.lon!!, h.lat!!)).apply {
                 val ty = runCatching { org.json.JSONObject(h.extra ?: "{}").optString("ty") }.getOrDefault("")
@@ -626,6 +633,14 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
             }
             kotlinx.coroutines.delay(30_000)
         }
+    }
+    val cver by app.caravan.extrasVersion.collectAsState()
+    val caravansNow by app.caravan.caravans.collectAsState(initial = emptyList())
+    LaunchedEffect(style, cver, caravansNow) {
+        val s = style ?: return@LaunchedEffect
+        val feats = caravansNow.filter { it.status == "active" }.flatMap { c -> app.caravan.pins(c.groupId).map { p ->
+            Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply { addStringProperty("id", "cp-" + p.id); addStringProperty("name", pinLabel(p.type) + (if (p.label.isNotBlank()) " — " + p.label else "") + " • " + c.name); addStringProperty("kind", "cpin") } } }
+        (s.getSource("cpin-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(feats))
     }
     LaunchedEffect(style, pickList, memberPins) {
         val s = style ?: return@LaunchedEffect
@@ -832,6 +847,8 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                                 " • الوقت مقدَّر بسرعة ٤٫٥ كم/س؛ يطول في الزحام. المسار من بيانات OSM وغير موثَّق ميدانيًا.",
                                 " • Time assumes 4.5 km/h; crowds make it longer. The path comes from OSM data and is not verified on the ground."),
                             color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        if (r.avoidZones > 0) ir.ashganharam.app.ui.components.IconText(R.drawable.ic3d_warning, tr("مسیر تا جای ممکن از ", "يتجنب المسار قدر الإمكان ", "The route avoids where it can ") + Geo.faDigits("${r.avoidZones}") + tr(" محدودهٔ خطر یا ازدحامِ گزارش‌شده دوری می‌کند.", " منطقة خطر أو ازدحام مبلَّغ عنها.", " reported hazard or crowd zones."),
+                            color = Ash.GoldLight, style = MaterialTheme.typography.labelSmall, iconSize = 16.dp)
                         AnimatedVisibility(stepsOpen) {
                             androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(top = 8.dp).fillMaxWidth().height(170.dp)) {
                                 items(r.steps.size) { i ->
@@ -892,6 +909,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                         if (sel.kind == "mawkib") GoldButton(tr("جزئیات موکب", "تفاصيل الموكب", "Mawkib details"), { nav.go(Route.MawkibDetail(sel.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind == "hazard") GoldButton(tr("تأیید یا تکذیب", "تأكيد أو نفي", "Confirm or deny"), { nav.go(Route.Hazards) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind == "sos") GoldButton(tr("جزئیات درخواست", "تفاصيل الطلب", "Request details"), { nav.go(Route.Emergency) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        GoldButton(tr("پیکان روی دوربین", "سهم على الكاميرا", "Camera arrow"), { nav.go(Route.ArrowR(sel.lat, sel.lon, sel.name)) }, color = Ash.Elevated, textColor = Ash.Cream, icon = R.drawable.ic3d_camera)
                         if (sel.kind == "access") GoldButton(tr("جزئیات و تأیید", "التفاصيل والتأكيد", "Details & confirm"), { nav.go(Route.AccessR) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind == "women") GoldButton(tr("سلامت بانوان", "صحة المرأة", "Women's health"), { nav.go(Route.WomenHealth) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind != "sos" && sel.kind != "caravan" && sel.kind != "hazard") GoldButton(if (isSaved) tr("حذف از ذخیره‌ها", "إزالة من المحفوظات", "Remove from saved") else tr("ذخیره", "حفظ", "Save"), {

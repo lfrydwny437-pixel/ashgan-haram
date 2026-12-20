@@ -442,6 +442,8 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                             Text(tr("تعیین‌شده توسط ", "حدّده ", "Set by ") + mp.setBy + " • " + timeFa(mp.atMs) +
                                 (dist?.let { " • " + ir.ashganharam.app.core.Geo.faDigits(if (it < 1000) "${it.toInt()}" else String.format(java.util.Locale.US, "%.1f", it / 1000)) + (if (it < 1000) tr(" متر", " م", " m") else tr(" کیلومتر", " كم", " km")) } ?: ""),
                                 color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            GoldButton(tr("پیکان روی دوربین تا محل قرار", "سهم على الكاميرا إلى مكان اللقاء", "Camera arrow to the meeting point"), { nav.go(ir.ashganharam.app.ui.Route.ArrowR(mp.lat, mp.lon, mp.label.ifBlank { tr("محل قرار کاروان", "مكان لقاء القافلة", "Caravan meeting point") })) },
+                                Modifier.fillMaxWidth().padding(top = 6.dp), color = Ash.Elevated, textColor = Ash.GoldLight, icon = R.drawable.ic3d_camera)
                             Spacer(Modifier.height(6.dp))
                             GoldButton(tr("مسیر پیاده تا محل قرار", "مسار المشي إلى مكان اللقاء", "Walking route to the meeting point"),
                                 { nav.go(ir.ashganharam.app.ui.Route.MapR(lat = mp.lat, lon = mp.lon, routeTo = true, label = mp.label.ifBlank { tr("محل قرار", "مكان اللقاء", "Meeting point") })) }, Modifier.fillMaxWidth())

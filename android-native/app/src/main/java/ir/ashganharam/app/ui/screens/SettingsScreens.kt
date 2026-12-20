@@ -315,6 +315,7 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                     if (pack.first) tr("نصب‌شده • آفلاین", "مثبّتة • دون إنترنت", "Installed • offline") else tr("هنوز آماده نشده", "لم تُجهَّز بعد", "Not prepared yet"),
                     R.drawable.ic3d_world_map, if (pack.first) Geo.faDigits("${pack.second / (1024 * 1024)}") + " MB" else "—")
                 Divider()
+                FlagSwitch(app, Keys.ROUTE_AVOID, true, tr("مسیریابی با پرهیز از خطر و ازدحام", "مسارات تتجنب المخاطر والازدحام", "Routes avoid hazards & crowds"), tr("از گزارش‌های خطر مسیر و نقشهٔ ازدحام روی شبکه", "من بلاغات المخاطر وخريطة الازدحام على الشبكة", "Uses route-hazard reports and the crowd map from the network"), R.drawable.ic3d_warning)
                 FlagSwitch(app, Keys.LAYER_CORRIDORS, true, tr("لایهٔ مسیرهای اربعین و عمودها", "طبقة طرق الأربعين والأعمدة", "Arbaeen routes & poles layer"), null, R.drawable.ic3d_compass)
                 Divider()
                 FlagSwitch(app, Keys.LAYER_SERVICES, true, tr("نقاط خدمات (OSM)", "نقاط الخدمات (OSM)", "Service points (OSM)"), null, R.drawable.ic3d_open_hands)

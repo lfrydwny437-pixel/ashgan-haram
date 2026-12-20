@@ -58,6 +58,17 @@ class RoutingTest {
         assertEquals(4, r2.nodes.size)
     }
 
+    /** §2.17: a hazard zone around node 1 makes A* walk round it; penalties below 1 are clamped (admissible). */
+    @Test fun avoidZoneDetours() {
+        val g = grid()
+        assertEquals(listOf(0, 1, 2), g.route(0, 2)!!.nodes.toList())
+        val zone = ir.ashganharam.app.core.routing.Avoid.fromHazard("closed", g.lat(1), g.lon(1))
+        val r = g.route(0, 2, penalty = { la, lo -> ir.ashganharam.app.core.routing.Avoid.factor(listOf(zone), la, lo) })!!
+        assertTrue(1 !in r.nodes.toList()); assertEquals(0, r.nodes.first()); assertEquals(2, r.nodes.last())
+        assertTrue(r.lengthM in 560.0..640.0)         // real metres, not the penalised cost
+        assertEquals(listOf(0, 1, 2), g.route(0, 2, penalty = { _, _ -> 0.1 })!!.nodes.toList())
+    }
+
     @Test fun binaryRoundTrip() {
         val g = grid(); val a = gridArrays()
         val out = ByteArrayOutputStream()

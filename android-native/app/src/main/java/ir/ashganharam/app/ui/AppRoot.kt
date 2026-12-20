@@ -144,6 +144,9 @@ sealed interface Route {
     data object CoolWalkR : Route
     data object AccessR : Route
     data object PhoneIds : Route
+    // v1.16 roadmap §2.17–2.24
+    data class CityR(val city: String) : Route
+    data class ArrowR(val lat: Double, val lon: Double, val label: String) : Route
 }
 
 /** v1.13 (owner): the third tab is «همراهان» (companions); «خدمات» moved into the Home grid. */
@@ -335,6 +338,8 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.CoolWalkR -> CoolWalkScreen(app, back)
         Route.AccessR -> AccessScreen(app, nav, back)
         Route.PhoneIds -> PhoneIdsScreen(app, back)
+        is Route.CityR -> CityCardScreen(app, route.city, nav, back)
+        is Route.ArrowR -> CameraArrowScreen(route.lat, route.lon, route.label, back)
         Route.BorderTrip -> BorderTripScreen(app, back)
         Route.IranServicesR -> IranServicesScreen(app, nav, back)
         Route.PassportLost -> PassportLostScreen(app, nav, back)

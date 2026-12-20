@@ -54,7 +54,9 @@ object WalkWatch {
             var n = 0
             while (isActive) {
                 // N3 (v1.13): with the border watch on and no fresh fix from the track, take one location every 5 minutes.
-                if (n++ % 5 == 0 && app.settings.isOn(Keys.BORDER_WATCH, false) && (ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.let { System.currentTimeMillis() - it.time > 5 * 60_000 } != false))
+                // §2.21: the city card needs a fix now and then too (every 15 minutes; the track gives fresher ones when it is on).
+                val k = n++
+                if (((k % 5 == 0 && app.settings.isOn(Keys.BORDER_WATCH, false)) || (k % 15 == 0 && app.settings.isOn(Keys.CITY_CARD, true))) && (ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.let { System.currentTimeMillis() - it.time > 5 * 60_000 } != false))
                     runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { ir.ashganharam.app.core.LocationHelper.current(app, 20_000) } }
                 runCatching { tick(app) }; runCatching { HealthWatch.tick(app) }; delay(60_000)
             }
@@ -129,6 +131,16 @@ object WalkWatch {
         // §2 feature 2: anonymous crowd report every 5 minutes (opt-in)
         if (app.settings.isOn(Keys.CROWD_SHARE, false) && app.mesh.state.value.working && now - lastCrowd > 5 * 60_000) {
             ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 10 * 60_000 }?.let { l -> lastCrowd = now; runCatching { app.rescue.shareCrowd(l.latitude, l.longitude) } }
+        }
+        // §2.21: city card when entering Karbala, Najaf, Kufa, Kadhimiya or Samarra
+        if (app.settings.isOn(Keys.CITY_CARD, true)) ir.ashganharam.app.core.LocationHelper.lastKnown(app)?.takeIf { now - it.time < 10 * 60_000 }?.let { l ->
+            val p = app.getSharedPreferences("ashgan_walk", android.content.Context.MODE_PRIVATE)
+            val city = ir.ashganharam.app.core.city.CityCards.cityAt(l.latitude, l.longitude)?.id
+            if (ir.ashganharam.app.core.city.CityCards.shouldShow(city, p.getString("city_last", null), p.getLong("city_t_$city", 0), now)) {
+                p.edit().putString("city_last", city).putLong("city_t_$city", now).apply()
+                HealthWatch.notify(app, 6600, tr("به ", "أهلًا بك في ", "Welcome to ") + ir.ashganharam.app.core.city.CityCards.name(city!!) + tr(" خوش آمدید", "", ""),
+                    tr("کارت شهر: حرم‌ها، نقاط مهم و نکته‌ها — بزنید", "بطاقة المدينة: الأضرحة والنقاط المهمة — اضغط", "City card: shrines, key places and tips — tap"), "city:$city")
+            } else if (city == null && p.getString("city_last", null) != null) p.edit().putString("city_last", null).apply()
         }
         // §2 feature 7: fatigue
         if (app.settings.isOn(Keys.FATIGUE_ALERT, false)) {

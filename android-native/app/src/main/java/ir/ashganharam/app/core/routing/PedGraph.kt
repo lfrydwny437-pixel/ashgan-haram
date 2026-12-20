@@ -113,7 +113,7 @@ class PedGraph(
 
     /** A* over the graph. Cost = length × class factor (≥ 1), so the straight-line heuristic stays admissible. */
     @Synchronized
-    fun route(from: Int, to: Int, maxExpanded: Int = 3_000_000): Route? {
+    fun route(from: Int, to: Int, maxExpanded: Int = 3_000_000, penalty: ((Double, Double) -> Double)? = null): Route? {
         if (from < 0 || to < 0) return null
         if (from == to) return Route(intArrayOf(from), IntArray(1), 0.0)
         val n = nodeCount
@@ -141,7 +141,8 @@ class PedGraph(
                 val v = target(e)
                 if (closed[v] == gen) continue
                 val p = packedB.get(e)
-                val ng = gu + ((p and 0xFFFFFF) / 10.0 * CLASS_FACTOR[(p ushr 24) and 7]).toFloat()
+                val pen = if (penalty == null) 1.0 else penalty(lat(v), lon(v)).coerceAtLeast(1.0)   // ≥ 1 keeps A* admissible
+                val ng = gu + ((p and 0xFFFFFF) / 10.0 * CLASS_FACTOR[(p ushr 24) and 7] * pen).toFloat()
                 if (stamp[v] != gen || ng < g[v]) {
                     stamp[v] = gen; g[v] = ng; prev[v] = u; prevEdge[v] = e
                     heap.push(v, ng + distanceM(lat(v), lon(v), tLat, tLon))

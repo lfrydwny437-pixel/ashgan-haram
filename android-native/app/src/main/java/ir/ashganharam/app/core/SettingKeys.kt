@@ -12,6 +12,8 @@ object Keys {
     const val SOS_LOCATION = "privacy_sos_location"   // default true (pre-ticks "send my GPS" on the SOS form)
     const val BG_SERVICE = "bg_service"               // default true since v1.14 (owner: runs without user steps; user can turn it off)
     const val LAYER_CORRIDORS = "layer_corridors"     // default true
+    const val CITY_CARD = "city_card"                 // default true (v1.16, roadmap §2.21)
+    const val ROUTE_AVOID = "route_avoid"             // default true (v1.16, roadmap §2.17)
     const val LAYER_SERVICES = "layer_services"       // default true
     const val LAYER_MAWKIBS = "layer_mawkibs"         // default true
     const val THEME_AMOLED = "theme_amoled"           // default false

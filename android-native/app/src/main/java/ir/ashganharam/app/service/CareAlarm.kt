@@ -69,7 +69,7 @@ object CareAlarm {
         val p = fired(c)
         val done = (p.getStringSet("fired", emptySet()) ?: emptySet()).toMutableSet()
         events(app, now).filter { it.key !in done && it.atMs in (now - 30 * 60_000L)..(now + 60_000L) }.forEach { e ->
-            HealthWatch.notify(c, 6300 + (e.key.hashCode() and 0xff), e.title, e.text, e.route); done += e.key
+            HealthWatch.notify(c, 6500 + (e.key.hashCode() and 0xff), e.title, e.text, e.route); done += e.key
         }
         // forget keys older than two days so the set stays small
         val keep = done.filter { k -> k.substringAfterLast(':').toLongOrNull()?.let { it > now - 2 * 86_400_000L || it < 100_000L } ?: true }.takeLast(200).toSet()

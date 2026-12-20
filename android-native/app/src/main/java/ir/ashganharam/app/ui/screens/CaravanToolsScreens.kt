@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,7 +102,7 @@ fun CaravanToolsScreen(app: AshganApplication, groupId: String, nav: Navigator, 
         val manager = remember(ver, c) { app.caravan.canManage(c) }
         val tabs = buildList {
             add(tr("وضعیت", "الحالة", "Status")); add(tr("برنامه", "البرنامج", "Plan")); add(tr("نظرسنجی", "استطلاع", "Polls"))
-            add(tr("نقش‌ها", "الأدوار", "Roles")); add(tr("خانواده", "العائلة", "Family")); if (manager) add(tr("گزارش روز", "تقرير اليوم", "Day report"))
+            add(tr("نقش‌ها", "الأدوار", "Roles")); add(tr("خانواده", "العائلة", "Family")); add(tr("نقطه‌ها", "النقاط", "Pins")); if (manager) add(tr("گزارش روز", "تقرير اليوم", "Day report"))
         }
         if (tab >= tabs.size) tab = 0
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -115,6 +116,7 @@ fun CaravanToolsScreen(app: AshganApplication, groupId: String, nav: Navigator, 
                     2 -> PollsTab(app, c, rows, me, manager)
                     3 -> RolesTab(app, c, roles, me)
                     4 -> FamilyTab(app, c, rows, nav)
+                    5 -> PinsTab(app, c, nav, ver)
                     else -> DayReportTab(app, c, rows, nav)
                 }
             }
@@ -413,4 +415,65 @@ private fun FamilyTab(app: AshganApplication, c: ir.ashganharam.app.mesh.Caravan
         }
     }
     msg?.let { InfoBanner(it) }
+}
+
+
+fun pinLabel(t: String) = when (t) {
+    "tent" -> tr("خیمه / محل استراحت", "الخيمة / مكان الراحة", "Tent / rest place")
+    "water" -> tr("آب", "ماء", "Water")
+    "toilet" -> tr("سرویس بهداشتی", "حمّام", "Toilet")
+    "food" -> tr("غذا", "طعام", "Food")
+    "meet" -> tr("محل جمع شدن", "مكان التجمّع", "Gathering point")
+    else -> tr("نقطه", "نقطة", "Point")
+}
+fun pinIcon(t: String) = when (t) {
+    "tent" -> R.drawable.ic3d_tent; "water" -> R.drawable.ic3d_potable_water; "toilet" -> R.drawable.ic3d_restroom
+    "food" -> R.drawable.ic3d_pot_of_food; "meet" -> R.drawable.ic3d_busts_in_silhouette; else -> R.drawable.ic3d_pushpin
+}
+
+/** §2.24 Shared caravan pins: every member can add; the author edits; author or manager deletes. Shown on every member's map. */
+@Composable
+private fun PinsTab(app: AshganApplication, c: ir.ashganharam.app.mesh.CaravanEntity, nav: Navigator, ver: Int) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pins = remember(ver, c.groupId) { app.caravan.pins(c.groupId).sortedByDescending { it.atMs } }
+    val me = MeshIdentity.senderKeyId
+    val manager = remember(ver, c) { app.caravan.canManage(c) }
+    var type by remember { mutableStateOf("tent") }
+    var label by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf<String?>(null) }
+    InfoBanner(tr("خیمه، آب، سرویس و… را یک بار ثبت کنید تا روی نقشهٔ همهٔ اعضا (رمزنگاری‌شده) نمایش داده شود.", "سجّل الخيمة والماء والحمّام… مرة لتظهر على خريطة كل الأعضاء (مشفّرة).", "Mark the tent, water, toilet… once and it shows on every member's map (encrypted)."))
+    AshCard {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ir.ashganharam.app.core.caravan.CaravanPins.TYPES.forEach { t ->
+                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (type == t) Ash.Gold else Ash.Surface).pressable({ type = t }, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    IconText(pinIcon(t), pinLabel(t), color = if (type == t) Color(0xFF1A1206) else Ash.Cream, style = MaterialTheme.typography.labelMedium, iconSize = 18.dp)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        AshField(label, { label = it.take(60) }, tr("توضیح (مثلاً: خیمهٔ سبز پشت موکب)", "وصف (مثلًا: الخيمة الخضراء خلف الموكب)", "Note (e.g. green tent behind the mawkib)"), singleLine = true)
+        GoldButton(tr("ثبت در همین‌جا که هستم", "سجّل حيث أنا", "Mark where I am"), {
+            scope.launch {
+                val l = ir.ashganharam.app.core.LocationHelper.current(context, 12_000)
+                msg = if (l == null) tr("موقعیت GPS پیدا نشد.", "لم يُحدَّد الموقع.", "No GPS fix.")
+                else if (l.latitude !in 29.0..37.5 || l.longitude !in 38.5..49.6) tr("فقط داخل عراق.", "داخل العراق فقط.", "Only inside Iraq.")
+                else if (app.caravan.sharePin(c.groupId, type, label, l.latitude, l.longitude)) { label = ""; tr("ثبت و برای اعضا فرستاده شد ✓", "سُجّل وأُرسل للأعضاء ✓", "Saved and sent to members ✓") }
+                else tr("کلید کاروان هنوز نرسیده است.", "لم يصل مفتاح القافلة بعد.", "The caravan key has not arrived yet.")
+            }
+        }, Modifier.fillMaxWidth().padding(top = 8.dp), icon = R.drawable.ic3d_round_pushpin)
+        msg?.let { Text(it, color = Ash.Muted, style = MaterialTheme.typography.labelSmall) }
+    }
+    if (pins.isEmpty()) Text(tr("هنوز نقطه‌ای ثبت نشده.", "لا نقاط بعد.", "No pins yet."), color = Ash.Muted)
+    pins.forEach { p ->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ash.Surface).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon3D(pinIcon(p.type), 34.dp); Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(pinLabel(p.type) + (if (p.label.isNotBlank()) " — " + p.label else ""), color = Ash.Cream)
+                Text((if (p.by == me) tr("ثبت من", "سجّلتُه", "mine") else MeshIdentity.fingerprintOf(p.by).take(4)) + " • " + agoLabel(p.atMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+            }
+            Icon3D(R.drawable.ic3d_compass, 30.dp, Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = p.lat, lon = p.lon, routeTo = true, label = pinLabel(p.type))) }, RoundedCornerShape(8.dp)).padding(4.dp))
+            if (p.by == me || manager) Text("×", color = Ash.Muted, fontSize = 20.sp, modifier = Modifier.clip(RoundedCornerShape(50)).pressable({ scope.launch { app.caravan.sharePin(c.groupId, p.type, p.label, p.lat, p.lon, id = p.id, delete = true) } }, RoundedCornerShape(50)).padding(horizontal = 10.dp))
+        }
+    }
 }
