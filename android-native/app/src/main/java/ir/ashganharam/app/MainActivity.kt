@@ -17,6 +17,7 @@ import ir.ashganharam.app.ui.theme.AshganTheme
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val app = application as AshganApplication
+        app.initIfNeeded()
         LanguageManager.apply(app.settings)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

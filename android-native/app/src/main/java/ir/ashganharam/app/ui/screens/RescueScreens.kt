@@ -50,7 +50,7 @@ fun RescueScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val medic by app.settings.flag(Keys.MEDIC_ROLE, false).collectAsState()
     val crowd by app.settings.flag(Keys.CROWD_SHARE, false).collectAsState()
     val fatigue by app.settings.flag(Keys.FATIGUE_ALERT, false).collectAsState()
-    fun svc() { if (!app.settings.isOn(Keys.BG_SERVICE, false)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }; ir.ashganharam.app.service.WalkWatch.sync(context) }
+    fun svc() { if (!app.settings.isOn(Keys.BG_SERVICE, true)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }; ir.ashganharam.app.service.WalkWatch.sync(context) }
     ScreenScaffold(tr("ایمنی و امداد", "السلامة والإغاثة", "Safety & rescue"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsGroup(tr("روی شبکه", "على الشبكة", "On the network"), 0) {

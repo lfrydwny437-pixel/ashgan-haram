@@ -19,7 +19,7 @@ enum class AppLang(val tag: String, val rtl: Boolean, val nativeName: String) {
 /** What the user picked in Settings: follow the phone, or one fixed language. */
 enum class LangChoice(val key: String) {
     SYSTEM("system"), FA("fa"), AR("ar"), EN("en");
-    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: SYSTEM }
+    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: FA }
 }
 
 object I18n {

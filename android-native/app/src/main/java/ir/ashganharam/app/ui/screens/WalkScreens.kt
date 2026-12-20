@@ -129,7 +129,7 @@ fun WalkScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val gpx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         if (uri != null) scope.launch(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(Track.gpx(points, "Ashgan Haram").toByteArray()) } } }
     }
-    fun ensureService() { if (!app.settings.isOn(Keys.BG_SERVICE, false)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }; WalkWatch.sync(context) }
+    fun ensureService() { if (!app.settings.isOn(Keys.BG_SERVICE, true)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }; WalkWatch.sync(context) }
 
     ScreenScaffold(tr("مسیر و پیدا کردن هم", "الطريق والعثور على بعضنا", "Walking & finding each other"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

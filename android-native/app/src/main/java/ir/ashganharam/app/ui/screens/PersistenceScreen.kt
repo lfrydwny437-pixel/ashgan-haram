@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -55,9 +55,9 @@ private const val AUTOSTART_OK = "bg_autostart_confirmed"
 private fun readChecklist(app: AshganApplication, c: Context): List<Persistence.Status> {
     val sdk = Build.VERSION.SDK_INT
     val notif = sdk < 33 || ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val exact = sdk < 31 || runCatching { (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms() }.getOrDefault(true)
-    val restricted = sdk >= 28 && runCatching { (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isBackgroundRestricted }.getOrDefault(false)
-    return Persistence.checklist(sdk, Build.MANUFACTURER ?: "", app.settings.isOn(Keys.BG_SERVICE, false), notif,
+    val exact = if (Build.VERSION.SDK_INT >= 31) runCatching { (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms() }.getOrDefault(true) else true
+    val restricted = if (Build.VERSION.SDK_INT >= 28) runCatching { (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isBackgroundRestricted }.getOrDefault(false) else false
+    return Persistence.checklist(sdk, Build.MANUFACTURER ?: "", app.settings.isOn(Keys.BG_SERVICE, true), notif,
         MeshForegroundService.ignoringBatteryOptimizations(c), exact, restricted, app.settings.isOn(AUTOSTART_OK, false))
 }
 

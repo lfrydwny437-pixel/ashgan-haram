@@ -10,7 +10,7 @@ object Keys {
     const val SHARE_NAME = "privacy_share_name"       // default true
     const val SHARE_PHOTO = "privacy_share_photo"     // default true
     const val SOS_LOCATION = "privacy_sos_location"   // default true (pre-ticks "send my GPS" on the SOS form)
-    const val BG_SERVICE = "bg_service"               // default false (user turns it on)
+    const val BG_SERVICE = "bg_service"               // default true since v1.14 (owner: runs without user steps; user can turn it off)
     const val LAYER_CORRIDORS = "layer_corridors"     // default true
     const val LAYER_SERVICES = "layer_services"       // default true
     const val LAYER_MAWKIBS = "layer_mawkibs"         // default true

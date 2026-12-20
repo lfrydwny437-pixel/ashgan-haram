@@ -163,7 +163,7 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
     val scale by app.settings.textScale.collectAsState()
     val reduce by app.settings.reduceMotion.collectAsState()
     val p by app.profile.profile.collectAsState()
-    val bg by app.settings.flag(Keys.BG_SERVICE, false).collectAsState()
+    val bg by app.settings.flag(Keys.BG_SERVICE, true).collectAsState()
     val blocked by app.settings.blocked.collectAsState()
     var langOpen by remember { mutableStateOf(false) }
     var batteryOk by remember { mutableStateOf(MeshForegroundService.ignoringBatteryOptimizations(context)) }
@@ -242,8 +242,8 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                     app.settings.setFlag(Keys.BG_SERVICE, on)
                     if (on) {
                         if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        MeshForegroundService.start(context)
-                    } else MeshForegroundService.stop(context)
+                        MeshForegroundService.start(context); ir.ashganharam.app.service.Persist.ensure(context)
+                    } else { ir.ashganharam.app.service.Persist.cancel(context); MeshForegroundService.stop(context) }
                 }
                 Divider()
                 LowPowerRows(app)
@@ -255,7 +255,7 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 SettingsRow(tr("سلامت شبکه", "صحة الشبكة", "Network health"), tr("اتصال‌ها، صف اولویت، پرش‌ها، خادم شبکه", "الاتصالات والطابور والقفزات وخادم الشبكة", "Links, priority queue, hops, network servant"),
                     R.drawable.ic3d_antenna_bars) { nav.go(Route.MeshHealth) }
                 Divider()
-                SettingsRow(tr("ماندگاری در پس‌زمینه (راهنمای گوشی)", "البقاء في الخلفية (دليل الهاتف)", "Background survival (phone guide)"), tr("شیائومی، هواوی، اوپو، ویوو، سامسونگ و...", "شاومي، هواوي، أوبو، فيفو، سامسونج...", "Xiaomi, Huawei, Oppo, Vivo, Samsung…"),
+                SettingsRow(tr("پیشرفته: ماندگاری در پس‌زمینه (راهنمای دستی)", "متقدّم: البقاء في الخلفية (دليل يدوي)", "Advanced: background survival (manual guide)"), tr("شیائومی، هواوی، اوپو، ویوو، سامسونگ و...", "شاومي، هواوي، أوبو، فيفو، سامسونج...", "Xiaomi, Huawei, Oppo, Vivo, Samsung…"),
                     R.drawable.ic3d_gear) { nav.go(Route.OemGuide) }
                 AnimatedVisibility(bg && !batteryOk) {
                     Column {
@@ -341,7 +341,9 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
                 Divider()
                 SettingsRow(tr("پیوستن با اسکن QR", "الانضمام بمسح QR", "Join by scanning a QR"), tr("بدون اینترنت", "دون إنترنت", "Works offline"), R.drawable.ic3d_compass) { nav.go(Route.QrScan) }
                 Divider()
-                SettingsRow(tr("فرستادن برنامه به گوشی دیگر", "إرسال التطبيق إلى هاتف آخر", "Send the app to another phone"), tr("گوشی‌به‌گوشی، بدون اینترنت", "من هاتف لهاتف، دون إنترنت", "Phone to phone, no internet"), R.drawable.ic3d_open_hands) { nav.go(Route.ShareApp) }
+                SettingsRow(tr("فرستادن برنامه به گوشی دیگر", "شارك التطبيق", "Share the app"), tr("QR صفحهٔ دانلود، یا گوشی‌به‌گوشی بدون اینترنت", "رمز QR لصفحة التنزيل، أو من هاتف لهاتف دون إنترنت", "Download-page QR, or phone to phone offline"), R.drawable.ic3d_open_hands) { nav.go(Route.ShareApp) }
+                Divider()
+                SettingsRow(tr("نظر شما", "رأيك", "Your feedback"), tr("امتیاز، پیشنهاد یا اشکال؛ بدون سرور", "تقييم أو اقتراح أو خلل؛ دون خادم", "Rating, idea or bug; no server"), R.drawable.ic3d_speech_balloon) { nav.go(Route.FeedbackR) }
                 Divider()
                 SettingsRow(tr("موکب‌ها (ثبت موکب من)", "المواكب (تسجيل موكبي)", "Mawkibs (register mine)"), null, R.drawable.ic3d_tent) { nav.go(Route.Mawkibs) }
                 Divider()
@@ -484,7 +486,7 @@ fun diagnosticsExtra(app: AshganApplication, c: Context): String = buildString {
     appendLine("map pack: " + pack.first + " " + pack.second + " bytes")
     appendLine("services: " + app.content.servicePoints.size + " holy: " + app.content.holyPlaces.size)
     appendLine("language: " + ir.ashganharam.app.core.i18n.I18n.lang.tag)
-    appendLine("reduce motion: " + app.settings.reduceMotion.value + " bg service: " + app.settings.isOn(Keys.BG_SERVICE, false))
+    appendLine("reduce motion: " + app.settings.reduceMotion.value + " bg service: " + app.settings.isOn(Keys.BG_SERVICE, true))
 }
 
 // ------------------------------------------------------------------ diagnostics (FPS / jank / memory + export)

@@ -135,6 +135,8 @@ sealed interface Route {
     data object Fares : Route
     data object BorderQueueR : Route
     data object Rides : Route
+    // v1.14 Iraq outreach & feedback
+    data object FeedbackR : Route
 }
 
 /** v1.13 (owner): the third tab is «همراهان» (companions); «خدمات» moved into the Home grid. */
@@ -179,7 +181,11 @@ fun AppRoot(app: AshganApplication) {
                 app.mesh.housekeeping(); ir.ashganharam.app.mesh.MeshIdentity.fingerprint
                 app.meshServices() // registers the caravan, private-chat and lost & found handlers before any mesh traffic
                 app.mesh.ensureReannounce() // an SOS of mine that is still open keeps being re-announced
-                if (app.settings.isOn(ir.ashganharam.app.core.Keys.BG_SERVICE, false)) ir.ashganharam.app.service.MeshForegroundService.start(context.applicationContext)
+                ir.ashganharam.app.service.Persist.ensureDefaultOn(app)
+                if (ir.ashganharam.app.service.Persist.wanted(app)) {
+                    ir.ashganharam.app.service.MeshForegroundService.start(context.applicationContext)   // app in front: location type allowed
+                    ir.ashganharam.app.service.Persist.ensure(context.applicationContext)
+                }
             }.run { p ->
                 progress = p.fraction; label = p.label
             }
@@ -205,13 +211,6 @@ private fun MainShell(app: AshganApplication) {
     val lite = ir.ashganharam.app.core.LocalPerf.current.lite
     BackHandler { if (!nav.back()) activity?.finish() }
     SosAlertEffect(app, nav)
-    // v1.13: one-time guided «keep running in the background» flow on first run (re-checks live; dismiss with back).
-    LaunchedEffect(Unit) {
-        if (!app.settings.isOn(ir.ashganharam.app.core.Keys.PERSIST_ONBOARDED, false)) {
-            kotlinx.coroutines.delay(1200)
-            if (nav.current == Route.Home) nav.go(Route.OemGuide)
-        }
-    }
 
     Box(Modifier.fillMaxSize().background(Ash.Bg)) {
         SharedTransitionLayout {
@@ -242,6 +241,7 @@ private fun MainShell(app: AshganApplication) {
             BottomBar(current = nav.current, onSelect = { nav.tab(it) }, modifier = Modifier.align(Alignment.BottomCenter))
         }
         FallCountdownOverlay(app)
+        FirstRunPersistence(app)   // v1.14: automatic battery dialog + one-time autostart hint, above everything
     }
 }
 
@@ -328,5 +328,6 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Fares -> FaresScreen(app, back)
         Route.BorderQueueR -> BorderQueueScreen(app, back)
         Route.Rides -> RidesScreen(app, nav, back)
+        Route.FeedbackR -> FeedbackScreen(app, back)
     }
 }

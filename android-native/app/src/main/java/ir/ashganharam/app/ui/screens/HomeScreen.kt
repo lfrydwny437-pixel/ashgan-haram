@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -184,6 +185,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             }
         }
 
+        FeedbackHomeCards(app, nav)
         Spacer(Modifier.height(16.dp))
         tiles.chunked(5).forEachIndexed { row, chunk ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,5 +223,34 @@ private fun WideTile(label: String, icon: Int, modifier: Modifier, onClick: () -
         Icon3D(icon, 32.dp)
         Spacer(Modifier.width(10.dp))
         Text(label, color = Ash.GoldLight, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** v1.14: gentle one-time feedback prompt after 3 days of use, and a reminder when queued feedback can be sent. */
+@Composable
+private fun FeedbackHomeCards(app: AshganApplication, nav: Navigator) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val items by app.feedback.items.collectAsState()
+    var show by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(ir.ashganharam.app.core.feedback.Feedback.shouldPrompt(app.feedback.firstUse, System.currentTimeMillis(), app.feedback.prompted)) }
+    val queued = items.count { it.queued }
+    val online = androidx.compose.runtime.remember(queued) { queued > 0 && isOnline(context) }
+    AnimatedVisibility(show, enter = fadeIn() + expandVertically(), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
+        Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Gold.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon3D(R.drawable.ic3d_speech_balloon, 30.dp); Spacer(Modifier.width(10.dp))
+                Text(tr("چند روز است با «عاشقان حرم» همراهید. نظرتان چیست؟", "مرّت أيام وأنت مع «عشّاق الحرم». ما رأيك؟", "You've used Ashgan Haram for a few days. What do you think?"), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GoldButton(tr("نظر می‌دهم", "أعطي رأيي", "Give feedback"), { app.feedback.prompted = true; show = false; nav.go(Route.FeedbackR) }, Modifier.weight(1f))
+                GoldButton(tr("نه، ممنون", "لا، شكرًا", "No thanks"), { app.feedback.prompted = true; show = false }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.Muted)
+            }
+        }
+    }
+    AnimatedVisibility(online && !show, enter = fadeIn() + expandVertically()) {
+        Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp))
+            .pressable({ nav.go(Route.FeedbackR) }, RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon3D(R.drawable.ic3d_envelope, 28.dp); Spacer(Modifier.width(10.dp))
+            Text(Geo.faDigits("$queued") + tr(" نظر در صف؛ اینترنت وصل است — بفرستید", " رأي في الطابور؛ الإنترنت متاح — أرسل", " queued feedback; you're online — send"), color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }

@@ -72,7 +72,7 @@ fun SafetyScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
     val due by app.safety.returnDue.collectAsState()
     val fall by app.settings.flag(Keys.FALL_DETECT, false).collectAsState()
     val power by app.settings.flag(Keys.POWER_SOS, false).collectAsState()
-    val bg by app.settings.flag(Keys.BG_SERVICE, false).collectAsState()
+    val bg by app.settings.flag(Keys.BG_SERVICE, true).collectAsState()
     ScreenScaffold(tr("ایمنی فردی", "السلامة الشخصية", "Personal safety"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsGroup(tr("اگر گم شدم", "إن تهتُ", "If I get lost"), 0) {

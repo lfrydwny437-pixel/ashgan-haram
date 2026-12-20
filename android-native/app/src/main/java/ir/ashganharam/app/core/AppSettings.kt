@@ -37,6 +37,8 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(key, value).apply()
     }
     fun isOn(key: String, default: Boolean) = flag(key, default).value
+    /** True when the user (or the app) has ever stored this key. */
+    fun has(key: String) = prefs.contains(key)
 
     private val _blocked = MutableStateFlow(prefs.getStringSet("blocked_keys", emptySet())!!.toSet())
     /** Locally blocked senders (mesh signing-key ids) and mawkib ids. Their content is hidden on this phone only. */
@@ -51,7 +53,9 @@ class AppSettings(context: Context) {
         block(id)
     }
 
-    private val _langChoice = MutableStateFlow(prefs.getString("lang_choice", "system") ?: "system")
+    // Owner (2026-12-20): Persian is the default on every phone; the device language never switches the UI by itself.
+    // Arabic, English and «phone language» stay selectable in Settings.
+    private val _langChoice = MutableStateFlow(prefs.getString("lang_choice", "fa") ?: "fa")
     val langChoice: StateFlow<String> = _langChoice
     fun setLangChoice(v: String) { _langChoice.value = v; prefs.edit().putString("lang_choice", v).apply() }
 

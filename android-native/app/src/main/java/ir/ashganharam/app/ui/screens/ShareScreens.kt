@@ -49,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -250,11 +252,25 @@ fun ShareAppScreen(app: AshganApplication, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var preparing by remember { mutableStateOf(false) }
 
-    ScreenScaffold(tr("فرستادن برنامه", "إرسال التطبيق", "Send the app"), onBack) {
+    ScreenScaffold(tr("فرستادن برنامه", "شارك التطبيق", "Share the app"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             InfoBanner(tr("برنامه (حدود $sizeMb مگابایت با نقشهٔ کامل عراق) بدون اینترنت از گوشی به گوشی فرستاده می‌شود. گوشی گیرنده فقط فایلی را نصب می‌کند که امضا و اثر انگشتش با همین برنامه یکی باشد.",
                 "يُرسَل التطبيق (نحو $sizeMb ميغابايت مع خريطة العراق كاملة) من هاتف لهاتف دون إنترنت. لا يثبّت الهاتف المستقبِل إلا ملفًا يطابق توقيعه وبصمته هذا التطبيق.",
                 "The app (about $sizeMb MB with the full Iraq map) goes phone to phone without internet. The receiving phone only installs a file whose signature and fingerprint match this app."))
+            // v1.14: QR of the release page, so a pilgrim with internet can scan and download directly.
+            AshCard(Modifier.fillMaxWidth()) {
+                Text(tr("با اینترنت: این کد را اسکن کنید", "مع الإنترنت: امسح هذا الرمز", "With internet: scan this code"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                val qr = remember { runCatching { qrBitmap(ir.ashganharam.app.core.feedback.Feedback.RELEASES_URL, 560) }.getOrNull() }
+                if (qr != null) Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Image(qr.asImageBitmap(), null, Modifier.size(200.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp))
+                }
+                Text(tr("صفحهٔ دانلود رسمی (GitHub). بدون اینترنت از دکمه‌های پایین استفاده کنید.", "صفحة التنزيل الرسمية (GitHub). دون إنترنت استخدم الأزرار أدناه.", "Official download page (GitHub). Without internet use the buttons below."),
+                    color = Ash.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+                GoldButton(tr("فرستادن پیوند", "مشاركة الرابط", "Share the link"), {
+                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
+                        tr("عاشقان حرم — راهنمای آفلاین زائران کربلا: ", "عشّاق الحرم — دليل الزائر دون إنترنت: ", "Ashgan Haram — offline pilgrim guide: ") + ir.ashganharam.app.core.feedback.Feedback.RELEASES_URL), null)) }
+                }, Modifier.fillMaxWidth().padding(top = 8.dp), color = Ash.Elevated, textColor = Ash.GoldLight)
+            }
             if (!permsOk) GoldButton(tr("اجازهٔ دستگاه‌های نزدیک", "إذن الأجهزة القريبة", "Allow nearby devices"), { launcher.launch(MeshManager.requiredPermissions()) }, Modifier.fillMaxWidth())
             AshCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

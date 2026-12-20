@@ -91,15 +91,15 @@ fun BorderHubScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
             if (trip != null) TripCard(trip) { nav.go(Route.BorderTrip) }
             AshCard(borderColor = Ash.Gold) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldButton(tr("📞 ۱۲۸ (در عراق)", "📞 ١٢٨ (في العراق)", "📞 128 (in Iraq)"), { dial(context, "128") }, Modifier.weight(1f))
-                    GoldButton(tr("📞 ۱۱۷ (در ایران)", "📞 ١١٧ (في إيران)", "📞 117 (in Iran)"), { dial(context, "117") }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.GoldLight)
+                    GoldButton(tr("تماس ۱۲۸ (در عراق)", "اتصل ١٢٨ (في العراق)", "Call 128 (in Iraq)"), { dial(context, "128") }, Modifier.weight(1f))
+                    GoldButton(tr("تماس ۱۱۷ (در ایران)", "اتصل ١١٧ (في إيران)", "Call 117 (in Iran)"), { dial(context, "117") }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.GoldLight)
                 }
             }
             SettingsGroup(tr("مرز و اقامت", "الحدود والإقامة", "Border & stay"), 0) {
                 SettingsRow(tr("مهر ورود و شمارش ۳۰ روز", "ختم الدخول وعدّ ٣٠ يومًا", "Entry stamp & 30-day count"), tr("و «از همان مرزی که رفتی برگرد»", "و«عُد من المنفذ نفسه»", "and «return through the same border»"), R.drawable.ic3d_passport_control) { nav.go(Route.BorderTrip) }
                 SettingsSwitch(tr("پرسش خودکار در مرز", "سؤال تلقائي عند الحدود", "Ask automatically at the border"), tr("نزدیک مهران، شلمچه، چذابه یا خسروی می‌پرسد «مهر ورود را گرفتی؟»؛ با کار در پس‌زمینه", "قرب المنافذ يسأل «هل خُتم جوازك؟»", "Near Mehran, Shalamcheh, Chazabeh or Khosravi it asks «did you get the entry stamp?»; runs in the background"), watch, R.drawable.ic3d_bell) {
                     app.settings.setFlag(Keys.BORDER_WATCH, it)
-                    if (it && !app.settings.isOn(Keys.BG_SERVICE, false)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }
+                    if (it && !app.settings.isOn(Keys.BG_SERVICE, true)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }
                     ir.ashganharam.app.service.WalkWatch.sync(context)
                 }
                 SettingsRow(tr("صف مرز", "طابور الحدود", "Border queue"), tr("گزارش زائرها روی شبکه؛ عمر ۱ ساعت", "بلاغات الزوار على الشبكة؛ ساعة واحدة", "Pilgrims' reports on the network; 1 hour"), R.drawable.ic3d_hourglass) { nav.go(Route.BorderQueueR) }
@@ -132,13 +132,13 @@ fun IranServicesScreen(app: AshganApplication, nav: Navigator, onBack: () -> Uni
     ScreenScaffold(tr("خدمات ایران در عراق", "خدمات إيران في العراق", "Iranian services in Iraq"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AshCard(borderColor = Ash.Gold) {
-                Text("۱۲۸", color = Ash.GoldLight, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                Text(Geo.faDigits("128"), color = Ash.GoldLight, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                 Text(tr("سامانهٔ تلفنی رایگان وزارت امور خارجه در عراق؛ بدون پیش‌شماره، به فارسی یا عربی. بیشتر برای موارد اضطراری.", "خط مجاني لوزارة الخارجية الإيرانية في العراق؛ دون رمز، بالفارسية أو العربية. للطوارئ أساسًا.", "Free line of Iran's foreign ministry in Iraq; no prefix, Persian or Arabic. Mainly for emergencies."), color = Ash.Cream)
                 SourceLine(IranServices.SRC_128)
                 GoldButton(tr("شماره‌گیری ۱۲۸", "اتصل بـ ١٢٨", "Call 128"), { dial(context, "128") }, Modifier.fillMaxWidth().padding(top = 6.dp))
             }
             AshCard {
-                Text("۱۱۷", color = Ash.GoldLight, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(Geo.faDigits("117"), color = Ash.GoldLight, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                 Text(tr("پاسخ‌گویی ستاد مرکزی اربعین در ایران (راهنمایی و انتقاد؛ مثلاً گرفتن بیش از ۶۰ هزار تومان برای ۲۴ ساعت پارکینگ مرزی).", "خط مقر الأربعين في إيران.", "Arbaeen HQ line in Iran (guidance and complaints, e.g. border parking above 60,000 toman per 24 h)."), color = Ash.Cream)
                 SourceLine(IranServices.SRC_117)
                 GoldButton(tr("شماره‌گیری ۱۱۷", "اتصل بـ ١١٧", "Call 117"), { dial(context, "117") }, Modifier.fillMaxWidth().padding(top = 6.dp), color = Ash.Elevated, textColor = Ash.GoldLight)
@@ -213,7 +213,7 @@ fun PassportLostScreen(app: AshganApplication, nav: Navigator, onBack: () -> Uni
                 Text(tr("۳. برگهٔ عبور با عکس می‌گیرید؛ بدون گذرنامه یا برگهٔ عبور نمی‌شود برگشت.", "٣. تحصل على ورقة عبور بصورة؛ لا عودة دون جواز أو ورقة عبور.", "3. You get a travel pass with a photo; you cannot return without a passport or a travel pass."), color = Ash.Cream)
                 SourceLine(IranServices.SRC_128); SourceLine(IranServices.SRC_ADDR)
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GoldButton(tr("📞 ۱۲۸", "📞 ١٢٨", "📞 128"), { dial(context, "128") }, Modifier.weight(1f))
+                    GoldButton(tr("تماس ۱۲۸", "اتصل ١٢٨", "Call 128"), { dial(context, "128") }, Modifier.weight(1f))
                     GoldButton(tr("کنسولگری‌ها", "القنصليات", "Consulates"), { nav.go(Route.IranServicesR) }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.GoldLight)
                 }
             }

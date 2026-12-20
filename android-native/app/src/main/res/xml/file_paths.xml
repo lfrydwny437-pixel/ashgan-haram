@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- v1.14: optional screenshot attached to a feedback e-mail -->
+    <files-path name="feedback" path="feedback/" />
     <cache-path name="exports" path="exports/" />
     <cache-path name="share" path="share/" />
     <!-- camera captures for chat photos (deleted after compression) -->

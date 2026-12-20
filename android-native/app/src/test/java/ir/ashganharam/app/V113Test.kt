@@ -104,4 +104,15 @@ class V113Test {
         assertFalse(home.contains("Route.Companions),"))
         assertFalse(home.contains("tent") && home.contains("Route.Tent"))
     }
+
+    /** QA: every route string a notification opens is handled by the in-app router (or is "sos"/"fall"/"prayer", handled elsewhere). */
+    @Test fun everyNotificationRouteIsHandled() {
+        val root = listOf("src/main/java/ir/ashganharam/app", "app/src/main/java/ir/ashganharam/app").map(::File).first { it.isDirectory }
+        val used = root.walkTopDown().filter { it.extension == "kt" }.flatMap { f ->
+            Regex("""EXTRA_ROUTE,\s*"([a-z]+)""").findAll(f.readText()).map { it.groupValues[1] }
+        }.toSet() + "border"
+        val router = src("ui/screens/EmergencyScreen.kt") + src("ui/AppRoot.kt") + src("MainActivity.kt") + src("ui/screens/SafetyScreens.kt") + src("ui/screens/PrayerScreens.kt")
+        val unhandled = used.filter { r -> !router.contains("\"$r\"") && !router.contains("\"$r:\"") }
+        assertTrue("unhandled: $unhandled", unhandled.isEmpty())
+    }
 }

@@ -119,6 +119,9 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r == "hazards") nav.go(ir.ashganharam.app.ui.Route.Hazards)
                     else if (r == "lostchild") nav.go(ir.ashganharam.app.ui.Route.LostChildR)
                     else if (r == "border") nav.go(ir.ashganharam.app.ui.Route.BorderTrip)
+                    // v1.14 QA fix: these two notification routes were never handled (the tap only opened Home).
+                    else if (r == "prayer") nav.go(ir.ashganharam.app.ui.Route.Prayer)
+                    else if (r == "fall") { /* the fall countdown overlay shows itself over any screen */ }
                 }
             }
             delay(400)

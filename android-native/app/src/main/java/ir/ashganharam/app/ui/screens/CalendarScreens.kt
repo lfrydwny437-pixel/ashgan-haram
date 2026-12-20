@@ -111,7 +111,7 @@ fun CalendarScreen(app: AshganApplication, onBack: () -> Unit) {
                     notify = it; PrayerAlarm.setEnabled(context, it); if (it && android.os.Build.VERSION.SDK_INT >= 33) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
                 SettingsSwitch(tr("بی‌صدا شدن خودکار در حرم", "الصامت التلقائي في الحرم", "Auto-silent at the shrine"),
                     tr("نزدیک حرم‌ها گوشی روی لرزش می‌رود و با دور شدن برمی‌گردد (اعلان‌های SOS همچنان می‌لرزند)", "قرب العتبات يصير الهاتف على الاهتزاز ويعود عند الابتعاد", "Near the shrines the phone goes to vibrate and returns when you leave (SOS still vibrates)"), silent, R.drawable.ic3d_kaaba) {
-                    app.settings.setFlag(Keys.SHRINE_SILENT, it); if (it && !app.settings.isOn(Keys.BG_SERVICE, false)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) } }
+                    app.settings.setFlag(Keys.SHRINE_SILENT, it); if (it && !app.settings.isOn(Keys.BG_SERVICE, true)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) } }
             }
         }
     }

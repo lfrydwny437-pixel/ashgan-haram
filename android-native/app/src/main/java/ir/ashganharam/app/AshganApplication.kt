@@ -31,6 +31,8 @@ class AshganApplication : Application() {
     /** Personal-safety data (lost card, medical profile, dependants, return timer). */
     val safety: ir.ashganharam.app.core.safety.SafetyStore by lazy { ir.ashganharam.app.core.safety.SafetyStore(this) }
     /** Walking data (track, home point, steps, drafts). */
+    /** v1.14: local feedback queue (no backend). */
+    val feedback: ir.ashganharam.app.core.feedback.FeedbackStore by lazy { ir.ashganharam.app.core.feedback.FeedbackStore(this) }
     val walk: ir.ashganharam.app.core.walk.WalkStore by lazy { ir.ashganharam.app.core.walk.WalkStore(this) }
     /** Health, money and devotion data; encrypted document wallet (v1.9). */
     val health: ir.ashganharam.app.core.health.HealthStore by lazy { ir.ashganharam.app.core.health.HealthStore(this) }
@@ -48,6 +50,24 @@ class AshganApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // v1.14: the boot/watchdog receivers are direct-boot aware. Before the first unlock the credential-encrypted
+        // storage is closed, so nothing else may start; they re-check after unlock.
+        if (!ir.ashganharam.app.service.Persist.userUnlocked(this)) {
+            runCatching {
+                registerReceiver(object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: android.content.Context, i: android.content.Intent) { initIfNeeded() }
+                }, android.content.IntentFilter(android.content.Intent.ACTION_USER_UNLOCKED))
+            }
+            return
+        }
+        initIfNeeded()
+    }
+
+    @Volatile private var initialized = false
+    /** Full start-up; runs once, as soon as the user's storage is unlocked. Safe to call from any component. */
+    @Synchronized fun initIfNeeded() {
+        if (initialized || !ir.ashganharam.app.service.Persist.userUnlocked(this)) return
+        initialized = true
         ir.ashganharam.app.core.LocalVault.init(this)
         ir.ashganharam.app.mesh.MeshIdentity.init(this)
         settings = AppSettings(this)

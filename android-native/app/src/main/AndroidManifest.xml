@@ -102,13 +102,19 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sos_info" />
         </receiver>
-        <receiver android:name=".service.BootReceiver" android:exported="true">
+        <!-- v1.14: restart after boot (also direct-boot while still locked: it waits for the first unlock), after an
+             update, and on «quick boot» phones. -->
+        <receiver android:name=".service.BootReceiver" android:exported="true" android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- v1.14: alarm watchdog / restart after the app is swiped away. -->
+        <receiver android:name=".service.WatchdogReceiver" android:exported="false" android:directBootAware="true" />
         <!-- Keeps the per-app language (fa / ar / en) on Android 12 and older. -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

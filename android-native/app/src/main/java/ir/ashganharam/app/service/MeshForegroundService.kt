@@ -56,7 +56,9 @@ class MeshForegroundService : Service() {
         val ok = runCatching {
             ServiceCompat.startForeground(this, Notifications.ID_SERVICE, buildNotification(0), type)
         }.isSuccess
-        if (!ok) { stopSelf(); return START_NOT_STICKY }
+        if (!ok) { running = false; stopSelf(); return START_NOT_STICKY }
+        running = true
+        Persist.ensure(this)
         if (app.mesh.hasPermissions() && !app.mesh.state.value.running) app.mesh.start()
         app.meshServices() // caravan, private chat and lost & found handlers registered before traffic
         app.mesh.ensureReannounce()
@@ -96,7 +98,15 @@ class MeshForegroundService : Service() {
             .build()
     }
 
+    /** v1.14: swiping the app away from recents (some makers kill the service with it) schedules a restart. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val app = application as AshganApplication
+        if (Persist.wanted(app)) Persist.arm(this, Persist.TASK_REMOVED_DELAY_MS)
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        running = false
         SafetyWatch.stopAll(this)
         WalkWatch.stopAll(this)
         scope.cancel()
@@ -106,6 +116,8 @@ class MeshForegroundService : Service() {
     companion object {
         const val ACTION_STOP = "ir.ashganharam.app.STOP_MESH"
         const val EXTRA_FROM_BOOT = "from_boot"
+        /** True while the service runs in this process (read by the watchdogs). */
+        @Volatile var running = false
 
         fun serviceTypes(c: Context, allowLocation: Boolean): Int {
             if (Build.VERSION.SDK_INT < 29) return 0
@@ -131,11 +143,18 @@ class MeshForegroundService : Service() {
     }
 }
 
-/** Restarts the background service after a reboot or an app update, only when the user turned it on. */
+/**
+ * Restarts the background service after a reboot (normal, locked direct-boot, HTC/old «quick boot») and after an app
+ * update. v1.14: on by default unless the user turned it off; locked boot waits for the first unlock.
+ */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action != Intent.ACTION_BOOT_COMPLETED && i.action != Intent.ACTION_MY_PACKAGE_REPLACED && i.action != "android.intent.action.QUICKBOOT_POWERON") return
+        val actions = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.intent.action.QUICKBOOT_POWERON", "com.htc.intent.action.QUICKBOOT_POWERON")
+        if (i.action !in actions) return
+        if (!Persist.userUnlocked(c)) { Persist.arm(c, 60_000L); return }   // credential storage is closed until unlock
         val app = c.applicationContext as? AshganApplication ?: return
-        if (app.settings.isOn(Keys.BG_SERVICE, false)) MeshForegroundService.start(c, fromBoot = true)
+        if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Persist.ensureDefaultOn(app)
+        if (Persist.wanted(app)) { MeshForegroundService.start(c, fromBoot = true); Persist.ensure(c) }
     }
 }
