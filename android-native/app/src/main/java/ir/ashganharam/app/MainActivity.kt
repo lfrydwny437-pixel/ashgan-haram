@@ -37,16 +37,37 @@ class MainActivity : AppCompatActivity() {
             val scale by app.settings.textScale.collectAsStateWithLifecycle()
             val reduce by app.settings.reduceMotion.collectAsStateWithLifecycle()
             val amoled by app.settings.flag(Keys.THEME_AMOLED, false).collectAsStateWithLifecycle()
+            val cmode by app.security.contrast.collectAsStateWithLifecycle()
+            val sunny by sunState.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(cmode) { lightOff(); lightOn() }
             androidx.compose.runtime.CompositionLocalProvider(ir.ashganharam.app.core.LocalPerf provides perf) {
-                AshganTheme(textScale = scale, reduceMotion = reduce, amoled = amoled) {
+                AshganTheme(textScale = scale, reduceMotion = reduce, amoled = amoled, contrast = ir.ashganharam.app.core.security.Sunlight.effective(cmode, sunny)) {
                     AppRoot(app)
                 }
             }
         }
     }
 
-    override fun onResume() { super.onResume(); ir.ashganharam.app.service.AppVisibility.foreground = true }
-    override fun onPause() { ir.ashganharam.app.service.AppVisibility.foreground = false; super.onPause() }
+    override fun onResume() { super.onResume(); ir.ashganharam.app.service.AppVisibility.foreground = true; lightOn() }
+    override fun onPause() { ir.ashganharam.app.service.AppVisibility.foreground = false; lightOff(); super.onPause() }
+
+    // v1.18 §2.56: lock after the chosen time in the background
+    override fun onStart() { super.onStart(); (application as AshganApplication).let { if (it.initialized) it.security.onForeground() } }
+    override fun onStop() { (application as AshganApplication).let { if (it.initialized) it.security.backgroundSinceMs = System.currentTimeMillis() }; super.onStop() }
+
+    // v1.18 §2.55: light sensor drives «auto» high contrast (only while visible, only in auto mode)
+    private val sunState = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val lightListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) { sunState.value = ir.ashganharam.app.core.security.Sunlight.next(sunState.value, e.values[0]) }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+    private fun lightOn() {
+        val app = application as AshganApplication
+        if (!app.initialized || app.security.contrast.value != ir.ashganharam.app.core.security.Sunlight.Mode.AUTO) return
+        val sm = getSystemService(SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        sm.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT)?.let { sm.registerListener(lightListener, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
+    }
+    private fun lightOff() { runCatching { (getSystemService(SENSOR_SERVICE) as? android.hardware.SensorManager)?.unregisterListener(lightListener) } }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

@@ -196,6 +196,9 @@ fun ProfileScreen(app: AshganApplication, nav: Navigator) {
             }
 
             SettingsGroup(tr("حریم خصوصی و امنیت", "الخصوصية والأمان", "Privacy & security"), 1) {
+                SettingsRow(tr("قفل برنامه، پاک‌سازی اضطراری، حالت امن مرز", "قفل التطبيق، المسح الطارئ، الوضع الآمن للحدود", "App lock, emergency wipe, border-safe mode"),
+                    tr("PIN یا اثر انگشت، کنتراست آفتاب، گزارش خطا", "رمز أو بصمة، تباين الشمس، تقارير الأعطال", "PIN or fingerprint, sunlight contrast, crash reports"), R.drawable.ic3d_locked) { nav.go(Route.SecurityR) }
+                Divider()
                 FlagSwitch(app, Keys.SHARE_NAME, true, tr("ارسال نام من", "إرسال اسمي", "Send my name"),
                     tr("همراه پیام‌های عمومی، SOS و موکب", "مع الرسائل العامة وSOS والمواكب", "With public messages, SOS and mawkibs"), R.drawable.ic3d_busts_in_silhouette)
                 Divider()

@@ -44,6 +44,8 @@ class AshganApplication : Application() {
     val lostFound: ir.ashganharam.app.mesh.LostFoundService by lazy { ir.ashganharam.app.mesh.LostFoundService(this, mesh, profile) { runCatching { caravan.xPublicB64() }.getOrNull() } }
     val rescue: ir.ashganharam.app.mesh.RescueService by lazy { ir.ashganharam.app.mesh.RescueService(this, mesh) }
     /** Registers every mesh handler (caravan, private chat, lost & found, rescue boards) before any traffic arrives. */
+    /** v1.18 app lock, panic PIN, border-safe mode, contrast. */
+    val security: ir.ashganharam.app.core.security.SecurityStore by lazy { ir.ashganharam.app.core.security.SecurityStore(this) }
     /** v1.17 service boards; created after lost & found and rescue because it chains their mesh hooks. */
     val services: ir.ashganharam.app.mesh.ServiceBoardService by lazy { lostFound; rescue; ir.ashganharam.app.mesh.ServiceBoardService(this, mesh) }
     fun meshServices() { caravan; dm; lostFound; rescue; services; dm.ensureLiveLoop() }
@@ -66,11 +68,13 @@ class AshganApplication : Application() {
         initIfNeeded()
     }
 
-    @Volatile private var initialized = false
+    @Volatile var initialized = false; private set
     /** Full start-up; runs once, as soon as the user's storage is unlocked. Safe to call from any component. */
     @Synchronized fun initIfNeeded() {
         if (initialized || !ir.ashganharam.app.service.Persist.userUnlocked(this)) return
         initialized = true
+        ir.ashganharam.app.core.security.CrashLog.install(this)
+        security.onColdStart()
         ir.ashganharam.app.core.LocalVault.init(this)
         ir.ashganharam.app.mesh.MeshIdentity.init(this)
         settings = AppSettings(this)

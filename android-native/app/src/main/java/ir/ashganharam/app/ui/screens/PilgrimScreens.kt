@@ -102,6 +102,7 @@ fun BorderHubScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
                     if (it && !app.settings.isOn(Keys.BG_SERVICE, true)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }
                     ir.ashganharam.app.service.WalkWatch.sync(context)
                 }
+                SettingsRow(tr("حالت امن مرز", "الوضع الآمن للحدود", "Border-safe mode"), tr("پنهان کردن مدارک و پیام‌ها با یک لمس", "إخفاء الوثائق والرسائل بلمسة", "Hide documents and messages with one tap"), R.drawable.ic3d_shield) { nav.go(Route.SecurityR) }
                 SettingsRow(tr("صف مرز", "طابور الحدود", "Border queue"), tr("گزارش زائرها روی شبکه؛ عمر ۱ ساعت", "بلاغات الزوار على الشبكة؛ ساعة واحدة", "Pilgrims' reports on the network; 1 hour"), R.drawable.ic3d_hourglass) { nav.go(Route.BorderQueueR) }
                 SettingsRow(tr("هم‌مسیر بازگشت", "رفيق العودة", "Return companions"), tr("ون یا اتوبوس گروهی به شهر شما", "فان أو حافلة جماعية إلى مدينتك", "Shared van or bus to your city"), R.drawable.ic3d_bus) { nav.go(Route.Rides) }
                 SettingsRow(tr("تابلوی خدمات", "لوحة الخدمات", "Service boards"), tr("شارژ گوشی، آب سرد، اسکان در خانهٔ میزبان، داوطلب موکب", "شحن الهاتف، ماء بارد، مبيت عند مضيف، متطوعون", "Phone charging, cold water, host homes, mawkib volunteers"), R.drawable.ic3d_house) { nav.go(Route.ServiceBoardsR) }

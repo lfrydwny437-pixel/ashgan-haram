@@ -144,6 +144,8 @@ sealed interface Route {
     data object CoolWalkR : Route
     data object AccessR : Route
     data object ServiceBoardsR : Route
+    data object SecurityR : Route
+    data object CrashLogR : Route
     data object PhoneIds : Route
     // v1.16 roadmap §2.17–2.24
     data class CityR(val city: String) : Route
@@ -253,6 +255,12 @@ private fun MainShell(app: AshganApplication) {
         }
         FallCountdownOverlay(app)
         FirstRunPersistence(app)   // v1.14: automatic battery dialog + one-time autostart hint, above everything
+        // v1.18 §2.56: app lock above everything; SOS opens the emergency screen alone without unlocking.
+        val locked by app.security.locked.collectAsState()
+        var sosWhileLocked by remember { mutableStateOf(false) }
+        LaunchedEffect(locked) { if (!locked) sosWhileLocked = false }
+        LaunchedEffect(nav.current) { if (nav.current != Route.Emergency) sosWhileLocked = false }
+        if (locked && !sosWhileLocked) LockScreen(app) { sosWhileLocked = true; nav.go(Route.Emergency) }
     }
 }
 
@@ -261,6 +269,9 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
     val back = { nav.back(); Unit }
     val survival by app.settings.flag(ir.ashganharam.app.core.Keys.SURVIVAL_MODE, false).collectAsState()
     if (survival && route.isTab()) { SurvivalScreen(app, nav); return }
+    // v1.18 §2.60: sensitive sections stay hidden while border-safe mode is on
+    val borderSafe by app.security.borderSafe.collectAsState()
+    if (ir.ashganharam.app.core.security.BorderSafe.hidden(borderSafe, route.toString())) { BorderSafeHiddenScreen(app, back); return }
     when (route) {
         Route.Home -> HomeScreen(app, nav)
         is Route.MapR -> MapScreen(app, route, onBack = if (route.isTab()) null else back, nav = nav)
@@ -339,6 +350,8 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.CoolWalkR -> CoolWalkScreen(app, back)
         Route.AccessR -> AccessScreen(app, nav, back)
         Route.ServiceBoardsR -> ServiceBoardsScreen(app, nav, back)
+        Route.SecurityR -> SecurityScreen(app, nav, back)
+        Route.CrashLogR -> CrashLogScreen(back)
         Route.PhoneIds -> PhoneIdsScreen(app, back)
         is Route.CityR -> CityCardScreen(app, route.city, nav, back)
         is Route.ArrowR -> CameraArrowScreen(route.lat, route.lon, route.label, back)
