@@ -52,35 +52,50 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun catLabel(c: Phrases.Category) = when (c) {
-    Phrases.Category.GREETINGS -> tr("👋 احوال‌پرسی", "👋 التحية", "👋 Greetings")
-    Phrases.Category.DIRECTIONS -> tr("🧭 مسیر", "🧭 الطريق", "🧭 Directions")
-    Phrases.Category.MEDICAL -> tr("🩺 پزشکی", "🩺 طبي", "🩺 Medical")
-    Phrases.Category.FOOD -> tr("🍞 غذا و آب", "🍞 الطعام والماء", "🍞 Food & water")
-    Phrases.Category.MAWKIB -> tr("⛺ موکب و اسکان", "⛺ الموكب والمبيت", "⛺ Mawkib & lodging")
-    Phrases.Category.EMERGENCY -> tr("🚨 اضطراری", "🚨 طوارئ", "🚨 Emergency")
-    Phrases.Category.MONEY -> tr("💵 خرید و پول", "💵 الشراء والمال", "💵 Money")
+    Phrases.Category.GREETINGS -> tr("احوال‌پرسی", "التحية", "Greetings")
+    Phrases.Category.DIRECTIONS -> tr("مسیر", "الطريق", "Directions")
+    Phrases.Category.MEDICAL -> tr("پزشکی", "طبي", "Medical")
+    Phrases.Category.FOOD -> tr("غذا و آب", "الطعام والماء", "Food & water")
+    Phrases.Category.MAWKIB -> tr("موکب و اسکان", "الموكب والمبيت", "Mawkib & lodging")
+    Phrases.Category.EMERGENCY -> tr("اضطراری", "طوارئ", "Emergency")
+    Phrases.Category.MONEY -> tr("خرید و پول", "الشراء والمال", "Money")
+}
+
+private fun catIcon(c: Phrases.Category) = when (c) {
+    Phrases.Category.GREETINGS -> R.drawable.ic3d_waving_hand
+    Phrases.Category.DIRECTIONS -> R.drawable.ic3d_compass
+    Phrases.Category.MEDICAL -> R.drawable.ic3d_stethoscope
+    Phrases.Category.FOOD -> R.drawable.ic3d_bread
+    Phrases.Category.MAWKIB -> R.drawable.ic3d_tent
+    Phrases.Category.EMERGENCY -> R.drawable.ic3d_police_car_light
+    Phrases.Category.MONEY -> R.drawable.ic3d_banknote
 }
 
 @Composable
-private fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Text(label, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelLarge,
+private fun ToolChip(label: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit) {
+    if (icon != null) IconText(icon, label, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelLarge, iconSize = 18.dp,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Ash.Gold else Ash.Elevated)
+            .border(1.dp, if (selected) Ash.Gold else Ash.Border, RoundedCornerShape(50)).pressable(onClick, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp))
+    else Text(label, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Ash.Gold else Ash.Elevated)
             .border(1.dp, if (selected) Ash.Gold else Ash.Border, RoundedCornerShape(50)).pressable(onClick, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp))
 }
 
 /** Arabic for pilgrims: tap a phrase to show it large to the person you are talking to. */
 @Composable
-fun PhrasesScreen(onBack: () -> Unit) {
+fun PhrasesScreen(onBack: () -> Unit, onPictureBoard: (() -> Unit)? = null) {
     var cat by remember { mutableStateOf(Phrases.Category.DIRECTIONS) }
     var query by remember { mutableStateOf("") }
     var big by remember { mutableStateOf<Phrases.Phrase?>(null) }
     val list = remember(cat, query) { if (query.isBlank()) Phrases.of(cat) else Phrases.search(query) }
     Box(Modifier.fillMaxSize()) {
-        ScreenScaffold(tr("عبارات عربی برای زائر", "عبارات عربية للزائر", "Arabic phrases for pilgrims"), onBack) {
+        ScreenScaffold(tr("عبارات عربی برای زائر", "عبارات عربية للزائر", "Arabic phrases for pilgrims"), onBack, actions = {
+            if (onPictureBoard != null) Icon3D(R.drawable.ic3d_ear_with_hearing_aid, 40.dp, Modifier.clip(RoundedCornerShape(12.dp)).pressable(onPictureBoard, RoundedCornerShape(12.dp)).padding(6.dp))
+        }) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AshField(query, { query = it.take(40) }, tr("جست‌وجو (فارسی، عربی یا تلفظ)", "بحث (فارسي، عربي أو النطق)", "Search (Persian, Arabic or pronunciation)"), singleLine = true)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Phrases.Category.entries.forEach { c -> ToolChip(catLabel(c), query.isBlank() && cat == c) { cat = c; query = "" } }
+                    Phrases.Category.entries.forEach { c -> ToolChip(catLabel(c), query.isBlank() && cat == c, catIcon(c)) { cat = c; query = "" } }
                 }
             }
             AnimatedContent(cat to query.isBlank(), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "phrases", modifier = Modifier.weight(1f)) { _ ->
@@ -99,7 +114,7 @@ fun PhrasesScreen(onBack: () -> Unit) {
                             if (I18n.lang != AppLang.EN) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(p.latin, color = Ash.Muted.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
                             }
-                            if (p.note.isNotBlank() && I18n.lang == AppLang.FA) Text("💡 " + p.note, color = Ash.Gold, style = MaterialTheme.typography.labelSmall)
+                            if (p.note.isNotBlank() && I18n.lang == AppLang.FA) IconText(R.drawable.ic3d_light_bulb, p.note, color = Ash.Gold, style = MaterialTheme.typography.labelSmall, iconSize = 16.dp)
                         }
                     }
                     item { Text(tr("عربی ساده و قابل‌فهم در عراق؛ برخی واژه‌ها لهجهٔ عراقی‌اند. روی هر عبارت بزنید تا بزرگ نمایش داده شود و به طرف مقابل نشان دهید.",

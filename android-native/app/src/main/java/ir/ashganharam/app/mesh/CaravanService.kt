@@ -127,7 +127,7 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val now = System.currentTimeMillis()
         if (!ir.ashganharam.app.core.power.LocationSharePolicy.answerRequest(c.groupId in _autoShare.value, lastAnswer[c.groupId] ?: 0L, requestAt, now)) {
             if (c.groupId !in _autoShare.value) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, tr("مدیر کاروان", "قائد القافلة", "Caravan leader"),
-                tr("📍 مدیر کاروان موقعیت شما را خواسته است. برای ارسال، صفحهٔ کاروان را باز کنید.", "📍 طلب قائد القافلة موقعك. افتح صفحة القافلة للإرسال.", "📍 The caravan leader asked for your position. Open the caravan page to send it."), c.groupId)
+                tr("مدیر کاروان موقعیت شما را خواسته است. برای ارسال، صفحهٔ کاروان را باز کنید.", "طلب قائد القافلة موقعك. افتح صفحة القافلة للإرسال.", "The caravan leader asked for your position. Open the caravan page to send it."), c.groupId, icon = ir.ashganharam.app.R.drawable.ic3d_round_pushpin)
             return
         }
         lastAnswer[c.groupId] = now
@@ -468,6 +468,38 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
     }
 
     /** Removes a member: new epoch key and new join code; the key goes only to the members who stay. */
+    /** N10: the leader marks a member's phone stolen: removed and a new caravan key goes to everyone else, then a notice in the new epoch. */
+    suspend fun markStolen(gid: String, memberKey: String): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (!c.isLeader || memberKey == me) return false
+        val name = members(c).firstOrNull { it.key == memberKey }?.name.orEmpty()
+        removeMember(gid, memberKey)
+        clearStolenReports(gid, memberKey)
+        val c2 = dao.caravan(gid) ?: return false
+        runCatching { sendEncrypted(c2, JSONObject().put("y", "stl").put("k", memberKey).put("nm", name.take(40)).put("n", profile.name), TTL_MS) }
+        return true
+    }
+
+    /** N10: any member reports that a member's phone (possibly their own, from a borrowed phone) was stolen; the leader gets a one-tap prompt. */
+    suspend fun reportStolen(gid: String, memberKey: String): Boolean {
+        val c = dao.caravan(gid) ?: return false
+        if (c.isLeader) return markStolen(gid, memberKey)
+        return runCatching { sendEncrypted(c, JSONObject().put("y", "stlr").put("k", memberKey).put("n", profile.name), TTL_MS); true }.getOrDefault(false)
+    }
+
+    data class StolenReport(val memberKey: String, val by: String, val atMs: Long)
+    fun stolenReports(gid: String): List<StolenReport> = runCatching {
+        val a = org.json.JSONArray(xprefs.getString("stl_$gid", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { StolenReport(it.getString("k"), it.optString("b"), it.optLong("at")) }
+    }.getOrDefault(emptyList())
+    private fun addStolenReport(gid: String, r: StolenReport) {
+        val l = (stolenReports(gid).filterNot { it.memberKey == r.memberKey && it.by == r.by } + r).takeLast(20)
+        xprefs.edit().putString("stl_$gid", org.json.JSONArray().also { a -> l.forEach { a.put(JSONObject().put("k", it.memberKey).put("b", it.by).put("at", it.atMs)) } }.toString()).apply(); _extrasVersion.value++
+    }
+    fun clearStolenReports(gid: String, memberKey: String) {
+        val l = stolenReports(gid).filterNot { it.memberKey == memberKey }
+        xprefs.edit().putString("stl_$gid", org.json.JSONArray().also { a -> l.forEach { a.put(JSONObject().put("k", it.memberKey).put("b", it.by).put("at", it.atMs)) } }.toString()).apply(); _extrasVersion.value++
+    }
+
     suspend fun removeMember(gid: String, memberKey: String) = lock.withLock {
         val c = dao.caravan(gid) ?: return@withLock
         if (!c.isLeader || memberKey == me) return@withLock
@@ -707,38 +739,55 @@ class CaravanService(private val context: Context, private val mesh: MeshManager
         val manager = canManage(c, e.senderKeyId) && e.senderKeyId != me
         val who = plain.optString("n").take(40).ifBlank { e.senderLabel }
         val d = plain.optJSONObject("d")
+        if (y == "stl" && e.senderKeyId == c.leaderKeyId && e.senderKeyId != me) {
+            val k = plain.optString("k")
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who,
+                if (k == me) tr("گوشی شما دزدیده‌شده اعلام شد و از کاروان بیرون رفت.", "أُعلن أن هاتفك مسروق وأُخرج من القافلة.", "Your phone was reported stolen and removed from the caravan.")
+                else tr("گوشی «", "هاتف «", "The phone of «") + plain.optString("nm").take(40).ifBlank { MeshIdentity.fingerprintOf(k).take(4) } + tr("» دزدیده شد؛ از کاروان بیرون رفت و کلید تازه شد. پیام‌ها دیگر به آن گوشی نمی‌رسد.", "» سُرق؛ أُخرج من القافلة وتجدد المفتاح. لن تصله الرسائل بعد الآن.", "» was stolen; it was removed and the key renewed. Messages no longer reach it."),
+                gid, icon = ir.ashganharam.app.R.drawable.ic3d_mobile_phone_off)
+        }
+        if (y == "stlr" && c.isLeader && e.senderKeyId != me) {
+            val k = plain.optString("k")
+            if (k.isNotBlank() && members(c).any { it.key == k && !it.removed }) {
+                addStolenReport(gid, StolenReport(k, who, e.createdAtMs))
+                ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who,
+                    tr("گزارش دزدیده شدن گوشی «", "بلاغ سرقة هاتف «", "Stolen-phone report for «") + (members(c).firstOrNull { it.key == k }?.name?.ifBlank { null } ?: MeshIdentity.fingerprintOf(k).take(4)) + tr("». برای بیرون کردن و تعویض کلید، صفحهٔ کاروان را باز کنید.", "». افتح صفحة القافلة لإخراجه وتجديد المفتاح.", "». Open the caravan page to remove it and renew the key."),
+                    gid, icon = ir.ashganharam.app.R.drawable.ic3d_mobile_phone_off)
+            }
+        }
         if (y == "ro" && e.senderKeyId == c.leaderKeyId && d != null) {
             val r = ir.ashganharam.app.core.caravan.Roles.fromJson(d.optJSONObject("r"))
             if (saveRoles(gid, r, d.optLong("at", e.createdAtMs)) && r[me] == ir.ashganharam.app.core.caravan.Roles.DEPUTY)
                 ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("شما معاون کاروان شدید.", "أصبحت نائب قائد القافلة.", "You are now the caravan deputy."), gid)
         }
         if (y == "sch" && manager && d != null) ir.ashganharam.app.core.caravan.Schedule.fromJson(d, e.createdAtMs)?.let { p ->
-            if (saveSchedule(gid, p)) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("🗓 برنامهٔ روزانهٔ کاروان رسید (", "🗓 وصل برنامج القافلة (", "🗓 Caravan day plan arrived (") + Geo.faDigits("${p.items.size}") + tr(" مورد)", " بنود)", " items)"), gid)
+            if (saveSchedule(gid, p)) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("برنامهٔ روزانهٔ کاروان رسید (", "وصل برنامج القافلة (", "Caravan day plan arrived (") + Geo.faDigits("${p.items.size}") + tr(" مورد)", " بنود)", " items)"), gid, icon = ir.ashganharam.app.R.drawable.ic3d_spiral_calendar)
         }
         if (y == "fm" && e.senderKeyId != me) families(gid).firstOrNull { it.fid == plain.optString("f") }?.let { f ->
             openFamily(c, ep, f, plain.optString("fc"))?.let { fd ->
-                ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name + " • " + f.name, who, if (fd.has("lat")) tr("📍 موقعیتش را برای خانواده فرستاد", "📍 أرسل موقعه للعائلة", "📍 shared their position with the family") else fd.optString("t").take(200), gid)
+                ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name + " • " + f.name, who, if (fd.has("lat")) tr("موقعیتش را برای خانواده فرستاد", "أرسل موقعه للعائلة", "shared their position with the family") else fd.optString("t").take(200), gid, icon = if (fd.has("lat")) ir.ashganharam.app.R.drawable.ic3d_round_pushpin else ir.ashganharam.app.R.drawable.ic3d_people_hugging)
             }
         }
-        if (y == "pl" && d != null && e.senderKeyId != me) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("📊 نظرسنجی: ", "📊 استطلاع: ", "📊 Poll: ") + d.optString("q").take(120), gid)
-        if (y == "st" && d?.optString("s") == "help" && e.senderKeyId != me) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("🆘 وضعیت: نیاز به کمک", "🆘 الحالة: يحتاج مساعدة", "🆘 Status: needs help"), gid)
+        if (y == "pl" && d != null && e.senderKeyId != me) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("نظرسنجی: ", "استطلاع: ", "Poll: ") + d.optString("q").take(120), gid, icon = ir.ashganharam.app.R.drawable.ic3d_bar_chart)
+        if (y == "st" && d?.optString("s") == "help" && e.senderKeyId != me) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, who, tr("وضعیت: نیاز به کمک", "الحالة: يحتاج مساعدة", "Status: needs help"), gid, icon = ir.ashganharam.app.R.drawable.ic3d_sos_button)
         if (y == "wc" && manager && System.currentTimeMillis() - e.createdAtMs < 6L * 60 * 60 * 1000 &&
             (plain.optJSONArray("only")?.let { a -> (0 until a.length()).any { a.optString(it) == me } } ?: true))
             ir.ashganharam.app.service.WellnessReceiver.ask(context, gid, c.name, plain.optString("wc").take(32))
         if (y == "wcr" && canManage(c) && e.senderKeyId != me && !plain.optBoolean("ok", true))
-            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, tr("🆘 به کمک نیاز دارد", "🆘 يحتاج مساعدة", "🆘 needs help"), gid)
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, tr("به کمک نیاز دارد", "يحتاج مساعدة", "needs help"), gid, icon = ir.ashganharam.app.R.drawable.ic3d_sos_button)
         if (y == "rc" && manager && System.currentTimeMillis() - e.createdAtMs < 2L * 60 * 60 * 1000) {
             val rc = plain.optString("rc").take(32)
             scope.launch { runCatching { sendEncrypted(c, JSONObject().put("y", "rcr").put("rc", rc).put("n", profile.name), 2L * 60 * 60 * 1000) } }
             ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { tr("مدیر کاروان", "قائد القافلة", "Caravan leader") },
-                tr("✅ حضور و غیاب: گوشی شما خودکار «حاضرم» فرستاد.", "✅ تفقّد الحضور: أرسل هاتفك «حاضر» تلقائيًا.", "✅ Roll call: your phone answered «present» automatically."), gid)
+                tr("حضور و غیاب: گوشی شما خودکار «حاضرم» فرستاد.", "تفقّد الحضور: أرسل هاتفك «حاضر» تلقائيًا.", "Roll call: your phone answered «present» automatically."), gid, icon = ir.ashganharam.app.R.drawable.ic3d_check_mark_button)
         }
         if (y == "mp" && plain.has("lat")) ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel },
-            tr("📍 محل قرار کاروان: ", "📍 مكان لقاء القافلة: ", "📍 Caravan meeting point: ") + plain.optString("lb").take(80), gid)
+            tr("محل قرار کاروان: ", "مكان لقاء القافلة: ", "Caravan meeting point: ") + plain.optString("lb").take(80), gid, icon = ir.ashganharam.app.R.drawable.ic3d_round_pushpin)
         if (y == "t" || media != null) {
             scheduleAcks(gid)
-            val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("📷 عکس ", "📷 صورة ", "📷 Photo ") else tr("🎤 پیام صوتی ", "🎤 رسالة صوتية ", "🎤 Voice message ")) + plain.optString("t")
-            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, shown, gid)
+            val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("عکس ", "صورة ", "Photo ") else tr("پیام صوتی ", "رسالة صوتية ", "Voice message ")) + plain.optString("t")
+            ir.ashganharam.app.service.Notifications.caravanMessage(context, c.name, plain.optString("n").take(40).ifBlank { e.senderLabel }, shown, gid,
+                icon = if (media == null) null else if (y == "p") ir.ashganharam.app.R.drawable.ic3d_camera else ir.ashganharam.app.R.drawable.ic3d_microphone)
         }
         return true
     }

@@ -96,7 +96,7 @@ object DayReport {
     fun text(s: Summary, caravan: String, fmtTime: (Long) -> String, fmtKm: (Double) -> String, labels: Map<String, String>): String = buildString {
         appendLine(caravan)
         s.lines.forEach { l ->
-            append(if (l in s.absent) "⚠ " else "✓ ").append(l.name)
+            append(if (l in s.absent) "✗ " else "✓ ").append(l.name)
             l.km?.let { append(" • ").append(fmtKm(it)) }
             l.status?.let { append(" • ").append(labels[it] ?: it) }
             l.lastSeenMs?.let { append(" • ").append(fmtTime(it)) }

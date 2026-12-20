@@ -1,5 +1,7 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.ui.components.IconText
+import ir.ashganharam.app.ui.components.EmojiAwareText
 import ir.ashganharam.app.core.i18n.tr
 
 import android.graphics.Bitmap
@@ -226,6 +228,8 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
     var locs by remember { mutableStateOf<List<ir.ashganharam.app.mesh.CaravanService.MemberLocation>>(emptyList()) }
     LaunchedEffect(groupId, rows.size) { locs = app.caravan.memberLocations().filter { it.groupId == groupId } }
     var confirmRemove by remember { mutableStateOf<String?>(null) }
+    var confirmStolen by remember { mutableStateOf<String?>(null) }
+    var stolenSent by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.size) }
     ScreenScaffold(c?.name ?: tr("کاروان", "القافلة", "Caravan"), onBack, Modifier.sharedContainer("caravan-$groupId"), actions = {
@@ -309,6 +313,24 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                     }
                 }
                 item(key = "mtitle") { Text(tr("اعضا", "الأعضاء", "Members"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium) }
+                item(key = "stolen") {
+                    val ver by app.caravan.extrasVersion.collectAsState()
+                    val reports = remember(ver, groupId) { if (c.isLeader) app.caravan.stolenReports(groupId) else emptyList() }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (stolenSent) InfoBanner(tr("گزارش برای مدیر کاروان فرستاده شد. مدیر با یک لمس آن گوشی را بیرون می‌کند و کلید تازه می‌شود.", "أُرسل البلاغ للقائد. يُخرج الهاتف بلمسة ويتجدد المفتاح.", "Report sent to the leader. They remove that phone with one tap and the key is renewed."), Ash.Green, icon = R.drawable.ic3d_check_mark_button)
+                        reports.groupBy { it.memberKey }.forEach { (k, rs) ->
+                            val nm = members.firstOrNull { it.key == k }?.name?.ifBlank { null } ?: MeshIdentity.fingerprintOf(k).take(4)
+                            AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Red) {
+                                IconText(R.drawable.ic3d_mobile_phone_off, tr("گزارش دزدیده شدن گوشی «", "بلاغ سرقة هاتف «", "Stolen-phone report: «") + nm + "»", color = Ash.Red, fontWeight = FontWeight.Bold, iconSize = 24.dp)
+                                Text(tr("گزارش‌دهنده: ", "المُبلِّغ: ", "Reported by: ") + rs.joinToString("، ") { it.by } + " • " + agoLabel(rs.maxOf { it.atMs }), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                                    GoldButton(tr("بیرون کن و کلید تازه", "أخرِجه وجدّد المفتاح", "Remove & renew key"), { scope.launch { app.caravan.markStolen(groupId, k) } }, Modifier.weight(1f), color = Ash.Red, textColor = androidx.compose.ui.graphics.Color.White)
+                                    GoldButton(tr("نادیده بگیر", "تجاهل", "Dismiss"), { app.caravan.clearStolenReports(groupId, k) }, Modifier.weight(1f), color = Ash.Elevated, textColor = Ash.GoldLight)
+                                }
+                            }
+                        }
+                    }
+                }
                 items(members.filter { !it.removed }, key = { it.key }) { m ->
                     val stNow = remember(rows) { app.caravan.statuses(rows, System.currentTimeMillis()) }
                     val roleNow = remember(m.key) { app.caravan.roles(groupId)[m.key] }
@@ -319,15 +341,22 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         Column(Modifier.weight(1f)) {
                             Text(m.name.ifBlank { tr("بی‌نام", "بلا اسم", "No name") } + (if (m.key == me) tr(" (شما)", " (أنت)", " (you)") else "") + (if (m.key == c.leaderKeyId) tr(" • مدیر", " • القائد", " • leader") else ""), color = Ash.Cream)
                             Text(tr("شناسهٔ گوشی ", "معرّف الهاتف ", "Phone ID ") + MeshIdentity.fingerprintOf(m.key).take(4) + (roleNow?.let { " • " + roleLabel(it) } ?: ""), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
-                            stNow[m.key]?.let { st -> Text(memberStatusLabel(st.code) + " • " + agoLabel(st.atMs), color = if (st.code == "help") Ash.Red else Ash.GoldLight, style = MaterialTheme.typography.labelSmall) }
+                            stNow[m.key]?.let { st -> IconText(memberStatusIcon(st.code), memberStatusLabel(st.code) + " • " + agoLabel(st.atMs), color = if (st.code == "help") Ash.Red else Ash.GoldLight, style = MaterialTheme.typography.labelSmall, iconSize = 16.dp) }
                             val seen = locs.firstOrNull { it.key == m.key }
-                            if (seen != null && m.key != me) Text(tr("📍 آخرین موقعیت: ", "📍 آخر موقع: ", "📍 Last position: ") + agoLabel(seen.atMs), color = Ash.Gold, style = MaterialTheme.typography.labelSmall,
+                            if (seen != null && m.key != me) IconText(R.drawable.ic3d_round_pushpin, tr("آخرین موقعیت: ", "آخر موقع: ", "Last position: ") + agoLabel(seen.atMs), color = Ash.Gold, style = MaterialTheme.typography.labelSmall, iconSize = 16.dp,
                                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = seen.lat, lon = seen.lon, routeTo = true, label = seen.name)) }, RoundedCornerShape(8.dp)))
                         }
                         if (m.key != me && m.key !in app.settings.blocked.value) { PrivateMessageButton(nav, m.key); Spacer(Modifier.width(6.dp)) }
                         if (c.isLeader && m.key != me) {
                             if (confirmRemove == m.key) TextButtonSmall(tr("حذف قطعی", "إزالة نهائية", "Remove for good")) { confirmRemove = null; scope.launch { app.caravan.removeMember(groupId, m.key) } }
-                            else TextButtonSmall(tr("حذف", "إزالة", "Remove")) { confirmRemove = m.key }
+                            else if (confirmStolen == m.key) TextButtonSmall(tr("بله، دزدیده شد", "نعم، سُرق", "Yes, stolen")) { confirmStolen = null; scope.launch { app.caravan.markStolen(groupId, m.key) } }
+                            else Column(horizontalAlignment = Alignment.End) {
+                                TextButtonSmall(tr("حذف", "إزالة", "Remove")) { confirmRemove = m.key }
+                                TextButtonSmall(tr("دزدیده شد", "سُرق", "Stolen")) { confirmStolen = m.key }
+                            }
+                        } else if (!c.isLeader && m.key != me) {
+                            if (confirmStolen == m.key) TextButtonSmall(tr("گزارش به مدیر", "أبلغ القائد", "Report to leader")) { confirmStolen = null; scope.launch { stolenSent = app.caravan.reportStolen(groupId, m.key) } }
+                            else TextButtonSmall(tr("دزدیده شد؟", "سُرق؟", "Stolen?")) { confirmStolen = m.key }
                         }
                     }
                 }
@@ -349,7 +378,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                     var label by remember { mutableStateOf("") }
                     var res by remember { mutableStateOf<String?>(null) }
                     AshCard(Modifier.fillMaxWidth()) {
-                        Text(tr("📍 محل قرار کاروان", "📍 مكان لقاء القافلة", "📍 Caravan meeting point"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                        IconText(R.drawable.ic3d_round_pushpin, tr("محل قرار کاروان", "مكان لقاء القافلة", "Caravan meeting point"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall, iconSize = 22.dp)
                         Text(tr("جای فعلی شما (GPS) به‌عنوان محل قرار برای همهٔ اعضا فرستاده می‌شود (رمزنگاری‌شده). اعضا مسیر پیاده تا آن را می‌بینند. اگر گم شدید، همین‌جا بیایید.", "يُرسَل موقعك الحالي (GPS) كمكان لقاء لجميع الأعضاء (مشفّرًا). يرى الأعضاء مسار المشي إليه. إن تاه أحد، فليأتِ إلى هنا.", "Your current position (GPS) is sent to all members as the meeting point (encrypted). Members get a walking route to it. If anyone gets lost, come here."),
                             color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(6.dp))
@@ -388,7 +417,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         val ctx = androidx.compose.ui.platform.LocalContext.current
                         var sent by remember { mutableStateOf<String?>(null) }
                         AshCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), borderColor = Ash.Gold) {
-                            Text(tr("📍 مدیر کاروان موقعیت شما را خواسته است", "📍 طلب قائد القافلة موقعك", "📍 The caravan leader asked for your position"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                            IconText(R.drawable.ic3d_round_pushpin, tr("مدیر کاروان موقعیت شما را خواسته است", "طلب قائد القافلة موقعك", "The caravan leader asked for your position"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall, iconSize = 22.dp)
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 GoldButton(tr("یک بار بفرست", "أرسل مرة", "Send once"), {
@@ -407,7 +436,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                         val ctx = androidx.compose.ui.platform.LocalContext.current
                         val here = remember(mp) { ir.ashganharam.app.core.LocationHelper.lastKnown(ctx) }
                         AshCard(Modifier.fillMaxWidth()) {
-                            Text(tr("📍 محل قرار کاروان", "📍 مكان لقاء القافلة", "📍 Caravan meeting point"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                            IconText(R.drawable.ic3d_round_pushpin, tr("محل قرار کاروان", "مكان لقاء القافلة", "Caravan meeting point"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall, iconSize = 22.dp)
                             Text(mp.label.ifBlank { tr("بدون توضیح", "دون وصف", "No description") }, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
                             val dist = here?.let { ir.ashganharam.app.core.Geo.distanceM(it.latitude, it.longitude, mp.lat, mp.lon) }
                             Text(tr("تعیین‌شده توسط ", "حدّده ", "Set by ") + mp.setBy + " • " + timeFa(mp.atMs) +
@@ -439,7 +468,7 @@ fun CaravanChatScreen(app: AshganApplication, groupId: String, nav: Navigator, o
                             val handed by handedFlow.collectAsState(initial = null)
                             app.mesh.media?.let { MediaContent(ref, it, m.isMine, if (m.isMine) handed ?: 0 else null) }
                         }
-                        if (m.text.isNotBlank()) Text(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+                        if (m.text.isNotBlank()) EmojiAwareText(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
                         val status = if (!m.isMine) "" else " • " + when (m.stage) {
                             DeliveryStage.QUEUED -> tr("در صف", "في الطابور", "Queued")
                             DeliveryStage.SENT_TO_NETWORK -> tr("ارسال شد به شبکه", "أُرسلت إلى الشبكة", "Sent to the network")

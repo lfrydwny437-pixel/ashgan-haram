@@ -11,7 +11,7 @@ object AppVisibility { @Volatile var foreground = false }
 
 object Notifications {
     /** A caravan message arrived while the app is not on screen. */
-    fun caravanMessage(c: android.content.Context, caravan: String, from: String, text: String, gid: String) {
+    fun caravanMessage(c: android.content.Context, caravan: String, from: String, text: String, gid: String, icon: Int? = null) {
         if (AppVisibility.foreground) return
         val app = c.applicationContext as? ir.ashganharam.app.AshganApplication ?: return
         if (!app.settings.isOn(ir.ashganharam.app.core.Keys.NOTIF_CARAVAN, true)) return
@@ -21,12 +21,12 @@ object Notifications {
             .putExtra(ir.ashganharam.app.MainActivity.EXTRA_ROUTE, "caravan:$gid").addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val n = androidx.core.app.NotificationCompat.Builder(c, CH_CARAVAN).setSmallIcon(ir.ashganharam.app.R.drawable.ic_stat_mesh)
-            .setContentTitle("$caravan • $from").setContentText(text.take(200)).setAutoCancel(true).setContentIntent(pi).build()
+            .setContentTitle("$caravan • $from").setContentText(body(text).take(200)).setAutoCancel(true).setContentIntent(pi).withIcon(c, icon ?: legacyIcon(text)).build()
         runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_CARAVAN + (gid.hashCode() and 0xff), n) }
     }
 
     /** A private message arrived while its conversation is not on screen. */
-    fun privateMessage(c: android.content.Context, from: String, text: String, peer: String) {
+    fun privateMessage(c: android.content.Context, from: String, text: String, peer: String, icon: Int? = null) {
         if (AppVisibility.foreground && ir.ashganharam.app.mesh.DmService.openPeer == peer) return
         val app = c.applicationContext as? ir.ashganharam.app.AshganApplication ?: return
         if (!app.settings.isOn(ir.ashganharam.app.core.Keys.NOTIF_DM, true)) return
@@ -36,12 +36,12 @@ object Notifications {
             .putExtra(ir.ashganharam.app.MainActivity.EXTRA_ROUTE, "dm:$peer").addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val n = androidx.core.app.NotificationCompat.Builder(c, CH_DM).setSmallIcon(ir.ashganharam.app.R.drawable.ic_stat_mesh)
-            .setContentTitle("🔒 $from").setContentText(text.take(200)).setAutoCancel(true).setContentIntent(pi).build()
+            .setContentTitle(from).setContentText(body(text).take(200)).setAutoCancel(true).setContentIntent(pi).withIcon(c, icon ?: legacyIcon(text) ?: ir.ashganharam.app.R.drawable.ic3d_locked).build()
         runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_DM + (peer.hashCode() and 0xff), n) }
     }
 
     /** A new lost & found post arrived (only when the user turned this on). */
-    fun lostFound(c: android.content.Context, title: String, text: String) {
+    fun lostFound(c: android.content.Context, title: String, text: String, icon: Int? = null) {
         if (AppVisibility.foreground) return
         val app = c.applicationContext as? ir.ashganharam.app.AshganApplication ?: return
         if (!app.settings.isOn(ir.ashganharam.app.core.Keys.NOTIF_LOSTFOUND, false)) return
@@ -51,8 +51,20 @@ object Notifications {
             .putExtra(ir.ashganharam.app.MainActivity.EXTRA_ROUTE, "lostfound").addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val n = androidx.core.app.NotificationCompat.Builder(c, CH_CARAVAN).setSmallIcon(ir.ashganharam.app.R.drawable.ic_stat_mesh)
-            .setContentTitle(title).setContentText(text.take(200)).setAutoCancel(true).setContentIntent(pi).build()
+            .setContentTitle(title).setContentText(text.take(200)).setAutoCancel(true).setContentIntent(pi).withIcon(c, icon).build()
         runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_LOSTFOUND, n) }
+    }
+
+    /** Messages from older versions may start with a plain emoji: shown as the 3D icon (large icon) and removed from the text. */
+    private fun legacyIcon(text: String): Int? = ir.ashganharam.app.core.Emoji3D.split(text).first
+    private fun body(text: String): String = ir.ashganharam.app.core.Emoji3D.strip(ir.ashganharam.app.core.Emoji3D.split(text).second)
+
+    private val iconCache = HashMap<Int, android.graphics.Bitmap>()
+    /** Fluent 3D icon as the notification's large icon (decoded once, ~128 px). */
+    fun androidx.core.app.NotificationCompat.Builder.withIcon(c: Context, res: Int?): androidx.core.app.NotificationCompat.Builder {
+        if (res == null) return this
+        val bmp = synchronized(iconCache) { iconCache.getOrPut(res) { android.graphics.BitmapFactory.decodeResource(c.resources, res) ?: return this } }
+        return setLargeIcon(bmp)
     }
 
     const val CH_DM = "private_messages"

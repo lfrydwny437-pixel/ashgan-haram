@@ -510,7 +510,7 @@ fun DiagnosticsScreen(app: AshganApplication, onBack: () -> Unit) {
             SettingsGroup(tr("حافظه", "الذاكرة", "Memory")) {
                 SettingsRow(tr("حافظهٔ برنامه (heap)", "ذاكرة التطبيق", "App heap"), null, null, "${snap.heapUsedMb} / ${snap.heapMaxMb} MB")
                 Divider()
-                SettingsRow(tr("RAM آزاد گوشی", "الذاكرة الحرة", "Free phone RAM"), null, null, "${snap.availRamMb} MB" + if (snap.lowMemory) " ⚠" else "")
+                SettingsRow(tr("RAM آزاد گوشی", "الذاكرة الحرة", "Free phone RAM"), null, null, "${snap.availRamMb} MB" + if (snap.lowMemory) tr(" (کم)", " (منخفضة)", " (low)") else "")
                 Divider()
                 SettingsRow(tr("کیفیت گرافیک", "جودة الرسوميات", "Graphics quality"), null, null, ir.ashganharam.app.DeviceInfo.tierLabel(app.perf.tier) + " (" + app.perf.choice + ")")
             }

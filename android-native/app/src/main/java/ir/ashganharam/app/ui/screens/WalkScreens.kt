@@ -191,6 +191,7 @@ fun WalkScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                     }
                 }
                 SettingsSwitch(tr("قابل پیدا شدن با رادار", "قابل للعثور بالرادار", "Findable by the radar"), tr("توکن چرخشی بلوتوث که فقط اعضای کاروان می‌شناسند", "رمز بلوتوث متغير لا يعرفه إلا أعضاء القافلة", "A rotating Bluetooth token only caravan members recognise"), findable, R.drawable.ic3d_satellite) { app.settings.setFlag(Keys.FINDABLE, it); ensureService() }
+                SettingsRow(tr("برنامه‌ریز پیاده‌روی خنک", "مخطط المشي في البرودة", "Cool-hours walk planner"), tr("بین مغرب و طلوع؛ اعلان شروع و پایان هر بخش", "بين المغرب والشروق؛ تنبيه بداية كل مرحلة ونهايتها", "Between maghrib and sunrise; alerts at each start and end"), R.drawable.ic3d_night_with_stars) { nav.go(Route.CoolWalkR) }
                 SettingsRow(tr("رادار گرم و سرد", "رادار ساخن وبارد", "Hot/cold radar"), tr("پیدا کردن همراه در شلوغی", "العثور على رفيق في الزحام", "Find a companion in a crowd"), R.drawable.ic3d_satellite_antenna) { nav.go(Route.Radar) }
                 SettingsRow(tr("حضور و غیاب با یک لمس", "تفقّد الحضور بلمسة", "One-tap roll call"), tr("برای مدیر کاروان", "لقائد القافلة", "For the caravan leader"), R.drawable.ic3d_clipboard) { nav.go(Route.RollCallR) }
             }
@@ -255,12 +256,17 @@ fun RadarScreen(app: AshganApplication, onBack: () -> Unit) {
                         Arrow(heading?.let { Track.arrowDeg(b, it.toDouble()).toFloat() } ?: b.toFloat(), Ash.Gold, Modifier.size(90.dp))
                     }
                 }
-                Text(when {
-                    hit == null || System.currentTimeMillis() - hit.atMs > 30_000 -> tr("سیگنالی نیست — سرد ❄️", "لا إشارة — بارد ❄️", "No signal — cold ❄️")
-                    warmth > 0.75f -> tr("خیلی نزدیک — داغ 🔥", "قريب جدًا — ساخن 🔥", "Very close — hot 🔥")
-                    warmth > 0.45f -> tr("نزدیک — گرم", "قريب — دافئ", "Close — warm")
-                    else -> tr("دور — خنک", "بعيد — فاتر", "Far — cool")
-                }, color = col, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+                val cold = hit == null || System.currentTimeMillis() - hit.atMs > 30_000
+                Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    if (cold) { Icon3D(R.drawable.ic3d_snowflake, 30.dp); Spacer(Modifier.width(8.dp)) }
+                    else if (warmth > 0.75f) { Icon3D(R.drawable.ic3d_fire, 30.dp); Spacer(Modifier.width(8.dp)) }
+                    Text(when {
+                        cold -> tr("سیگنالی نیست — سرد", "لا إشارة — بارد", "No signal — cold")
+                        warmth > 0.75f -> tr("خیلی نزدیک — داغ", "قريب جدًا — ساخن", "Very close — hot")
+                        warmth > 0.45f -> tr("نزدیک — گرم", "قريب — دافئ", "Close — warm")
+                        else -> tr("دور — خنک", "بعيد — فاتر", "Far — cool")
+                    }, color = col, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
                 if (hit != null) Text(tr("حدود ", "حوالي ", "About ") + f(ir.ashganharam.app.core.mesh2.BeaconCodec.roughMetres(smooth.toInt()).toInt()) + tr(" متر (تخمینی؛ بدن و جمعیت سیگنال را کم می‌کنند)", " م (تقديري؛ الأجسام والزحام تضعف الإشارة)", " m (rough; bodies and crowds weaken the signal)"), color = Ash.Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 lastLoc?.let { Text(tr("پیکان: سمت آخرین موقعیت ارسالی (", "السهم: اتجاه آخر موقع مُرسل (", "Arrow: towards the last shared position (") + Geo.faDigits(((System.currentTimeMillis() - it.atMs) / 60_000).toString()) + tr(" دقیقه پیش)", " دقيقة مضت)", " min ago)"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
                 GoldButton(tr("انتخاب شخص دیگر", "اختيار شخص آخر", "Pick someone else"), { target = null; smooth = -100f }, Modifier.fillMaxWidth(), color = Ash.Surface, textColor = Ash.GoldLight)

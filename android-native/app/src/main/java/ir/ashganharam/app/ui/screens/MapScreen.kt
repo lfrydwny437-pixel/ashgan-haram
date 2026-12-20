@@ -363,6 +363,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
         "sos" -> tr("درخواست کمک از شبکهٔ آفلاین", "طلب مساعدة من الشبكة دون إنترنت", "Help request from the offline network")
         "caravan" -> tr("آخرین موقعیتی که این همسفر در کاروان فرستاده", "آخر موقع أرسله هذا الرفيق في القافلة", "Last position this member shared in the caravan")
         "hazard" -> tr("گزارش امضاشدهٔ یک زائر روی شبکه؛ تأییدنشده", "بلاغ موقّع من زائر على الشبكة؛ غير موثَّق", "A pilgrim's signed report on the network; unverified")
+        "access", "women" -> tr("گزارش زائرها روی شبکه یا خبر منبع‌دار (جای عمود تخمینی)؛ تأییدنشده", "بلاغ زوار أو خبر موثّق المصدر (موقع العمود تقديري)؛ غير موثَّق", "Pilgrims' report or a sourced news item (pole position estimated); unverified")
         "pin" -> tr("نقطه‌ای که روی نقشه انتخاب کردید", "نقطة اخترتها على الخريطة", "A point you picked on the map")
         else -> tr("دادهٔ OpenStreetMap — روی زمین تأیید نشده", "بيانات OpenStreetMap — غير موثَّقة ميدانيًا", "OpenStreetMap data — not verified on the ground")
     }
@@ -442,6 +443,10 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                 s.addSource(GeoJsonSource("crowd-src"))
                 s.addSource(GeoJsonSource("hazard-src"))
                 s.addImage("hazard-icon", bitmapFromRes(context, R.drawable.ic3d_warning, 84, 0xFFE08A3C.toInt()))
+                s.addSource(GeoJsonSource("access-src"))
+                s.addImage("access-icon", bitmapFromRes(context, R.drawable.ic3d_manual_wheelchair, 84, 0xFF5B8DEF.toInt()))
+                s.addSource(GeoJsonSource("women-src"))
+                s.addImage("women-icon", bitmapFromRes(context, R.drawable.ic3d_female_sign, 84, 0xFFE07AB8.toInt()))
                 s.addSource(GeoJsonSource("caravan-src"))
                 s.addSource(GeoJsonSource("route-src"))
                 s.addSource(GeoJsonSource("start-src"))
@@ -494,6 +499,8 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     PropertyFactory.circleColor(Expression.match(Expression.get("lv"), Expression.color(0xFF4F9B70.toInt()),
                         Expression.stop(1, Expression.color(0xFFE5B65D.toInt())), Expression.stop(2, Expression.color(0xFFE08A3C.toInt())), Expression.stop(3, Expression.color(0xFFD94848.toInt())))),
                     PropertyFactory.circleOpacity(0.38f), PropertyFactory.circleBlur(0.6f)))
+                s.addLayer(pinLayer("access-layer", "access-src", "access-icon", "#9DBBF5", 10f))
+                s.addLayer(pinLayer("women-layer", "women-src", "women-icon", "#F0A8D2", 10f))
                 s.addLayer(pinLayer("hazard-layer", "hazard-src", "hazard-icon", "#E08A3C", 0f))
                 s.addLayer(pinLayer("sos-layer", "sos-src", "sos-icon", "#FF8A8A", 0f))
                 style = s
@@ -508,7 +515,7 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                     (cluster.geometry() as? Point)?.let { c -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.latitude(), c.longitude()), m.cameraPosition.zoom + 2.2), 600) }
                     return@addOnMapClickListener true
                 }
-                val f = m.queryRenderedFeatures(box, "sos-layer", "hazard-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
+                val f = m.queryRenderedFeatures(box, "sos-layer", "hazard-layer", "access-layer", "women-layer", "holy-layer", "caravan-layer", "mawkib-layer", "svc-layer").firstOrNull()
                 if (f == null) { selection = null; return@addOnMapClickListener false }
                 val pt = f.geometry() as? Point ?: return@addOnMapClickListener false
                 val kind = f.getStringProperty("kind") ?: ""
@@ -585,6 +592,20 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
             Feature.fromGeometry(Point.fromLngLat(h.lon!!, h.lat!!)).apply {
                 val ty = runCatching { org.json.JSONObject(h.extra ?: "{}").optString("ty") }.getOrDefault("")
                 addStringProperty("id", h.messageId); addStringProperty("name", ir.ashganharam.app.mesh.RescueService.hazardLabel(ty)); addStringProperty("kind", "hazard") } }))
+    }
+    val accessRows by app.rescue.flow(ir.ashganharam.app.mesh.MeshManager.ACCESS).collectAsState(initial = emptyList())
+    LaunchedEffect(style, accessRows, hazardVotes) {
+        val s = style ?: return@LaunchedEffect
+        val poles = Poles.get(context)
+        val live = accessRows.mapNotNull { r -> runCatching { org.json.JSONObject(r.extra ?: "{}") }.getOrNull()?.let { r to it } }.filter { (r, _) -> r.lat != null && r.lon != null &&
+            ir.ashganharam.app.core.rescue.Hazard.state(r.senderKeyId, hazardVotes.filter { it.refId == r.messageId }.mapNotNull { v -> runCatching { org.json.JSONObject(v.extra ?: "{}") }.getOrNull()?.let { ir.ashganharam.app.core.rescue.Hazard.Vote(v.senderKeyId, it.optBoolean("up"), v.createdAtMs) } }).first != ir.ashganharam.app.core.rescue.Hazard.State.FADED }
+        fun feat(lat: Double, lon: Double, id: String, name: String, kind: String) = Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply { addStringProperty("id", id); addStringProperty("name", name); addStringProperty("kind", kind) }
+        val wc = live.filter { it.second.optString("ty") != "women" }.map { (r, p) -> feat(r.lat!!, r.lon!!, r.messageId, ir.ashganharam.app.mesh.RescueService.accessLabel(p.optString("ty")), "access") } +
+            listOfNotNull(poles.position(1182)?.let { feat(it.first, it.second, "behzisti-1182", tr("موکب بهزیستی (ویلچر) — عمود ۱۱۸۲", "موكب الرعاية (كراسي) — العمود ١١٨٢", "Behzisti (wheelchairs) — pole 1182"), "access") })
+        val women = live.filter { it.second.optString("ty") == "women" }.map { (r, p) -> feat(r.lat!!, r.lon!!, r.messageId, ir.ashganharam.app.mesh.RescueService.accessLabel(p.optString("ty")), "women") } +
+            listOfNotNull(poles.position(1403)?.let { feat(it.first, it.second, "zeynabiyeh-1403", tr("قرارگاه زینبیه (بانوان) — عمود ۱۴۰۳", "مقر الزينبية (نساء) — العمود ١٤٠٣", "Zeynabiyeh (women) — pole 1403"), "women") })
+        (s.getSource("access-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(wc))
+        (s.getSource("women-src") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(women))
     }
     LaunchedEffect(style, sosRows) {
         val s = style ?: return@LaunchedEffect
@@ -871,6 +892,8 @@ fun MapScreen(app: AshganApplication, route: Route.MapR, onBack: (() -> Unit)?, 
                         if (sel.kind == "mawkib") GoldButton(tr("جزئیات موکب", "تفاصيل الموكب", "Mawkib details"), { nav.go(Route.MawkibDetail(sel.id)) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind == "hazard") GoldButton(tr("تأیید یا تکذیب", "تأكيد أو نفي", "Confirm or deny"), { nav.go(Route.Hazards) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind == "sos") GoldButton(tr("جزئیات درخواست", "تفاصيل الطلب", "Request details"), { nav.go(Route.Emergency) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        if (sel.kind == "access") GoldButton(tr("جزئیات و تأیید", "التفاصيل والتأكيد", "Details & confirm"), { nav.go(Route.AccessR) }, color = Ash.Elevated, textColor = Ash.Cream)
+                        if (sel.kind == "women") GoldButton(tr("سلامت بانوان", "صحة المرأة", "Women's health"), { nav.go(Route.WomenHealth) }, color = Ash.Elevated, textColor = Ash.Cream)
                         if (sel.kind != "sos" && sel.kind != "caravan" && sel.kind != "hazard") GoldButton(if (isSaved) tr("حذف از ذخیره‌ها", "إزالة من المحفوظات", "Remove from saved") else tr("ذخیره", "حفظ", "Save"), {
                             app.settings.toggleSaved(SavedPlace(sel.id, sel.name, sel.lat, sel.lon, sel.kind))
                         }, color = Ash.Elevated, textColor = Ash.Cream)

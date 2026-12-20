@@ -151,10 +151,10 @@ object WalkWatch {
                     SeparationWatch.Event.SEPARATED -> {
                         notify(app, c.groupId.hashCode(), tr("از کاروان دور شدید", "ابتعدت عن القافلة", "You are away from your caravan"),
                             tr("فاصلهٔ شما تا محل قرار «", "المسافة إلى مكان اللقاء «", "Distance to the meeting point «") + mp.label + "» " + Geo.formatDistance(d) + tr(" است.", ".", "."))
-                        runCatching { app.caravan.sendText(c.groupId, tr("⚠️ از محل قرار دور شدم (", "⚠️ ابتعدت عن مكان اللقاء (", "⚠️ I'm away from the meeting point (") + Geo.formatDistance(d) + ")") }
+                        runCatching { app.caravan.sendText(c.groupId, tr("از محل قرار دور شدم (", "ابتعدت عن مكان اللقاء (", "I'm away from the meeting point (") + Geo.formatDistance(d) + ")") }
                         runCatching { app.caravan.shareLocation(c.groupId, me.latitude, me.longitude) }
                     }
-                    SeparationWatch.Event.ARRIVED -> runCatching { app.caravan.sendText(c.groupId, tr("✅ به محل قرار رسیدم", "✅ وصلتُ إلى مكان اللقاء", "✅ I've arrived at the meeting point") + " (" + mp.label + ")") }
+                    SeparationWatch.Event.ARRIVED -> runCatching { app.caravan.sendText(c.groupId, tr("به محل قرار رسیدم", "وصلتُ إلى مكان اللقاء", "I've arrived at the meeting point") + " (" + mp.label + ")") }
                     else -> {}
                 }
             }

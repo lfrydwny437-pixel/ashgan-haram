@@ -21,7 +21,7 @@ enum class Prio(val weight: Int) {
             kind in SOS -> P0
             kind in CONTROL -> P1
             kind == "caravan-msg" -> if (carriesLocation) P1 else P2
-            kind == "dm-msg" -> P2
+            kind == "dm-msg" || kind == "assist" || kind == "assist-act" -> P2
             kind == "media-chunk" || kind == "map-piece" || kind == "apk-piece" -> P4
             else -> P3
         }

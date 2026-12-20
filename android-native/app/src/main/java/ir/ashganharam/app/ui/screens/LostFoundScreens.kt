@@ -113,8 +113,11 @@ fun LostFoundScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) 
 }
 
 @Composable
-private fun LfChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Text(label, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelLarge,
+private fun LfChip(label: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit) {
+    if (icon != null) IconText(icon, label, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelLarge, iconSize = 18.dp,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Ash.Gold else Ash.Elevated)
+            .border(1.dp, if (selected) Ash.Gold else Ash.Border, RoundedCornerShape(50)).pressable(onClick, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp))
+    else Text(label, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Ash.Gold else Ash.Elevated)
             .border(1.dp, if (selected) Ash.Gold else Ash.Border, RoundedCornerShape(50)).pressable(onClick, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp))
 }
@@ -137,8 +140,9 @@ private fun LostFoundCard(app: AshganApplication, p: LostFound.Post, modifier: M
                 if (p.authorKey == MeshIdentity.senderKeyId) { Spacer(Modifier.width(6.dp)); Pill(tr("آگهی من", "إعلاني", "Mine"), Ash.GoldLight) }
             }
             Spacer(Modifier.height(4.dp))
-            Text(if (v.visibility == Abuse.Visibility.HIDDEN_WARNING) tr("⚠️ چندین گزارش — برای دیدن بزنید", "⚠️ عدة بلاغات — اضغط للعرض", "⚠️ Several reports — tap to view") else p.title,
-                color = Ash.Cream, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            if (v.visibility == Abuse.Visibility.HIDDEN_WARNING) IconText(ir.ashganharam.app.R.drawable.ic3d_warning, tr("چندین گزارش — برای دیدن بزنید", "عدة بلاغات — اضغط للعرض", "Several reports — tap to view"),
+                color = Ash.Cream, style = MaterialTheme.typography.titleSmall, iconSize = 18.dp, maxLines = 1)
+            else Text(p.title, color = Ash.Cream, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(p.place.ifBlank { "—" } + " • " + agoLabel(p.updatedAtMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
@@ -170,7 +174,7 @@ fun LostFoundDetailScreen(app: AshganApplication, id: String, nav: Navigator, on
             Text(p.title, color = Ash.Cream, style = MaterialTheme.typography.headlineSmall)
             if (p.description.isNotBlank()) Text(p.description, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
             AshCard(Modifier.fillMaxWidth()) {
-                Text(tr("📍 محل: ", "📍 المكان: ", "📍 Place: ") + p.place.ifBlank { "—" }, color = Ash.Cream)
+                IconText(ir.ashganharam.app.R.drawable.ic3d_round_pushpin, tr("محل: ", "المكان: ", "Place: ") + p.place.ifBlank { "—" }, color = Ash.Cream)
                 Text(tr("ثبت/به‌روزرسانی: ", "النشر/التحديث: ", "Posted/updated: ") + agoLabel(p.updatedAtMs) + " • " + tr("انقضا: ", "ينتهي: ", "Expires: ") + leftLabel(p.expiresAtMs),
                     color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                 Text(tr("ثبت‌کننده: ", "الناشر: ", "Posted by: ") + personLabel(app, p.authorKey, p.authorName) + tr(" (نام را خود فرد نوشته)", " (الاسم من إدخاله)", " (self-declared name)"),
@@ -186,10 +190,10 @@ fun LostFoundDetailScreen(app: AshganApplication, id: String, nav: Navigator, on
                 }
                 InfoBanner(tr("تغییرات شما امضا و دوباره در شبکه پخش می‌شود؛ نسخهٔ تازه‌تر جای قبلی را می‌گیرد.", "تُوقَّع تغييراتك وتُنشر مجددًا؛ تحلّ النسخة الأحدث محل السابقة.", "Your change is signed and shared again; the newer version replaces the old one."))
             } else {
-                GoldButton(tr("🔒 پیام خصوصی به ثبت‌کننده", "🔒 رسالة خاصة للناشر", "🔒 Private message to the poster"), {
+                GoldButton(tr("پیام خصوصی به ثبت‌کننده", "رسالة خاصة للناشر", "Private message to the poster"), icon = ir.ashganharam.app.R.drawable.ic3d_locked, onClick = {
                     if (p.authorX.isNotBlank()) app.dm.learn(p.authorKey, p.authorX, p.authorName, null, p.updatedAtMs)
                     nav.go(Route.PrivateChat(p.authorKey))
-                }, Modifier.fillMaxWidth())
+                }, modifier = Modifier.fillMaxWidth())
                 ReportBlockBar(app, Abuse.TargetType.LOSTFOUND, p.id, p.authorKey, p.authorName.ifBlank { p.title })
             }
         }
@@ -220,8 +224,8 @@ fun LostFoundNewScreen(app: AshganApplication, nav: Navigator, onBack: () -> Uni
     ScreenScaffold(tr("آگهی تازه", "إعلان جديد", "New post"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LfChip(tr("🔎 چیزی گم کرده‌ام", "🔎 أضعت شيئًا", "🔎 I lost something"), type == LostFound.Type.LOST) { type = LostFound.Type.LOST }
-                LfChip(tr("🤲 چیزی پیدا کرده‌ام", "🤲 وجدت شيئًا", "🤲 I found something"), type == LostFound.Type.FOUND) { type = LostFound.Type.FOUND }
+                LfChip(tr("چیزی گم کرده‌ام", "أضعت شيئًا", "I lost something"), type == LostFound.Type.LOST, ir.ashganharam.app.R.drawable.ic3d_magnifying_glass) { type = LostFound.Type.LOST }
+                LfChip(tr("چیزی پیدا کرده‌ام", "وجدت شيئًا", "I found something"), type == LostFound.Type.FOUND, ir.ashganharam.app.R.drawable.ic3d_open_hands) { type = LostFound.Type.FOUND }
             }
             AnimatedContent(type, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "lfType") { t ->
                 InfoBanner(if (t == LostFound.Type.FOUND) tr("برای امنیت، همهٔ مشخصات را ننویسید (مثلاً رنگ کیف را بگویید ولی محتوایش را نه) تا صاحب واقعی با پیام خصوصی نشانه بدهد.",

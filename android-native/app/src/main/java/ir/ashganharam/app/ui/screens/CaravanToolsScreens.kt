@@ -49,12 +49,22 @@ private fun d(v: Any) = Geo.faDigits(v.toString())
 
 /** Label of a one-tap member status (§2.14). */
 fun memberStatusLabel(code: String): String = when (code) {
-    "haram" -> tr("🕌 در حرم", "🕌 في الحرم", "🕌 At the shrine")
-    "mawkib" -> tr("⛺ در موکب", "⛺ في الموكب", "⛺ At a mawkib")
-    "rest" -> tr("🛏 استراحت", "🛏 استراحة", "🛏 Resting")
-    "walk" -> tr("🚶 در مسیر", "🚶 في الطريق", "🚶 Walking")
-    "help" -> tr("🆘 نیاز به کمک", "🆘 يحتاج مساعدة", "🆘 Needs help")
+    "haram" -> tr("در حرم", "في الحرم", "At the shrine")
+    "mawkib" -> tr("در موکب", "في الموكب", "At a mawkib")
+    "rest" -> tr("استراحت", "استراحة", "Resting")
+    "walk" -> tr("در مسیر", "في الطريق", "Walking")
+    "help" -> tr("نیاز به کمک", "يحتاج مساعدة", "Needs help")
     else -> code
+}
+
+/** Fluent 3D icon of a one-tap member status. */
+fun memberStatusIcon(code: String): Int = when (code) {
+    "haram" -> ir.ashganharam.app.R.drawable.ic3d_mosque
+    "mawkib" -> ir.ashganharam.app.R.drawable.ic3d_tent
+    "rest" -> ir.ashganharam.app.R.drawable.ic3d_bed
+    "walk" -> ir.ashganharam.app.R.drawable.ic3d_person_walking
+    "help" -> ir.ashganharam.app.R.drawable.ic3d_sos_button
+    else -> ir.ashganharam.app.R.drawable.ic3d_information
 }
 
 fun roleLabel(role: String?): String = when (role) {
@@ -135,7 +145,7 @@ private fun StatusTab(app: AshganApplication, c: ir.ashganharam.app.mesh.Caravan
                                 app.caravan.sendStatus(c.groupId, code, km); sent = tr("فرستاده شد ✓", "أُرسل ✓", "Sent ✓")
                             }
                         }, RoundedCornerShape(14.dp)).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(memberStatusLabel(code), color = if (on) Color(0xFF1A1206) else Ash.Cream, style = MaterialTheme.typography.labelMedium)
+                        IconText(memberStatusIcon(code), memberStatusLabel(code), color = if (on) Color(0xFF1A1206) else Ash.Cream, style = MaterialTheme.typography.labelMedium, iconSize = 18.dp)
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -153,7 +163,8 @@ private fun StatusTab(app: AshganApplication, c: ir.ashganharam.app.mesh.Caravan
                 Spacer(Modifier.width(8.dp))
                 Text(m.name.ifBlank { MeshIdentity.fingerprintOf(m.key).take(4) } + if (m.key == me) tr(" (شما)", " (أنت)", " (you)") else "", color = Ash.Cream, modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(s?.let { memberStatusLabel(it.code) } ?: tr("بدون وضعیت", "بلا حالة", "No status"), color = if (s?.code == "help") Ash.Red else Ash.Cream, style = MaterialTheme.typography.labelMedium)
+                    if (s != null) IconText(memberStatusIcon(s.code), memberStatusLabel(s.code), color = if (s.code == "help") Ash.Red else Ash.Cream, style = MaterialTheme.typography.labelMedium, iconSize = 18.dp)
+                    else Text(tr("بدون وضعیت", "بلا حالة", "No status"), color = Ash.Cream, style = MaterialTheme.typography.labelMedium)
                     s?.let { Text(agoLabel(it.atMs) + (it.km?.let { k -> " • " + Geo.formatDistance(k * 1000) } ?: ""), color = Ash.Muted, style = MaterialTheme.typography.labelSmall) }
                 }
             }
@@ -326,7 +337,7 @@ private fun DayReportTab(app: AshganApplication, c: ir.ashganharam.app.mesh.Cara
                         l.lastSeenMs?.let { tr("آخرین خبر ", "آخر خبر ", "last heard ") + agoLabel(it) } ?: tr("بی‌خبر", "بلا خبر", "never heard")).joinToString(" • "),
                         color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                 }
-                if (l.lastLat != null && l.lastLon != null) Text("📍", modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = l.lastLat, lon = l.lastLon, routeTo = true, label = l.name)) }, RoundedCornerShape(8.dp)).padding(6.dp))
+                if (l.lastLat != null && l.lastLon != null) Icon3D(ir.ashganharam.app.R.drawable.ic3d_round_pushpin, 34.dp, Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = l.lastLat, lon = l.lastLon, routeTo = true, label = l.name)) }, RoundedCornerShape(8.dp)).padding(6.dp))
             }
         }
         GoldButton(tr("اشتراک گزارش (متن)", "مشاركة التقرير (نص)", "Share the report (text)"), {
@@ -353,13 +364,13 @@ private fun FamilyTab(app: AshganApplication, c: ir.ashganharam.app.mesh.Caravan
     if (f != null) {
         val list = remember(rows, f) { app.caravan.familyMessages(c, rows, f) }
         AshCard(Modifier.animateContentSize()) {
-            Text("👨‍👩‍👧 " + f.name, color = Ash.GoldLight, fontWeight = FontWeight.Bold)
+            IconText(ir.ashganharam.app.R.drawable.ic3d_people_hugging, f.name, color = Ash.GoldLight, fontWeight = FontWeight.Bold, iconSize = 24.dp)
             if (list.isEmpty()) Text(tr("هنوز پیامی در خانواده نیست.", "لا رسائل في العائلة بعد.", "No family messages yet."), color = Ash.Muted)
             list.takeLast(40).forEach { m ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp)).background(if (m.mine) Ash.Elevated else Ash.Surface).padding(10.dp)) {
                     Text(m.name + " • " + timeFa(m.atMs), color = Ash.GoldLight, style = MaterialTheme.typography.labelSmall)
                     m.text?.let { Text(it, color = Ash.Cream) }
-                    if (m.lat != null && m.lon != null) Text(tr("📍 موقعیت — مسیر پیاده", "📍 الموقع — مسار المشي", "📍 Position — walking route"), color = Ash.Gold,
+                    if (m.lat != null && m.lon != null) IconText(ir.ashganharam.app.R.drawable.ic3d_round_pushpin, tr("موقعیت — مسیر پیاده", "الموقع — مسار المشي", "Position — walking route"), color = Ash.Gold,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable({ nav.go(Route.MapR(lat = m.lat, lon = m.lon, routeTo = true, label = m.name)) }, RoundedCornerShape(8.dp)).padding(4.dp))
                 }
             }

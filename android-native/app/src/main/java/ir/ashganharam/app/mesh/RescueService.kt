@@ -21,6 +21,15 @@ class RescueService(private val context: Context, private val mesh: MeshManager)
                 listOf(p.optString("cv"), p.optString("d")).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { tr("اگر دیدید، به سرپرست پیام دهید.", "إن رأيته فراسل وليّه.", "If you see them, message the guardian.") }, "lostchild")
             if (e.kind == MeshManager.HAZARD && !e.isMine && near(e.lat, e.lon)) ir.ashganharam.app.service.HealthWatch.notify(context, 6000,
                 tr("گزارش خطر در مسیر", "بلاغ خطر على الطريق", "Route hazard reported"), hazardLabel(p.optString("ty")) + (p.optString("note").takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""), "hazards")
+            if (e.kind == MeshManager.ASSIST && !e.isMine && System.currentTimeMillis() - e.createdAtMs < ir.ashganharam.app.core.care.Assist.TTL_MS) {
+                val app = context.applicationContext as? ir.ashganharam.app.AshganApplication
+                val volunteer = app != null && (app.settings.isOn(ir.ashganharam.app.core.Keys.MEDIC_ROLE, false) || app.care.helperRole)
+                val me = ir.ashganharam.app.core.LocationHelper.lastKnown(context)
+                val d = if (me != null && e.lat != null && e.lon != null) ir.ashganharam.app.core.Geo.distanceM(me.latitude, me.longitude, e.lat, e.lon) else null
+                if (ir.ashganharam.app.core.care.Assist.shouldNotify(volunteer, d)) ir.ashganharam.app.service.HealthWatch.notify(context, 6200 + (e.messageId.hashCode() and 0xff),
+                    tr("درخواست کمک برای ویلچر", "طلب مساعدة لكرسي متحرك", "Wheelchair help request"),
+                    assistLabel(p.optString("k")) + (d?.let { " • " + ir.ashganharam.app.core.Geo.formatDistance(it) } ?: "") + (p.optString("note").takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""), "access")
+            }
         }
     }
 
@@ -72,7 +81,37 @@ class RescueService(private val context: Context, private val mesh: MeshManager)
         mesh.publish(MeshManager.RIDE, mesh.identityPayload(p), ir.ashganharam.app.core.pilgrim.RideBoard.TTL_MS, 6, body = (from + " → " + to).take(130), extra = p.toString())
     }
 
+    /** N8/N13: a pilgrim-reported access point (wheelchair lending/repair, women-only mawkib or clinic, ramp). Signed, 24 h. */
+    suspend fun reportAccess(type: String, note: String, lat: Double, lon: Double) {
+        val p = JSONObject().put("ty", type).put("note", note.take(200)).put("lat", lat).put("lon", lon)
+        mesh.publish(MeshManager.ACCESS, mesh.identityPayload(p), ir.ashganharam.app.core.care.AccessPoint.TTL_MS, 6, body = note.take(200), lat = lat, lon = lon, extra = p.toString())
+    }
+
+    /** N13: «help with a wheelchair» (P2, 2 h). Name and position go with it so a volunteer can find the person. */
+    suspend fun requestAssist(kind: String, note: String, lat: Double?, lon: Double?) {
+        val p = JSONObject().put("k", kind).put("note", note.take(200))
+        if (lat != null && lon != null) p.put("lat", lat).put("lon", lon)
+        mesh.publish(MeshManager.ASSIST, mesh.identityPayload(p), ir.ashganharam.app.core.care.Assist.TTL_MS, 6, body = note.take(200), lat = lat, lon = lon, extra = p.toString())
+    }
+
+    suspend fun assistAct(assistId: String, act: String) {
+        val p = JSONObject().put("aid", assistId).put("act", act)
+        mesh.publish(MeshManager.ASSIST_ACT, mesh.identityPayload(p), ir.ashganharam.app.core.care.Assist.TTL_MS, 6, refId = assistId, extra = p.toString())
+    }
+
     companion object {
+        fun accessLabel(t: String) = when (t) {
+            "wc_lend" -> tr("امانت ویلچر/کالسکه", "أمانات الكراسي والعربات", "Wheelchair/stroller lending")
+            "wc_repair" -> tr("تعمیر ویلچر", "تصليح الكراسي المتحركة", "Wheelchair repair")
+            "women" -> tr("موکب یا درمانگاه ویژهٔ بانوان", "موكب أو مستوصف خاص بالنساء", "Women-only mawkib or clinic")
+            else -> tr("مسیر قابل عبور با ویلچر", "ممر مناسب للكرسي", "Wheelchair-accessible way")
+        }
+        fun assistLabel(k: String) = when (k) {
+            "push" -> tr("کمک برای هل دادن ویلچر", "مساعدة في دفع الكرسي", "Help pushing a wheelchair")
+            "carry" -> tr("کمک برای جابه‌جایی/بلند کردن", "مساعدة في النقل أو الرفع", "Help moving / lifting")
+            "repair" -> tr("ویلچر خراب شده", "تعطل الكرسي المتحرك", "Wheelchair broke down")
+            else -> tr("همراهی تا مقصد", "مرافقة إلى الوجهة", "Escort to a place")
+        }
         fun hazardLabel(t: String) = when (t) {
             "closed" -> tr("مسیر بسته", "طريق مغلق", "Road closed")
             "flood" -> tr("آب‌گرفتگی", "غمر بالمياه", "Flooding")

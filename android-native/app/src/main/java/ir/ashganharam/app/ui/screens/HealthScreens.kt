@@ -84,6 +84,8 @@ fun HealthScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
                 SettingsSwitch(tr("یادآور آب و استراحت", "تذكير الماء والراحة", "Water & rest reminder"), tr("هنگام پیاده‌روی؛ ساعت ۱۱ تا ۱۶ هر نیم ساعت", "أثناء المشي؛ من ١١ إلى ١٦ كل نصف ساعة", "While walking; every 30 min from 11 to 16"), water, R.drawable.ic3d_droplet) {
                     app.settings.setFlag(Keys.WATER_REMINDER, it); if (it) { app.settings.setFlag(Keys.STEP_COUNT, true); if (!app.settings.isOn(Keys.BG_SERVICE, true)) { app.settings.setFlag(Keys.BG_SERVICE, true); ir.ashganharam.app.service.MeshForegroundService.start(context) }; ir.ashganharam.app.service.WalkWatch.sync(context) } }
                 SettingsRow(tr("کمک‌های اولیهٔ آفلاین", "الإسعافات الأولية دون إنترنت", "Offline first aid"), tr("گرمازدگی، کم‌آبی، تاول، اسهال، غش، سوختگی", "ضربة الشمس، الجفاف، البثور، الإسهال، الإغماء، الحروق", "Heat stroke, dehydration, blisters, diarrhoea, fainting, burns"), R.drawable.ic3d_medical_symbol) { nav.go(Route.FirstAid) }
+                SettingsRow(tr("غذا، ORS و آب سالم", "الطعام والإرواء والماء السليم", "Food, ORS & safe water"), tr("تایمر یک‌ساعتهٔ غذا، محاسبه‌گر ORS، یادآور آب بسته‌بندی", "مؤقّت الطعام، حاسبة الإرواء، تذكير الماء المعبأ", "One-hour food timer, ORS calculator, packaged-water reminder"), R.drawable.ic3d_pot_of_food) { nav.go(Route.FoodSafety) }
+                SettingsRow(tr("سلامت بانوان", "صحة المرأة", "Women's health"), tr("تقویم پنهان و رمزنگاری‌شده، نشانه‌های خطر بارداری، عبارات عربی، موکب ویژهٔ بانوان", "تقويم خاص مشفّر، علامات خطر الحمل، عبارات، مواكب النساء", "Private encrypted calendar, pregnancy danger signs, Arabic phrases, women-only mawkibs"), R.drawable.ic3d_female_sign) { nav.go(Route.WomenHealth) }
                 SettingsRow(tr("یادآور دارو", "تذكير الدواء", "Medication reminder"), tr("با تنظیم خودکار ساعت ایران/عراق", "مع ضبط تلقائي لوقت إيران/العراق", "Adjusts to Iran/Iraq time automatically"), R.drawable.ic3d_pill) { nav.go(Route.Meds) }
                 SettingsSwitch(tr("حالت بقا برای کل برنامه", "وضع البقاء للتطبيق كله", "Survival mode for the whole app"), tr("صفحهٔ مشکی، بدون انیمیشن، فقط SOS و کاروان", "شاشة سوداء، دون حركة، SOS والقافلة فقط", "Black screen, no animation, SOS and caravan only"), survival, R.drawable.ic3d_low_battery) {
                     app.settings.setFlag(Keys.SURVIVAL_MODE, it); if (it) { app.settings.setFlag(Keys.LOW_POWER_MESH, true); app.settings.setFlag(Keys.THEME_AMOLED, true); app.settings.setReduceMotion(true); app.mesh.powerChanged() } }
@@ -153,7 +155,7 @@ fun FirstAidScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon3D(t.icon, 40.dp); Spacer(Modifier.width(10.dp)); Text(t.title, color = Ash.Cream, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(if (open == i) "▴" else "▾", color = Ash.Muted) }
                     if (open == i) {
                         t.steps.forEachIndexed { j, s -> Text(n(j + 1) + ". " + s, color = Ash.Cream, modifier = Modifier.padding(top = 6.dp)) }
-                        Text("⚠ " + t.danger, color = Ash.Red, modifier = Modifier.padding(top = 8.dp))
+                        IconText(R.drawable.ic3d_warning, t.danger, color = Ash.Red, modifier = Modifier.padding(top = 8.dp))
                         Box(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ash.Surface).padding(12.dp)) { Text(t.arabic, color = Ash.GoldLight, fontSize = 20.sp) }
                     }
                 }
@@ -236,7 +238,7 @@ fun MedsScreen(app: AshganApplication, onBack: () -> Unit) {
                         }
                         Text("×", color = Ash.Muted, fontSize = 22.sp, modifier = Modifier.clip(CircleShape).pressable({ MedAlarm.cancel(context, m.id); m.boxDoc?.let { runCatching { app.docs.remove(it) } }; app.health.removeMed(m.id) }, CircleShape).padding(10.dp))
                     }
-                    if (banned) Text(tr("⚠ این دارو کدئین دارد؛ ورودش به عراق ممنوع اعلام شده است. پیش از سفر با پزشک دربارهٔ جایگزین مشورت کنید.", "⚠ هذا الدواء يحتوي على الكودايين؛ أُعلن منع إدخاله إلى العراق. استشر طبيبك عن بديل قبل السفر.", "⚠ This medicine contains codeine; taking it into Iraq has been announced as banned. Ask your doctor about an alternative before travelling."), color = Ash.Red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                    if (banned) IconText(R.drawable.ic3d_warning, tr("این دارو کدئین دارد؛ ورودش به عراق ممنوع اعلام شده است. پیش از سفر با پزشک دربارهٔ جایگزین مشورت کنید.", "هذا الدواء يحتوي على الكودايين؛ أُعلن منع إدخاله إلى العراق. استشر طبيبك عن بديل قبل السفر.", "This medicine contains codeine; taking it into Iraq has been announced as banned. Ask your doctor about an alternative before travelling."), color = Ash.Red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GoldButton(tr("کارت عربی", "بطاقة عربية", "Arabic card"), { cardFor = m }, Modifier.weight(1f))
                         GoldButton(if (m.boxDoc == null) tr("عکس جعبه", "صورة العلبة", "Box photo") else tr("دیدن جعبه", "عرض العلبة", "View box"), {
@@ -252,7 +254,7 @@ fun MedsScreen(app: AshganApplication, onBack: () -> Unit) {
                 Spacer(Modifier.height(6.dp)); AshField(dose, { dose = it.take(40) }, tr("مقدار (مثلاً ۵۰۰ میلی‌گرم، یک قرص)", "الجرعة", "Dose"), singleLine = true)
                 Spacer(Modifier.height(6.dp)); AshField(times, { times = it.take(60) }, tr("ساعت‌ها: 08:00, 20:00", "الأوقات: 08:00, 20:00", "Times: 08:00, 20:00"), singleLine = true, keyboard = KeyboardOptions(keyboardType = KeyboardType.Text))
                 if (ir.ashganharam.app.core.pilgrim.MedCard.banned(name) || ir.ashganharam.app.core.pilgrim.MedCard.banned(generic))
-                    Text(tr("⚠ کدئین‌دار — ورود به عراق ممنوع اعلام شده", "⚠ يحتوي على الكودايين — ممنوع إدخاله", "⚠ Contains codeine — announced as banned in Iraq"), color = Ash.Red, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                    IconText(R.drawable.ic3d_warning, tr("کدئین‌دار — ورود به عراق ممنوع اعلام شده", "يحتوي على الكودايين — ممنوع إدخاله", "Contains codeine — announced as banned in Iraq"), color = Ash.Red, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
                 SettingsSwitch(tr("ساعت محلی همان‌جا که هستم", "التوقيت المحلي حيث أكون", "Local time where I am"), tr("خاموش = همیشه به ساعت ایران (برای داروهای دقیق مثل انسولین با پزشک مشورت کنید)", "مطفأ = دائمًا بتوقيت إيران", "Off = always Iran time (ask your doctor for time-critical drugs)"), local, null) { local = it }
                 val parsed = times.split(',', '،', ' ').map { it.trim() }.filter { it.isNotEmpty() }
                 val ok = name.isNotBlank() && parsed.isNotEmpty() && parsed.all { Medication.validTime(it) }
@@ -409,7 +411,7 @@ fun ExpensesScreen(app: AshganApplication, onBack: () -> Unit) {
             }
             val active = caravans.filter { it.status == "active" }
             if (active.isNotEmpty() && list.isNotEmpty()) GoldButton(if (shared) tr("فرستاده شد ✓", "أُرسل ✓", "Sent ✓") else tr("فرستادن خلاصهٔ تسویه به کاروان (رمزنگاری‌شده)", "إرسال ملخص التسوية للقافلة (مشفّر)", "Send the settle-up summary to the caravan (encrypted)"), {
-                val text = tr("🧾 تسویهٔ خرج سفر:\n", "🧾 تسوية المصاريف:\n", "🧾 Trip settle-up:\n") + listOf("IQD", "IRR", "USD").flatMap { cur -> Ledger.settle(Ledger.balances(list, cur)).map { (a, b, x) -> "$a → $b: ${"%,d".format(x)} $cur" } }.joinToString("\n")
+                val text = tr("تسویهٔ خرج سفر:\n", "تسوية المصاريف:\n", "Trip settle-up:\n") + listOf("IQD", "IRR", "USD").flatMap { cur -> Ledger.settle(Ledger.balances(list, cur)).map { (a, b, x) -> "$a → $b: ${"%,d".format(x)} $cur" } }.joinToString("\n")
                 scope.launch { app.caravan.sendText(active.first().groupId, text); shared = true }
             }, Modifier.fillMaxWidth(), color = Ash.Surface, textColor = Ash.GoldLight)
         }

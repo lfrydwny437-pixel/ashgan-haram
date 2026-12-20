@@ -97,7 +97,7 @@ fun PrivateChatsScreen(app: AshganApplication, nav: Navigator, onBack: () -> Uni
                     Avatar(c.avatar, c.name, 44.dp); Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(c.name + " • " + MeshIdentity.fingerprintOf(c.peer).take(4), color = Ash.Cream, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                        Text(c.lastText, color = Ash.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        EmojiAwareText(c.lastText, color = Ash.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                         if (waiting > 0) Text(Geo.faDigits("$waiting") + tr(" پیام منتظر کلید", " رسالة بانتظار المفتاح", " waiting for the key"), color = Ash.Gold, style = MaterialTheme.typography.labelSmall)
                     }
                     Text(timeFa(c.lastAtMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
@@ -127,7 +127,7 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
     val listState = rememberLazyListState()
     LaunchedEffect(items.size, myPending.size) { val n = items.size + myPending.size; if (n > 0) listState.animateScrollToItem(n) }
     val title = personLabel(app, peer, rows.lastOrNull { !it.isMine && it.senderName.isNotBlank() }?.senderName.orEmpty())
-    ScreenScaffold("🔒 $title", onBack, Modifier.sharedContainer("dm-$peer"), actions = {
+    ScreenScaffold(title, onBack, Modifier.sharedContainer("dm-$peer"), actions = {
         Text(if (showSafety) tr("پیام‌ها", "الرسائل", "Messages") else tr("امنیت", "الأمان", "Safety"), color = Ash.GoldLight, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable({ showSafety = !showSafety }, RoundedCornerShape(10.dp)).padding(8.dp))
     }) {
@@ -147,7 +147,7 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
                 else if (!hasKey) InfoBanner(tr("کلید رمزنگاری این شخص هنوز به گوشی شما نرسیده. درخواست کلید فرستاده شد؛ پیام‌هایتان آماده می‌ماند و به محض رسیدن کلید خودکار رمز و ارسال می‌شود.",
                     "لم يصل مفتاح تشفير هذا الشخص إلى هاتفك بعد. أُرسل طلب المفتاح؛ تبقى رسائلك جاهزة وتُشفَّر وتُرسَل تلقائيًا فور وصوله.",
                     "This person's encryption key has not reached your phone yet. A key request was sent; your messages stay ready and are encrypted and sent automatically as soon as it arrives."))
-                else InfoBanner(tr("🔒 رمزنگاری سرتاسری فعال است.", "🔒 التشفير الطرفي مفعّل.", "🔒 End-to-end encryption is on."), Ash.Green)
+                else InfoBanner(tr("رمزنگاری سرتاسری فعال است.", "التشفير الطرفي مفعّل.", "End-to-end encryption is on."), Ash.Green, icon = ir.ashganharam.app.R.drawable.ic3d_locked)
                 if (!blocked) LiveLocationCard(app, peer, rows, hasKey, title, nav)
             }
             if (!blocked && items.isEmpty() && myPending.isEmpty()) item(key = "empty") {
@@ -163,7 +163,7 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
                             val handed by handedFlow.collectAsState(initial = null)
                             app.mesh.media?.let { MediaContent(ref, it, m.isMine, if (m.isMine) handed ?: 0 else null) }
                         }
-                        if (m.text.isNotBlank()) Text(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+                        if (m.text.isNotBlank()) EmojiAwareText(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
                         val status = if (!m.isMine) "" else " • " + when (m.stage) {
                             DeliveryStage.QUEUED -> tr("در صف", "في الطابور", "Queued")
                             DeliveryStage.SENT_TO_NETWORK -> tr("ارسال شد به شبکه", "أُرسلت إلى الشبكة", "Sent to the network")
@@ -222,7 +222,7 @@ private fun LiveLocationCard(app: AshganApplication, peer: String, rows: List<ir
     fun f(ms: Long) = ir.ashganharam.app.core.Geo.faDigits(java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ms)))
     Column(Modifier.padding(top = 8.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (theirs != null) AshCard(Modifier.fillMaxWidth(), borderColor = Ash.Gold) {
-            Text(tr("📍 موقعیت زندهٔ ", "📍 الموقع المباشر لـ ", "📍 Live location of ") + title, color = Ash.GoldLight, fontWeight = FontWeight.Bold)
+            IconText(ir.ashganharam.app.R.drawable.ic3d_round_pushpin, tr("موقعیت زندهٔ ", "الموقع المباشر لـ ", "Live location of ") + title, color = Ash.GoldLight, fontWeight = FontWeight.Bold, iconSize = 22.dp)
             Text(tr("به‌روزرسانی ", "تحديث ", "Updated ") + agoLabel(theirs.atMs) + tr(" • تا ", " • حتى ", " • until ") + f(theirs.expMs), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
             GoldButton(tr("نمایش و مسیر پیاده", "عرض ومسار المشي", "Show and walk there"), { nav.go(Route.MapR(lat = theirs.lat, lon = theirs.lon, routeTo = true, label = title)) }, Modifier.fillMaxWidth().padding(top = 6.dp))
         }
@@ -231,7 +231,7 @@ private fun LiveLocationCard(app: AshganApplication, peer: String, rows: List<ir
             Text(tr("رمزنگاری سرتاسری؛ هر نقطه با پایان اشتراک منقضی می‌شود.", "تشفير طرفي؛ تنتهي كل نقطة بانتهاء المشاركة.", "End-to-end encrypted; every point expires when the share ends."), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
             GoldButton(tr("توقف اشتراک", "إيقاف المشاركة", "Stop sharing"), { app.dm.stopLive(peer) }, Modifier.fillMaxWidth().padding(top = 6.dp), color = Ash.Elevated, textColor = Ash.Cream)
         } else if (hasKey) {
-            if (!choose) GoldButton(tr("📍 اشتراک موقتِ موقعیت زنده", "📍 مشاركة مؤقتة للموقع المباشر", "📍 Share live location for a while"), { choose = true }, Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
+            if (!choose) GoldButton(tr("اشتراک موقتِ موقعیت زنده", "مشاركة مؤقتة للموقع المباشر", "Share live location for a while"), icon = ir.ashganharam.app.R.drawable.ic3d_round_pushpin, onClick = { choose = true }, modifier = Modifier.fillMaxWidth(), color = Ash.Elevated, textColor = Ash.GoldLight)
             else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ir.ashganharam.app.core.caravan.LiveShare.DURATIONS_MIN.forEach { m ->
                     GoldButton(when (m) { 15 -> tr("۱۵ دقیقه", "١٥ دقيقة", "15 min"); 60 -> tr("۱ ساعت", "ساعة", "1 hour"); else -> tr("۳ ساعت", "٣ ساعات", "3 hours") }, {

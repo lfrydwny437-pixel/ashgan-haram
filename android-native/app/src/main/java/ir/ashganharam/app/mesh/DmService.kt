@@ -257,7 +257,7 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
             dao.setDecrypted(e.messageId, "", name, null, extra.toString())
             if (first && exp > System.currentTimeMillis() && extra.has("lat") && !isBlocked(e.senderKeyId) && openPeer != e.senderKeyId)
                 ir.ashganharam.app.service.Notifications.privateMessage(context, name.ifBlank { tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(e.senderKeyId).take(4) },
-                    tr("📍 موقعیت زنده‌اش را با شما به اشتراک گذاشت", "📍 شارك موقعه المباشر معك", "📍 shared their live location with you"), e.senderKeyId)
+                    tr("موقعیت زنده‌اش را با شما به اشتراک گذاشت", "شارك موقعه المباشر معك", "shared their live location with you"), e.senderKeyId, icon = ir.ashganharam.app.R.drawable.ic3d_round_pushpin)
             return
         }
         dao.setDecrypted(e.messageId, if (y == "t" || media != null) plain.optString("t").take(1000) else "", name, null, extra.toString())
@@ -265,8 +265,9 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
         if ((y == "t" || media != null) && !isBlocked(e.senderKeyId)) {
             scheduleAck(e.senderKeyId)
             if (openPeer != e.senderKeyId) {
-                val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("📷 عکس ", "📷 صورة ", "📷 Photo ") else tr("🎤 پیام صوتی ", "🎤 رسالة صوتية ", "🎤 Voice message ")) + plain.optString("t")
-                ir.ashganharam.app.service.Notifications.privateMessage(context, name.ifBlank { tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(e.senderKeyId).take(4) }, shown, e.senderKeyId)
+                val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("عکس ", "صورة ", "Photo ") else tr("پیام صوتی ", "رسالة صوتية ", "Voice message ")) + plain.optString("t")
+                ir.ashganharam.app.service.Notifications.privateMessage(context, name.ifBlank { tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(e.senderKeyId).take(4) }, shown, e.senderKeyId,
+                    icon = if (media == null) null else if (y == "p") ir.ashganharam.app.R.drawable.ic3d_camera else ir.ashganharam.app.R.drawable.ic3d_microphone)
             }
         }
     }
@@ -306,7 +307,7 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
             val name = d?.name?.takeIf { it.isNotBlank() } ?: list.lastOrNull { !it.isMine && it.senderName.isNotBlank() }?.senderName
                 ?: (tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(peer).take(4))
             val preview = when {
-                last.media != null -> if (last.media.contains("\"k\":\"p\"")) tr("📷 عکس", "📷 صورة", "📷 Photo") else tr("🎤 پیام صوتی", "🎤 رسالة صوتية", "🎤 Voice message")
+                last.media != null -> if (last.media.contains("\"k\":\"p\"")) tr("عکس", "صورة", "Photo") else tr("پیام صوتی", "رسالة صوتية", "Voice message")
                 else -> last.text.orEmpty()
             }
             Conversation(peer, name, d?.avatar, (if (last.isMine) tr("من: ", "أنا: ", "Me: ") else "") + preview, last.createdAtMs, !last.isMine)

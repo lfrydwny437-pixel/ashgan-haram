@@ -166,8 +166,11 @@ fun FeedbackScreen(app: AshganApplication, onBack: () -> Unit) {
             if (items.isNotEmpty()) Text(tr("نظرهای من", "آرائي", "My feedback"), color = Ash.GoldLight, fontWeight = FontWeight.Bold)
             items.reversed().forEach { i ->
                 AshCard(borderColor = if (i.queued) Ash.Gold.copy(alpha = 0.6f) else Ash.Border) {
-                    Text("★".repeat(i.stars) + " • " + categoryLabel(i.category) + " • " + if (i.queued) tr("در صف", "في الطابور", "Queued") else tr("باز شد برای ارسال", "فُتح للإرسال", "Opened to send"),
-                        color = if (i.queued) Ash.Gold else Ash.Muted, style = MaterialTheme.typography.labelMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        repeat(i.stars) { Icon3D(R.drawable.ic3d_star, 16.dp) }
+                        Text(" • " + categoryLabel(i.category) + " • " + if (i.queued) tr("در صف", "في الطابور", "Queued") else tr("باز شد برای ارسال", "فُتح للإرسال", "Opened to send"),
+                            color = if (i.queued) Ash.Gold else Ash.Muted, style = MaterialTheme.typography.labelMedium)
+                    }
                     if (i.text.isNotBlank()) Text(i.text.take(240), color = Ash.Cream, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GoldButton("GitHub", { if (sendFeedbackGithub(context, i)) app.feedback.markSent(i.id, System.currentTimeMillis()) }, Modifier.weight(1f), enabled = online)

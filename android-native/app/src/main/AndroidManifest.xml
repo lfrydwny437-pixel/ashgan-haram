@@ -82,6 +82,7 @@
         <receiver android:name=".service.PrayerReceiver" android:exported="false" />
         <receiver android:name=".service.WellnessReceiver" android:exported="false" />
         <receiver android:name=".service.ScheduleReceiver" android:exported="false" />
+        <receiver android:name=".service.CareReceiver" android:exported="false" />
         <receiver android:name=".service.MedReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

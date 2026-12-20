@@ -158,13 +158,13 @@ fun Pill(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun InfoBanner(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier) {
+fun InfoBanner(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier, icon: Int? = null) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.12f))
             .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        if (icon != null) Icon3D(icon, 24.dp) else Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
         Text(text, color = Ash.Cream, style = MaterialTheme.typography.bodySmall)
     }
@@ -180,7 +180,7 @@ fun EmptyState(icon: Int, title: String, body: String, modifier: Modifier = Modi
 }
 
 @Composable
-fun GoldButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Ash.Gold, textColor: Color = Color(0xFF1A1206)) {
+fun GoldButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Ash.Gold, textColor: Color = Color(0xFF1A1206), icon: Int? = null) {
     Box(
         modifier.then(if (enabled) Modifier.pressable(onClick, RoundedCornerShape(50)) else Modifier)
             .clip(RoundedCornerShape(50))
@@ -189,7 +189,33 @@ fun GoldButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .padding(horizontal = 26.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (enabled) textColor else Ash.Muted, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+        if (icon == null) Text(text, color = if (enabled) textColor else Ash.Muted, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.graphicsLayer { })
+        else IconText(icon, text, color = if (enabled) textColor else Ash.Muted, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, iconSize = 22.dp)
     }
+}
+
+/** A Fluent 3D icon followed by text (replaces the old "emoji + text" labels). */
+@Composable
+fun IconText(
+    icon: Int, text: String, modifier: Modifier = Modifier, color: Color = Ash.Cream,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+    fontWeight: androidx.compose.ui.text.font.FontWeight? = null, iconSize: Dp = 20.dp, maxLines: Int = Int.MAX_VALUE,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon3D(icon, iconSize); Spacer(Modifier.width(6.dp))
+        Text(text, color = color, style = style, fontWeight = fontWeight, maxLines = maxLines)
+    }
+}
+
+/** Text that may start with a plain emoji (e.g. a message from an older version): the emoji is drawn as its 3D icon. */
+@Composable
+fun EmojiAwareText(
+    text: String, modifier: Modifier = Modifier, color: Color = Ash.Cream,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge, maxLines: Int = Int.MAX_VALUE,
+) {
+    val (icon, rest) = remember(text) { ir.ashganharam.app.core.Emoji3D.split(text) }
+    val clean = remember(rest) { ir.ashganharam.app.core.Emoji3D.strip(rest) }
+    if (icon == null) Text(clean, modifier, color = color, style = style, maxLines = maxLines)
+    else IconText(icon, clean, modifier, color, style, iconSize = 22.dp, maxLines = maxLines)
 }

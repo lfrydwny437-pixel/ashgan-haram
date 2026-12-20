@@ -1,5 +1,6 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.ui.components.EmojiAwareText
 import ir.ashganharam.app.core.i18n.tr
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -291,7 +292,7 @@ private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication, nav: Naviga
                     color = Ash.GoldLight, style = MaterialTheme.typography.labelMedium)
                 if (!m.isMine && nav != null) {
                     Spacer(Modifier.width(6.dp))
-                    Text("🔒", modifier = Modifier.clip(CircleShape).pressable({ nav.go(Route.PrivateChat(m.senderKeyId)) }, CircleShape).padding(4.dp))
+                    Icon3D(ir.ashganharam.app.R.drawable.ic3d_locked, 28.dp, Modifier.clip(CircleShape).pressable({ nav.go(Route.PrivateChat(m.senderKeyId)) }, CircleShape).padding(4.dp))
                 }
             }
             val ref = remember(m.extra) { mediaRefOf(m.extra) }
@@ -301,7 +302,7 @@ private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication, nav: Naviga
                 val handed by handedFlow.collectAsState(initial = null)
                 app.mesh.media?.let { MediaContent(ref, it, m.isMine, if (m.isMine) handed ?: 0 else null) }
             }
-            if (m.body.isNotBlank()) Text(m.body, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
+            if (m.body.isNotBlank()) EmojiAwareText(m.body, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
             val status = if (m.isMine) {
                 if (m.handedToPeers == 0) tr("در صف — هنوز به هیچ گوشی تحویل نشده", "في الطابور — لم يُسلَّم لأي هاتف بعد", "Queued — not handed to any phone yet") else tr("تحویل به ", "سُلِّم إلى ", "Handed to ") + Geo.faDigits("${m.handedToPeers}") + tr(" گوشی نزدیک (تأیید خواندن ندارد)", " هاتف قريب (لا يوجد تأكيد قراءة)", " nearby phones (no read receipts)")
             } else tr("از طریق ", "عبر ", "via ") + Geo.faDigits("${m.hopCount}") + tr(" واسطه", " وسيط", " relays")

@@ -181,7 +181,7 @@ class MedReceiver : BroadcastReceiver() {
             MedAlarm.ACTION_FIRE -> id?.let { MedAlarm.fire(c, it) }
             MedAlarm.ACTION_TAKEN -> id?.let { NotificationManagerCompat.from(c).cancel(5800 + (it.hashCode() and 0xff)) }
             MedAlarm.ACTION_LATER -> id?.let { MedAlarm.later(c, it) }
-            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { MedAlarm.rescheduleAll(c); PrayerAlarm.schedule(c); ScheduleAlarm.schedule(c) }
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { MedAlarm.rescheduleAll(c); PrayerAlarm.schedule(c); ScheduleAlarm.schedule(c); CareAlarm.schedule(c) }
         }
     }
 }

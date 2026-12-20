@@ -55,7 +55,7 @@ class CaravanExtrasTest {
             DayReport.Line("c", "جواد", null, null, null, null, null, null)), now)
         assertEquals(2, s.absent.size); assertEquals("a", s.lines.last().member)
         val t = DayReport.text(s, "کاروان", { "t" }, { "${it.toInt()} km" }, mapOf("rest" to "استراحت"))
-        assertTrue(t.contains("✓ علی • 12 km • استراحت")); assertTrue(t.contains("⚠ جواد"))
+        assertTrue(t.contains("✓ علی • 12 km • استراحت")); assertTrue(t.contains("✗ جواد"))  // v1.15: no plain emoji in shared text
     }
 
     @Test fun liveShareTiming() {

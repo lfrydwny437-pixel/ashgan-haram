@@ -30,8 +30,8 @@ class LostFoundService(private val context: Context, private val mesh: MeshManag
             val post = LostFound.parse(p, e.senderKeyId, System.currentTimeMillis())
             if (post != null && !post.deleted && !post.resolved && post.updatedAtMs > System.currentTimeMillis() - 60 * 60_000)
                 ir.ashganharam.app.service.Notifications.lostFound(context,
-                    if (post.type == LostFound.Type.LOST) tr("🔎 گمشده: ", "🔎 مفقود: ", "🔎 Lost: ") + post.title else tr("🤲 پیدا شده: ", "🤲 تم العثور: ", "🤲 Found: ") + post.title,
-                    post.place)
+                    if (post.type == LostFound.Type.LOST) tr("گمشده: ", "مفقود: ", "Lost: ") + post.title else tr("پیدا شده: ", "تم العثور: ", "Found: ") + post.title,
+                    post.place, icon = if (post.type == LostFound.Type.LOST) ir.ashganharam.app.R.drawable.ic3d_magnifying_glass else ir.ashganharam.app.R.drawable.ic3d_open_hands)
         }
         mesh.extraSync = { reannounce() }
     }

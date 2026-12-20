@@ -1,5 +1,6 @@
 package ir.ashganharam.app.ui.screens
 
+import ir.ashganharam.app.ui.components.IconText
 import android.Manifest
 import android.content.Context
 import android.hardware.GeomagneticField
@@ -117,7 +118,7 @@ fun PrayerScreen(app: AshganApplication, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // place chips
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(tr("📍 موقعیت من", "📍 موقعي", "📍 My location"), placeId == "gps") {
+                Chip(tr("موقعیت من", "موقعي", "My location"), placeId == "gps", ir.ashganharam.app.R.drawable.ic3d_round_pushpin) {
                     placeId = "gps"; prefs.edit().putString("place", "gps").apply()
                     if (LocationHelper.hasPermission(context)) locate() else permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }
@@ -197,8 +198,12 @@ private fun methodName(m: PrayerMethod) = when (m) {
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Text(text, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelMedium,
+private fun Chip(text: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit) {
+    if (icon != null) IconText(icon, text, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelMedium, iconSize = 16.dp,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Ash.Gold else Ash.Elevated)
+            .border(1.dp, if (selected) Ash.Gold else Ash.Border, RoundedCornerShape(50)).pressable(onClick, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp))
+    else Text(text, color = if (selected) Ash.Bg else Ash.Cream, style = MaterialTheme.typography.labelMedium,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Ash.Gold else Ash.Elevated)
             .border(1.dp, if (selected) Ash.Gold else Ash.Border, RoundedCornerShape(50)).pressable(onClick, RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 7.dp))
@@ -271,7 +276,7 @@ private fun QiblaCard(lat: Double, lon: Double) {
                     }
                     drawCircle(Ash.Cream, 6f, c)
                 }
-                Text("🕋", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopCenter))
+                Icon3D(ir.ashganharam.app.R.drawable.ic3d_kaaba, 30.dp, Modifier.align(Alignment.TopCenter))
             }
             Text(if (aligned) tr("رو به قبله هستید", "أنت باتجاه القبلة", "You are facing the Qibla") else tr("گوشی را صاف نگه دارید و بچرخید تا پیکان بالا بیاید", "أمسك الهاتف مستويًا واستدر حتى يتجه السهم للأعلى", "Hold the phone flat and turn until the arrow points up"),
                 color = if (aligned) Ash.Green else Ash.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())

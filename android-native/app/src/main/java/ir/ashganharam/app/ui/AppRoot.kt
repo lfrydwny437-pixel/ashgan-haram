@@ -137,6 +137,13 @@ sealed interface Route {
     data object Rides : Route
     // v1.14 Iraq outreach & feedback
     data object FeedbackR : Route
+    // v1.15 pilgrim problems N8–N13
+    data object WomenHealth : Route
+    data object Aac : Route
+    data object FoodSafety : Route
+    data object CoolWalkR : Route
+    data object AccessR : Route
+    data object PhoneIds : Route
 }
 
 /** v1.13 (owner): the third tab is «همراهان» (companions); «خدمات» moved into the Home grid. */
@@ -287,7 +294,7 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.LostFoundNew -> LostFoundNewScreen(app, nav, back)
         Route.PrivateChats -> PrivateChatsScreen(app, nav, back)
         is Route.PrivateChat -> PrivateChatScreen(app, route.peer, nav, back)
-        Route.Phrases -> PhrasesScreen(back)
+        Route.Phrases -> PhrasesScreen(back) { nav.go(Route.Aac) }
         Route.Currency -> CurrencyScreen(app, back)
         Route.MeshHealth -> MeshHealthScreen(app, back)
         Route.OemGuide -> PersistenceScreen(app, back)
@@ -322,6 +329,12 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         Route.Vitals -> VitalsScreen(app, back)
         is Route.CaravanTools -> CaravanToolsScreen(app, route.groupId, nav, back)
         Route.Border -> BorderHubScreen(app, nav, back)
+        Route.WomenHealth -> WomenHealthScreen(app, nav, back)
+        Route.Aac -> AacScreen(back)
+        Route.FoodSafety -> FoodSafetyScreen(app, back)
+        Route.CoolWalkR -> CoolWalkScreen(app, back)
+        Route.AccessR -> AccessScreen(app, nav, back)
+        Route.PhoneIds -> PhoneIdsScreen(app, back)
         Route.BorderTrip -> BorderTripScreen(app, back)
         Route.IranServicesR -> IranServicesScreen(app, nav, back)
         Route.PassportLost -> PassportLostScreen(app, nav, back)

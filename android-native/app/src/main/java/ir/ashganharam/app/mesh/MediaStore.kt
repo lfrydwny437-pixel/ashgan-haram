@@ -113,7 +113,7 @@ class MediaStore(private val context: Context, private val mesh: MeshManager) {
     /** Nearby (public) chat: photo/voice message + its chunks, reaching phones at most 2 hops away. */
     suspend fun sendPublic(meta: MediaMeta, data: ByteArray, caption: String): Int {
         // "text" is what phones with an older version show; this version shows the caption ("cap") and the media.
-        val old = (if (meta.kind == MediaKind.PHOTO) "📷 " else "🎤 ") + ir.ashganharam.app.core.i18n.tr("(برای دیدن، برنامه را به‌روز کنید) ", "(حدّث التطبيق لعرضها) ", "(update the app to view) ") + caption
+        val old = (if (meta.kind == MediaKind.PHOTO) ir.ashganharam.app.core.i18n.tr("[عکس] ", "[صورة] ", "[photo] ") else ir.ashganharam.app.core.i18n.tr("[صدا] ", "[صوت] ", "[voice] ")) + ir.ashganharam.app.core.i18n.tr("(برای دیدن، برنامه را به‌روز کنید) ", "(حدّث التطبيق لعرضها) ", "(update the app to view) ") + caption
         val payload = mesh.identityPayload(JSONObject().put("text", old.take(560)).put("cap", caption.take(500)).put("m", meta.toJson()))
         val (_, n) = mesh.publish("chat", payload, MeshManager.CHAT_TTL_MS, MediaPolicy.PUBLIC_MEDIA_HOPS, body = caption.take(500),
             extra = JSONObject().put("m", meta.toJson()).toString())
@@ -134,6 +134,6 @@ class MediaStore(private val context: Context, private val mesh: MeshManager) {
     }
 
     companion object {
-        fun placeholder(k: MediaKind) = if (k == MediaKind.PHOTO) "📷" else "🎤"
+        fun placeholder(k: MediaKind) = if (k == MediaKind.PHOTO) "[photo]" else "[voice]"
     }
 }

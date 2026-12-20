@@ -36,6 +36,7 @@ class AshganApplication : Application() {
     val walk: ir.ashganharam.app.core.walk.WalkStore by lazy { ir.ashganharam.app.core.walk.WalkStore(this) }
     /** Health, money and devotion data; encrypted document wallet (v1.9). */
     val health: ir.ashganharam.app.core.health.HealthStore by lazy { ir.ashganharam.app.core.health.HealthStore(this) }
+    val care: ir.ashganharam.app.core.care.CareStore by lazy { ir.ashganharam.app.core.care.CareStore(this) }
     val docs: ir.ashganharam.app.core.health.DocVault by lazy { ir.ashganharam.app.core.health.DocVault(this) }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }
     /** Private 1:1 chat (end-to-end encrypted). Created after the caravan service (shares its X25519 identity). */

@@ -14,9 +14,9 @@ import org.json.JSONObject
  * gets a new identity), the encrypted document wallet (too large; re-add the photos), and message history.
  */
 object Backup {
-    private val FILES = listOf("ashgan_settings", "ashgan_walk", "ashgan_health", "ashgan_prayer", "ashgan_safety")
+    private val FILES = listOf("ashgan_settings", "ashgan_walk", "ashgan_health", "ashgan_prayer", "ashgan_safety", "ashgan_care")
     /** Values sealed with this phone's Keystore: opened for export, re-sealed on import. */
-    private val SEALED = mapOf("ashgan_safety" to setOf("medical", "dependents", "child_pin"))
+    private val SEALED = mapOf("ashgan_safety" to setOf("medical", "dependents", "child_pin"), "ashgan_care" to setOf("cycle", "ids"))
 
     suspend fun export(app: AshganApplication): ByteArray {
         val root = JSONObject().put("v", 1).put("app", ir.ashganharam.app.BuildConfig.VERSION_NAME).put("at", System.currentTimeMillis())

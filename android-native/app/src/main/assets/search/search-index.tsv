@@ -1,5 +1,5 @@
 city	3624183	4478361	Hajiawa|حاجياوة|حاجیاوە|حاجیاوا
-city	3252711	4434397	أبي غرق|ابو غرق|Abu Gharaq|Abū Gharaq, Nāḩiyat Abī Gharaq, Nāḩīyat Abī Gharaq, ابي غرق, ناحية ابي غرق, Abu 
+city	3252711	4434397	أبي غرق|ابو غرق|Abu Gharaq|Abū Gharaq, Nāḩiyat Abī Gharaq, Nāḩīyat Abī Gharaq, ابي غرق, ناحية ابي غرق, Abu
 city	3003234	4792146	أم قصر|ام‌قصر|Umm Qasr|ئوم قەسر
 city	3049524	4780910	البصرة|بصرة|بصره|Basra|بەسرە
 city	3248224	4443281	الحلة|حله|Al Hillah|حلە
@@ -182,7 +182,7 @@ town	3626658	4270290	المحلبية|Al Muhallabiyah|Al Muḩallabīyah, Maḩl
 town	3305680	4436494	المحمودية|محمودیه|Mahmoudiyah
 town	3306015	4436106	المحمودية|Mahmoudiya|مدينة المحمودية
 town	3309841	4458323	المدائن|مدائن|Al Madain
-town	3094852	4726554	المدينة|مدینه|Al-Midaina|Al Madina, Al Madīnah, Medina, Medineh, المدينة, Al Madina, Al Madinah, Medina, 
+town	3094852	4726554	المدينة|مدینه|Al-Midaina|Al Madina, Al Madīnah, Medina, Medineh, المدينة, Al Madina, Al Madinah, Medina,
 town	3363574	4423535	المشاهدة|Al Mushahidah
 town	3182222	4743818	المشرح|Al Mesharah|Al Mesharah, Al Musharraḩ, Musharrah, Musharraif, المشرح, Al Mesharah, Al Mushar
 town	3274660	4461132	المشروع|Al Mashru|Al Mashrū, Al Mashru, Kutha,, المشروع
@@ -199,7 +199,7 @@ town	3153911	4612096	النصر|An Nasr|An Naşr, Nasr, النصر, An Nasr, Nas
 town	3330773	4403203	النصر والسلام|Al Nasr Wal Salam
 town	3255204	4541197	النعمانية|نعمانیه|An Numaniyah
 town	3337668	4469602	النهروان|Nahrawan
-town	3236845	4465635	الهاشمية|Al Hashimiya|Al Hashimiya, Al Hāshimīyah, Hashimiyah, الهاشمية, Al Hashimiya, Al Hashimiyah, 
+town	3236845	4465635	الهاشمية|Al Hashimiya|Al Hashimiya, Al Hāshimīyah, Hashimiyah, الهاشمية, Al Hashimiya, Al Hashimiyah,
 town	3097664	4731648	الهوير|هویر|Al Howair|Al Huwair, Al Huwayr, El Huair, El Huir, Huwair, Huwayr, الهوير, Al Huwair, Al H
 town	3147019	4529085	الوركاء|Al Warka
 town	3339749	4285311	الوفاء|Al Wafa
@@ -331,7 +331,7 @@ town	3667976	4473188	سمێلان|سميلان|Simelan|سمێڵان|سێمێلا
 town	3631927	4185986	سنجار|شنگال|Sinjar
 town	3646362	4170550	سنوني|Snooni|سنونێ
 town	3586165	4510334	سورداش|Surdash
-town	3089342	4646441	سوق الشيوخ|Suq al Shyukh|Suq al Shyukh, Sūq ash Shuyūkh, سوق الشيوخ, Suq al Shyukh, Suq ash Shuyukh, سوق 
+town	3089342	4646441	سوق الشيوخ|Suq al Shyukh|Suq al Shyukh, Sūq ash Shuyūkh, سوق الشيوخ, Suq al Shyukh, Suq ash Shuyukh, سوق
 town	3113107	4643368	سيد دخيل|Sayyid Dakhil|Sayyid Dakhīl, Sayyid Dakhil
 town	3623609	4461612	سکتان|سكتان|Sktan
 town	3665548	4454220	سۆران|سوران|Soran
@@ -380,7 +380,7 @@ town	3174234	4461020	غماس|Ghammas|Nāḩiyat Ghammās, ناحية غماس, 
 town	3675963	4292880	فايدة|فایدە|Faidah|فایدێ
 town	3629406	4311118	فلة الحاج اسامة عبدالكريم
 town	3519697	4489170	قادرکەرەم|قادركرم|Qadirkaram|Qaddir Karam
-town	3443450	4492811	قرة تبة|قرە تپە|Qara Tapa|Qara Tapa, QARA TAPPA, Qara Tepe, Qarah Tepe, Qarat Tabbah, قرة تبة, Qara Tapa, |قەرەتەپە
+town	3443450	4492811	قرة تبة|قرە تپە|Qara Tapa|Qara Tapa, QARA TAPPA, Qara Tepe, Qarah Tepe, Qarat Tabbah, قرة تبة, Qara Tapa,|قەرەتەپە
 town	3365963	4555053	قزانية الجديدة|قزانیه جدید|Qazaniyat al Jadidah
 town	3191615	4596022	قضاء الفجر|Al Fajr|Al Fajr, Al Fajr
 town	3186320	4607321	قلعة سكر|Qalat Sukkar|Qala Sikar, Qalat es Sikkar, Qalat Sikar, Qalat Sukkar, قلعة سکر, Qala Sikar, Qa
@@ -2184,7 +2184,7 @@ medical	3335509	4432968	الدكتور سعد سعدون
 medical	3051192	4783377	الدكتور سعد محمد حسن/اختصاص اورام
 medical	3200116	4435022	الدكتور سعيد فهد
 medical	3199813	4433788	الدكتور سلام عادل امين
-medical	3322563	4433465	الدكتور سمير خلف الزيدي|الدكتور سمير خلف الزيدي دبلوم عالي اختصاص بكلوريس طب وجراحة عامة باطنية - قلبية 
+medical	3322563	4433465	الدكتور سمير خلف الزيدي|الدكتور سمير خلف الزيدي دبلوم عالي اختصاص بكلوريس طب وجراحة عامة باطنية - قلبية
 medical	3199843	4435254	الدكتور سمير خواجه
 medical	3198303	4492327	الدكتور سمير عبدالامير كتاب
 medical	3638216	4315690	الدكتور سمير عبداللطيف|Dr. Samir Abdel Latif
@@ -5851,7 +5851,7 @@ medical	3261630	4400259	مركز التقنية للبصريات|Tech Center for
 medical	3104377	4625136	مركز التميز|al tamayuz center
 medical	3615677	4396183	مركز التوحد الاماراتي|Emarati autism centre
 medical	3680683	4207006	مركز التوليد الطبيعي - أطباء بلا حدود|MSF poly clinics
-medical	3039870	4769631	مركز الثنايا لطب وتجميل الاسنان ‍ ️
+medical	3039870	4769631	مركز الثنايا لطب وتجميل الاسنان
 medical	3096546	4646887	مركز الجمامله الصحي
 medical	3052418	4779842	مركز الجمهورية الصحي
 medical	3050945	4783563	مركز الجهاز الهضمي
@@ -7680,7 +7680,7 @@ medical	3218225	4620579	گاع  ناجي زراعي|گاع ناجي زراعية
 medical	3619769	4401987	گورچیله‌ی ده‌ستكرد|كلية صناعية|Artificial kidney (dialysis department)
 medical	3612559	4405024	گوڵ ڕوو
 medical	3517565	4601549	گۆران ستی|GORAN CITY
-medical	3624945	4488191	گۆمەڵگای پزیشكی سینـــا 🩸|RANIA HOSPITAL RANIYA GENERAL
+medical	3624945	4488191	گۆمەڵگای پزیشكی سینـــا|RANIA HOSPITAL RANIYA GENERAL
 medical	3622590	4399143	گۆمەڵگەی پزیشکیی نەوال|مجمع نوال الطبي
 medical	3562104	4594735	گیا دەرمانی زەیتون|zaytun harbel center
 medical	3618631	4404742	گیادەرمانی دەوەن نوێ
@@ -23816,7 +23816,7 @@ hood	3634056	4304988	محلة 437
 hood	3334615	4430655	محلة 438
 hood	3638812	4306803	محلة 438
 hood	3635558	4306283	محلة 439
-hood	3337475	4431178	محلة 440|چ‍كوك
+hood	3337475	4431178	محلة 440|چكوك
 hood	3636317	4307430	محلة 440
 hood	3636020	4306615	محلة 442
 hood	3338407	4430628	محلة 442
@@ -52954,7 +52954,7 @@ food	3207177	4432597	Food markets Judge
 food	3262188	4398874	Food shop
 food	3716374	4269153	Food time
 poi	3623060	4399183	For You
-poi	3715680	4267822	Forat 🏫 فرات|Forat scool
+poi	3715680	4267822	Forat  فرات|Forat scool
 poi	3199476	4431612	Forbidden area
 poi	3199388	4431667	Forbidden area
 poi	3329157	4443128	Forbidden area: army
@@ -53667,7 +53667,7 @@ poi	3338270	4445053	Hassan Al Kinani
 poi	3131543	4527670	Hassan Al Yonici
 accommodation	3642207	4316002	Hassan Hassan
 food	3203293	4432699	Hassan Restaurant
-accommodation	3715272	4268048	Hassan house 🏠
+accommodation	3715272	4268048	Hassan house
 poi	3397558	4493163	Hassanen
 street	3702579	4380358	Hastanede
 street	3685446	4302434	Hasteaka
@@ -53775,9 +53775,9 @@ food	3051863	4781594	Heroes burger
 poi	3552605	4548264	Heron Apartments
 street	3624631	4486412	Heshw St|شەقامی هێشوو
 accommodation	3715272	4268045	Hessan house مالا حسن
-accommodation	3715272	4268047	Hessan 🏠 حسن
-accommodation	3715272	4268047	Hessan 🏠 حسن
-accommodation	3715270	4268037	Hessan 🏠 حسن
+accommodation	3715272	4268047	Hessan  حسن
+accommodation	3715272	4268047	Hessan  حسن
+accommodation	3715270	4268037	Hessan  حسن
 street	3702944	4378158	Hetiti|هیتیتي
 accommodation	3640256	4433180	Hevee Complex
 street	3685664	4299313	Hevi Alley
@@ -53954,9 +53954,9 @@ poi	3234655	4497265	Hالشريفةينت الحسن
 poi	3622990	4399116	I CELL
 poi	3201834	4437685	I LOVE NAJAF
 poi	3675741	4389549	I heart Akre sign
-poi	3463447	4530897	I ♥ KALAR
-food	3335586	4436534	I ♥️ Burger
-poi	3548116	4443617	I ❤ Kirkuk
+poi	3463447	4530897	I  KALAR
+food	3335586	4436534	I  Burger
+poi	3548116	4443617	I  Kirkuk
 poi	3314491	4384626	I'm Aamrya
 street	3560343	4545173	I1-I22
 street	3560219	4545101	I106-I127
@@ -54540,7 +54540,7 @@ poi	3676208	4389571	Kela Akrê - كه‌لا ئاكرێ
 poi	3666991	4453993	Kelashin Elementary School
 poi	3678433	4288340	Kempa Domiz|Domiz Camp
 street	3684492	4298885	Kene Alley
-accommodation	3714760	4266953	Kerem 🏡 کرم
+accommodation	3714760	4266953	Kerem  کرم
 street	3545114	4438130	Kerkuk-Sulaymaniyah road
 street	3686348	4298440	Ketan Alley
 street	3626306	4488293	Kewarash Street|شەقامی کێوەڕەش
@@ -54674,7 +54674,7 @@ poi	3649788	4322768	Khorsabad Gate 6
 poi	3650560	4322484	Khorsabad Gate 7
 pharmacy	3620270	4413413	Khory Hiwa Pharmacy
 street	3687668	4295253	Khoshav Alley
-mosque	3621798	4404871	Khoshawaist (Muhammad "PBUH") Mosque|جامع السيد محمد|مزگەوتی خۆشەویست محمد
+mosque	3621798	4404871	Khoshawaist (Muhammad"PBUH") Mosque|جامع السيد محمد|مزگەوتی خۆشەویست محمد
 street	3687629	4294970	Khoshbeen Alley
 street	3683008	4433746	Khoshkan Road
 poi	3621150	4415491	Khoshnaw Fuel Station
@@ -55596,7 +55596,7 @@ street	3703351	4376912	Mihela Çemtîya
 street	3703671	4375983	Mihela Çêya|تاخئ جییا
 food	3557134	4545615	Mihrako
 poi	3555936	4542286	Mihrako Swimming Pool
-accommodation	3715574	4267551	Mihvan 🏚️مێهڤان
+accommodation	3715574	4267551	Mihvan مێهڤان
 street	3703523	4376508	MilTaxe Cheya
 poi	3552408	4543520	Mila
 poi	3598616	4357212	Milahort  4.2 Km
@@ -55663,7 +55663,7 @@ pharmacy	3185246	4716413	Mohammed Kazem Pharmacy
 street	3249255	4445748	Mohammed Mahdi Street|شارع محمد مهدي
 poi	3544611	4436940	Mohammed Senkaw
 poi	3324838	4438841	Mohammed phone tech
-accommodation	3716073	4267630	Mohammed 🏠 محمد
+accommodation	3716073	4267630	Mohammed  محمد
 poi	3687705	4296027	Mohammed's house
 poi	3039025	4770368	Mohanad Al Temimi
 poi	3618583	4396235	Moka & More|مطعم وكافيه الساعة
@@ -56238,7 +56238,7 @@ poi	3609905	4332752	Northwest Palace (Palace of Ashur-Nasir-Pal II)
 poi	3668437	4453613	Nosingay matin (متين)
 poi	3687599	4294858	Nostalgia Coffee
 poi	3686250	4299337	Nostalgia Coffee
-police	3336364	4436055	Not allowed to enter to see the "palace"
+police	3336364	4436055	Not allowed to enter to see the"palace"
 food	3332616	4433896	Notella
 street	3686869	4299730	Nouh
 poi	3072348	4771287	Nour Al Basrah
@@ -57791,7 +57791,7 @@ poi	3628291	4399490	Saedi
 transport	3452566	4295314	Safa
 accommodation	3621547	4404113	Safa Alqamar Hotel
 mosque	3640006	4424856	Safa u Marwa Mosque
-accommodation	3717041	4274958	Safa's 🏠 صفا
+accommodation	3717041	4274958	Safa's  صفا
 mosque	3684533	4296931	Safar Mosque
 poi	3053938	4776016	Safe school girl gave girls
 street	3687331	4298471	Safeen Alley
@@ -58835,9 +58835,9 @@ poi	3669532	4452946	Student Car Parking
 poi	3685636	4291803	Student Center|مركز الطلاب|ناڤەندا قوتابیان
 poi	3669506	4452721	Studing Car Parking
 poi	3052361	4780635	Study & Chill Cafe
-accommodation	3713820	4267882	Subhi 🏠 صبحي
-accommodation	3713824	4267881	Subhi 🏠 صبحي
-accommodation	3713817	4267874	Subhi 🏠 صبحی
+accommodation	3713820	4267882	Subhi  صبحي
+accommodation	3713824	4267881	Subhi  صبحي
+accommodation	3713817	4267874	Subhi  صبحی
 accommodation	3686088	4299847	Sulamany Palace
 street	3685553	4294026	Sulav Electric St
 accommodation	3685887	4300096	Sulav hotel
@@ -59123,13 +59123,13 @@ street	3702226	4383429	Taxe Gali Balinda
 street	3704273	4374531	Taxe Kola
 street	3703102	4377113	Taxe Shahidan
 street	3703306	4377175	Taxe Çemtiya
-poi	3705495	4365611	Taxi "to Dohuk"
-poi	3640313	4434322	Taxi "to Erbil"|نقلیات|Taxi & pus station
-poi	3608283	4463656	Taxi "to Sulaymaniyah"|Terminal Taxi (to Sulaymaniyah)
+poi	3705495	4365611	Taxi"to Dohuk"
+poi	3640313	4434322	Taxi"to Erbil"|نقلیات|Taxi & pus station
+poi	3608283	4463656	Taxi"to Sulaymaniyah"|Terminal Taxi (to Sulaymaniyah)
 poi	3560692	4545656	Taxi Station
 transport	3563253	4542054	Taxi maladawd/تكسي ملاداود/تەکسی مەلاداود
 poi	3563220	4542046	Taxi maladawd/تەکسی مەلاداود/تكسي سيارة اجره
-poi	3619430	4404741	Taxipark "to Koysinjaq" qadim
+poi	3619430	4404741	Taxipark"to Koysinjaq" qadim
 transport	3665243	4454451	Taxis to the border
 street	3703826	4377631	Taxê Birya
 street	3701800	4380295	Taxê Bîrya
@@ -59938,7 +59938,7 @@ street	3684093	4301949	Zeer Alley
 street	3687024	4298001	Zeirin Alley
 street	3685563	4299999	Zemin Alley
 poi	3660190	4351615	Zenawa
-poi	3716376	4268881	Zenda 🏫 زیندا|amadaya zinda
+poi	3716376	4268881	Zenda  زیندا|amadaya zinda
 pharmacy	3325753	4435505	Zenobiaa
 street	3685619	4299959	Zer Alley
 street	3625240	4365094	Zera"a
@@ -60001,7 +60001,7 @@ mosque	3625456	4406348	Zin City Mosque
 mosque	3625447	4406386	Zin City Mosque
 street	3624402	4406838	Zin City Road|شارع زن ستي
 poi	3626473	4408007	Zin Fuel Station
-poi	3714290	4267690	Zin 🏫 زین
+poi	3714290	4267690	Zin  زین
 street	3642514	4447443	Zinatir Road
 street	3642929	4450122	Zinatir Road
 street	3647093	4439752	Zinatir Road
@@ -61139,7 +61139,7 @@ police	3333113	4443292	saker Baghdad|صقر بغداد
 pharmacy	3622742	4399908	salal
 poi	3623485	4399363	salam alhuday
 food	3673248	4387141	salar restaurant|مطعم سالار 2
-poi	3669699	4368411	salayê 🫶🏻
+poi	3669699	4368411	salayê
 food	3638375	4420907	salmon fish
 food	3564001	4549847	saman
 food	3637094	4419660	saman fish
@@ -61284,7 +61284,7 @@ street	3647685	4311373	talkef rd
 poi	3617016	4403710	tasty cream
 pharmacy	3620322	4404462	tawadar
 poi	3686218	4276330	taxe ala|تاخي ئالا|ala street
-poi	3686106	4299611	taxi park "to Erbil"
+poi	3686106	4299611	taxi park"to Erbil"
 poi	3664913	4452875	taxi zagros/تەکسی زاگرۆس
 food	3050336	4783424	tazaj snakes
 poi	3644688	4325311	tell
@@ -62464,7 +62464,7 @@ food	3634790	4306642	ابو احمد ابو اللفات
 accommodation	3342990	4453163	ابو احمد الجريخي
 accommodation	3372631	4467505	ابو احمد الكرخي
 poi	3334097	4447607	ابو احمد المضمد
-poi	3324027	4439447	ابو احمد للتمتع 🔞
+poi	3324027	4439447	ابو احمد للتمتع
 food	3048861	4781736	ابو ادهم للمندي
 food	3048201	4782923	ابو ادهم للمندي
 poi	3089259	4647630	ابو ارشد
@@ -67490,7 +67490,7 @@ poi	3312006	4436750	اليعسوب
 poi	3333512	4447543	اليقطين
 poi	3246425	4441978	اليقين المسائيه
 poi	3322971	4451870	اليمان
-poi	3329105	4440978	اليمن سابقا|مدرسة مرجعيون🏫
+poi	3329105	4440978	اليمن سابقا|مدرسة مرجعيون
 accommodation	3332291	4441429	الينبع
 poi	3330995	4442373	الينبوت
 poi	3330301	4442371	الينبوع
@@ -67558,7 +67558,7 @@ street	3473501	4465767	امرلي الصمود
 street	3474405	4466260	امرلي الصمود
 police	3107076	4625961	امرية الانضباط
 poi	3344224	4326663	امرية الهندسة|Engineering Command
-police	3381410	4247812	امرية ه‍ ع
+police	3381410	4247812	امرية ه ع
 poi	3270660	4464272	امستردام
 poi	3338802	4439766	امسيه البنوك;امسية بغداد|Amsyat Al Banouk
 street	3051473	4779047	املاك الموفقية
@@ -68294,7 +68294,7 @@ poi	3673026	4387741	بانکا ئاکرێ|Akre Bank|بانکی ئاکرێ
 poi	3650557	4359547	بانکا بەردەڕەش|Bardarash Bank
 poi	3675542	4389420	بانکا دلۆڤان|Dlovan Bank|بانکی دلۆڤان
 poi	3685516	4291801	بانکا زانکۆ|بنك الجامعة|Zanko Bank|بانکی زانکۆ
-poi	3674147	4389238	بانکا سیپە|Taxi "to Duhok", "Erbil"
+poi	3674147	4389238	بانکا سیپە|Taxi"to Duhok","Erbil"
 poi	3674655	4389291	بانکا سیپە|Sipa Bank
 poi	3716162	4267903	بانکا هیزل|بنك هيزل|Hizel bank
 poi	3619547	4401540	بانکی BBAC|BBAC
@@ -72369,7 +72369,7 @@ mosque	3106455	4627774	جامع أبو الفضل العباس|Abo-Alfadhel Mosq
 mosque	3337206	4435858	جامع أبو حنيفة النعمان|Abu Hanifah Mosque|جامع الامام الاعظم ابو حنيفة النعمان
 mosque	3248060	4442452	جامع أبو خمرة
 mosque	3633691	4310704	جامع أبو زعيان
-poi	3354664	4431148	جامع أبو هريرة البوشاوي|جامع ابو هريرة "رضي الله عنه / البوشاوي
+poi	3354664	4431148	جامع أبو هريرة البوشاوي|جامع ابو هريرة"رضي الله عنه / البوشاوي
 mosque	3251009	4581805	جامع أبي الفضل العباس (عليه السلام)
 mosque	3258529	4595818	جامع أبي الفضل العباس ع
 mosque	3637091	4318662	جامع أبي حنيفة النعمان
@@ -72658,7 +72658,7 @@ mosque	3130989	4526225	جامع الامام المهدي
 mosque	3206905	4432607	جامع الامام المهدي
 mosque	3183314	4713831	جامع الامام المهدي (عجل)
 poi	3401154	4414085	جامع الامام المهدي ع
-mosque	3201100	4490573	جامع الامام المهدي(ع)|جامع الامام المهدي "ع"
+mosque	3201100	4490573	جامع الامام المهدي(ع)|جامع الامام المهدي"ع"
 mosque	3129121	4525962	جامع الامام جعفر الصادق
 mosque	3105392	4625554	جامع الامام حسن السبط|Imam Hassan al-Sabt Mosque
 mosque	3203385	4431416	جامع الامام زين العابدين
@@ -76514,8 +76514,8 @@ poi	3118150	4552906	حي الرسول|Al Rasul neighborhood
 poi	3118068	4552743	حي الرسول
 poi	3117937	4552761	حي الرسول قضاء الخضر
 poi	3326751	4430467	حي الرفاق
-poi	3635767	4314757	حي الزراعي|The agricultural neighborhood is located in the center of the city of Mosul. It 
-poi	3635766	4314753	حي الزراعي تقع وسط الموصل|حي الزراعي تقع وسط مدينة الموصل هي الاولى من الأحياء الموصل|The agricultural neighborhood is located in the center of the city of Mosul. It 
+poi	3635767	4314757	حي الزراعي|The agricultural neighborhood is located in the center of the city of Mosul. It
+poi	3635766	4314753	حي الزراعي تقع وسط الموصل|حي الزراعي تقع وسط مدينة الموصل هي الاولى من الأحياء الموصل|The agricultural neighborhood is located in the center of the city of Mosul. It
 poi	3312597	4468445	حي الزهراء
 poi	3290811	4479087	حي الزهراء
 poi	3168165	4696782	حي الزهراء
@@ -81818,7 +81818,7 @@ street	3333045	4434819	سوق مفتن
 poi	3632728	4309203	سوق موصل الجديدة|Mosul aljadida Market
 poi	3265054	4397708	سوق ناحية الحر
 poi	3205381	4434834	سوق هرج الوفاء
-poi	3635578	4315931	سوك النبي يونس "ع" jaddo
+poi	3635578	4315931	سوك النبي يونس"ع" jaddo
 poi	3710877	4348037	سولاف اماكن استراحه
 street	3550148	4442809	سوما ستي - دانيا ستي
 poi	3626336	4371419	سومبول
@@ -82522,7 +82522,7 @@ street	3561607	4325053	شارع  العجان
 street	3350982	4452531	شارع  عبد الكاظم واولادة الدراجي
 street	3298994	4436021	شارع  مرقد سيد فرج الله العابد
 street	3107299	4624005	شارع  ٣٠
-street	3248601	4448947	شارع "السعيد"
+street	3248601	4448947	شارع"السعيد"
 poi	3338394	4483485	شارع 1
 street	3049847	4778141	شارع 1
 street	3049517	4777474	شارع 1
@@ -86840,7 +86840,7 @@ street	3336846	4437086	شارع عنترة بن شداد|Antarah ibn Shaddad Str
 street	3337326	4438515	شارع عنترة بن شداد|Antarah ibn Shaddad Street|شارع المشاتل
 street	3623324	4398700	شارع عنكاوا
 street	3059981	4775457	شارع عهود
-street	3248665	4448800	شارع عوده "ابو امين"
+street	3248665	4448800	شارع عوده"ابو امين"
 street	3534282	4380899	شارع عُمَّر بِنَ الخَطاب
 street	3533399	4380933	شارع عُمَّر بِنَ الخَطاب
 poi	3634287	4313418	شارع غازي
@@ -89807,7 +89807,7 @@ pharmacy	3617292	4403837	صيدلية ئايبيس
 pharmacy	3686035	4283538	صيدلية ئه شنگالى|صيدلية اشنگالى ٢|Ashngali Pharmacy 2
 pharmacy	3327302	4433520	صيدلية اباء عبد الرحمن
 pharmacy	3340397	4436640	صيدلية ابتسام
-pharmacy	3332185	4445815	صيدلية ابراهيم 💊
+pharmacy	3332185	4445815	صيدلية ابراهيم
 pharmacy	3632666	4309083	صيدلية ابن الاثير
 pharmacy	3200811	4493008	صيدلية ابن البدوي
 pharmacy	3202084	4433202	صيدلية ابن البلد
@@ -90172,7 +90172,7 @@ pharmacy	3336101	4379357	صيدلية العادل
 pharmacy	3463475	4366804	صيدلية العالمية
 pharmacy	3527476	4359472	صيدلية العباسي المركزية
 pharmacy	3324124	4440143	صيدلية العبور الدورة
-pharmacy	3333997	4437055	صيدلية العترة "ع"|Al.Etraa pharmacy
+pharmacy	3333997	4437055	صيدلية العترة"ع"|Al.Etraa pharmacy
 pharmacy	3261535	4399411	صيدلية العترة الطاهرة
 pharmacy	3540581	4438713	صيدلية العدل
 pharmacy	3054443	4780327	صيدلية العراب
@@ -91426,7 +91426,7 @@ street	3568731	4423873	طريق أربيل - كركوك|Erbil-Kirkuk Road
 poi	3622107	4399234	طريق أربيل موصل الجديد|Erbil new road
 street	3579758	4411190	طريق أربيل-كركوك|Erbil-Kirkuk Road|ڕێگای هەولێر-کەرکووک
 street	3467918	4362882	طريق أمر المدلول|أمر الجنابي
-street	3251635	4448178	طريق إبن الحسن "ع"
+street	3251635	4448178	طريق إبن الحسن"ع"
 street	3713828	4257438	طريق ابراهيم الخليل|Ibrahim Khalil Road
 street	3713912	4256511	طريق ابراهيم الخليل|Ibrahim Khalil Road
 street	3713826	4254659	طريق ابراهيم الخليل|Ibrahim Khalil Road
@@ -93669,7 +93669,7 @@ poi	3101638	4628582	عباس فاظل صيهود النصرالله
 poi	3336054	4430256	عباس نت|Earthlink Abbas
 poi	3131637	4527760	عبايات جوري
 police	3116203	4685776	عبد|Abd
-poi	3366890	4470238	عبد ألًلًـًـً☝ـًـًه الجاسم
+poi	3366890	4470238	عبد ألًلًـًـًـًـًه الجاسم
 poi	3090259	4665457	عبد ال حنون
 poi	3185530	4711945	عبد الامير ماهود يوزر
 accommodation	3197818	4495349	عبد الحسن
@@ -96480,7 +96480,7 @@ food	3586098	4459307	فەلافلی سەروەر سپۆرت|Fast Food
 poi	3561560	4509944	فەوجی ٣ پێشمەرگە|Fawjy 3
 police	3332716	4448579	ق ق ح ح
 police	3627154	4133816	ق ق م٦
-poi	3636175	4314529	ق مختبر اعلامي|" Qaf " Media Lab
+poi	3636175	4314529	ق مختبر اعلامي|" Qaf" Media Lab
 poi	3306766	4436623	قائم مقامية المحمودية
 poi	3604050	4171706	قائمقامية البعاج
 police	3203442	4441012	قائمقامية الكوفة
@@ -98590,9 +98590,9 @@ food	3558141	4534573	قەیوان
 poi	3556533	4539810	قەیوان گروپ|Qaiwan Group
 accommodation	3632257	4312918	ك
 poi	3640551	4313845	ك هـ م فق مش١٦
-police	3382075	4246152	ك ه‍|ك ه‍ م فق٧
-police	3435578	4112756	ك ه‍ م المتقدم
-police	3435967	4112830	ك ه‍ م متقدم
+police	3382075	4246152	ك ه|ك ه م فق٧
+police	3435578	4112756	ك ه م المتقدم
+police	3435967	4112830	ك ه م متقدم
 police	3044428	4304406	ك ١
 poi	3643012	4315646	كأفي احمد نافع
 poi	3556670	4542148	كؤزين|koshin School
@@ -101697,7 +101697,7 @@ poi	3330047	4425911	لواء الرد السريع الثالث
 poi	3351986	4428074	لواء القوات الخاصة|لواء القوات الخاصة الثاني
 accommodation	3331330	4440563	لواء القوات الخاصة 57|الواء الخاص 57
 police	3311608	4594167	لواء القوه الضاربه
-police	3311157	4598441	لواء القوه الضاربه🚓|لواء القوه الضاربه
+police	3311157	4598441	لواء القوه الضاربه|لواء القوه الضاربه
 police	3326610	4431512	لواء المهمات الخاصة ش.أ
 police	3358907	4422632	لواء ٢٢
 police	3074151	4769393	لواء ٣٦|مقر اللواء 36
@@ -103836,7 +103836,7 @@ food	3085204	4753752	مجمع ومطعم الشافي الطبي
 street	3546589	4436537	مجمع يونامي|UNAMI Compound
 accommodation	3532737	4320114	مجمعات البدو
 accommodation	3532315	4319714	مجمعات البدو
-police	3381879	4243167	مجموعة|مجموعة مذخرات امرية ه‍ ع
+police	3381879	4243167	مجموعة|مجموعة مذخرات امرية ه ع
 poi	3052203	4782478	مجموعة الاسد للصحة والجمال
 poi	3331031	4432373	مجموعة التفاح الاخضر لطب الاسنان
 poi	3330046	4442171	مجموعة الربيعي
@@ -109708,7 +109708,7 @@ poi	3323641	4439852	مدرسة تطوان|Tatwan
 poi	3246192	4491090	مدرسة تعاونية الغزالي|Madrasat Taawuniyat al Ghazali
 poi	3330850	4437360	مدرسة تعليم اللغة الانجليزية|Global English Institute
 poi	3329522	4435001	مدرسة تغريد الاهلية
-poi	3279287	4427790	مدرسة تفاحة الجنة الاساسية ذات المعايير الدولية -Tofahat Al-janaa international 
+poi	3279287	4427790	مدرسة تفاحة الجنة الاساسية ذات المعايير الدولية -Tofahat Al-janaa international
 poi	3465701	4365072	مدرسة تكريت الاهلية الابتدائية
 poi	3466212	4364931	مدرسة تكريت الاولى
 poi	3651029	4267156	مدرسة تل الريم
@@ -112103,7 +112103,7 @@ police	3338369	4452212	مركز شرطة اكد
 police	3197711	4541009	مركز شرطة ال بدير
 police	3045237	4777670	مركز شرطة الأحداث
 police	3101289	4627311	مركز شرطة الأسكان
-police	3051418	4783760	مركز شرطة الأمام علي "ع"|Imam Ali Police Station
+police	3051418	4783760	مركز شرطة الأمام علي"ع"|Imam Ali Police Station
 police	3419613	4388204	مركز شرطة الإمامين|police center
 poi	3275321	4460730	مركز شرطة الاتحادية
 police	3055968	4778648	مركز شرطة الاحداث
@@ -112122,7 +112122,7 @@ police	3509587	4304449	مركز شرطة البكة|Markaz Shurtat al Bikah
 police	3105449	4624750	مركز شرطة البلدة
 police	3105703	4624891	مركز شرطة البلدة
 police	3250168	4582342	مركز شرطة البلدة في الكوت
-police	3051758	4783376	مركز شرطة البلده|مركز شرطة الأمام علي "ع"|Imam Ali Police Station
+police	3051758	4783376	مركز شرطة البلده|مركز شرطة الأمام علي"ع"|Imam Ali Police Station
 police	3324450	4433362	مركز شرطة البياع|Al Bayaa police station
 police	3636681	4320542	مركز شرطة التأميم
 police	3278518	4427669	مركز شرطة التحرير
@@ -118964,7 +118964,7 @@ poi	3055032	4779444	معهد لنغوافون
 poi	3517556	4598733	معهد لويال|Loyal Institute
 poi	3260574	4403875	معهد مانشستر البريطاني British Manchester Institute|British Manchester Institute
 poi	3260478	4402282	معهد مانشستر البريطاني للغات|British Manchester Institute for Languages
-poi	3686753	4296662	معهد مودرن ادجيوكيشن|Modern Education Institute "Languages & Training Center"
+poi	3686753	4296662	معهد مودرن ادجيوكيشن|Modern Education Institute"Languages & Training Center"
 poi	3331963	4433931	معهد نخبة المنصور للبنات
 poi	3264808	4405148	معهد نور الإمام الحسين
 food	3131877	4527013	معهد نور الامام الحسن (ع)
@@ -119316,7 +119316,7 @@ poi	3638999	4319607	مقر منظمة الرعاية المجتمعية
 mosque	3249960	4442131	مقر هيئة سيد الشهداء (اهالي الحله)
 poi	3629342	4337580	مقرتاية
 poi	3404089	4500558	مقررررر الواجب
-police	3435816	4113024	مقرنا جديد امن ك ه‍ م
+police	3435816	4113024	مقرنا جديد امن ك ه م
 poi	3159411	4520335	مقطة ٣ جديد حديد
 poi	3141017	4519491	مقطة ٤
 poi	3143009	4520257	مقطة. ٢
@@ -121820,7 +121820,7 @@ poi	3231066	4462286	ميثاق الجبوري
 mosque	3208711	4438671	ميثم الخفاجي
 food	3202861	4433663	ميثم السماج ابو حيدر|Maytham Al-Samaj Abu Haidar
 poi	3128204	4550306	ميثم لخدمات الانترنت|Maytham for Internet services
-poi	3017443	4671001	ميثم محمد ⛺️
+poi	3017443	4671001	ميثم محمد
 police	3333727	4443926	ميدان الرماية كلية الشرطة
 food	3638302	4316944	ميدتاون|MIDTAWN
 food	3329792	4442341	ميدو ابو المحشي
@@ -122421,7 +122421,7 @@ poi	3442915	4380325	نافورة فلكة الدور الكبيرة|The Fountain
 poi	3445533	4380477	نافورة فلكة الصحابة في الدور|The Fountain at Sahaba Roundabout in Al-Dour, Iraq
 poi	3444297	4380245	نافورة فلكة طريق الحولي / الدور|The Fountain at Al-Houli Road Roundabout – Al-Dour, Iraq
 poi	3343638	4326800	نافورة قصر العدالة|Palace of Justice Fountain
-poi	3153431	4729195	نافورة قلعة صالح|نافورة قلعة صالح " طريق المجر الكبير / الكحلاء "
+poi	3153431	4729195	نافورة قلعة صالح|نافورة قلعة صالح" طريق المجر الكبير / الكحلاء"
 poi	3205802	4429659	نافورة مجمع السلام
 poi	3031374	4824136	نافورة مدخل السيبة
 poi	3337357	4429509	نافورة مدخل الشعلة
@@ -127036,7 +127036,7 @@ street	3252836	4453570	‏شارع الحاج عبد حميدي
 street	3128081	4527027	‏شارع الشيخ محمد ناظم الكرعاوي
 pharmacy	3685665	4428028	‏صيدلية خيرخوازي|pharmacy xer xwazi
 poi	3686640	4407505	⁠Kurdistan TV - Barzan Office⁠
-poi	3463910	4531075	♥️
-poi	3331438	4442847	💁‍♂️
-pharmacy	3332565	4451625	💊|بروج السماء|brooj sky
-poi	3199889	4491795	🕊حمامة الحرم🕊|حمامة الحرم|كبوتر حرم|HaMaMe
+poi	3463910	4531075	
+poi	3331438	4442847	
+pharmacy	3332565	4451625	|بروج السماء|brooj sky
+poi	3199889	4491795	حمامة الحرم|حمامة الحرم|كبوتر حرم|HaMaMe
