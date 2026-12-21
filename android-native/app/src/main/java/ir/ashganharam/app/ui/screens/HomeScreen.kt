@@ -127,7 +127,7 @@ fun HomeScreen(app: AshganApplication, nav: Navigator) {
             HomeTile(tr("گمشده‌ها", "المفقودات", "Lost items"), R.drawable.ic3d_magnifying_glass, Route.LostFound),
             HomeTile(tr("عربی سفر", "عبارات", "Arabic"), R.drawable.ic3d_speaking_head, Route.Phrases),
             HomeTile(tr("پول عراق", "الدينار", "Dinar"), R.drawable.ic3d_money_bag, Route.Currency),
-            HomeTile(tr("پیام خصوصی", "رسائل خاصة", "Private"), R.drawable.ic3d_locked_with_key, Route.PrivateChats),
+            HomeTile(tr("پیام‌رسان و تماس", "المراسلة والمكالمات", "Messenger & calls"), R.drawable.ic3d_speech_balloon, Route.Contacts),
         )
     }
 

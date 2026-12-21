@@ -122,12 +122,32 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
     val hasKey = dir[peer]?.xpubB64?.isNotBlank() == true
     var notice by remember { mutableStateOf<String?>(null) }
     var showSafety by remember { mutableStateOf(false) }
-    DisposableEffect(peer) { DmService.openPeer = peer; onDispose { if (DmService.openPeer == peer) DmService.openPeer = null } }
+    DisposableEffect(peer) { DmService.openPeer = peer; app.mesh.setSticky(peer, true); onDispose { if (DmService.openPeer == peer) DmService.openPeer = null; app.mesh.setSticky(peer, false) } }
+    // v1.20: «read» receipts for what is on screen, my profile card once, read state of what I sent.
+    val readMine = remember(rows) { app.dm.readState(rows, peer).second }
+    LaunchedEffect(items.size, hasKey) { if (hasKey && !blocked) { runCatching { app.dm.markRead(peer) }; runCatching { app.dm.sendProfileCardIfNeeded(peer) } } }
     LaunchedEffect(peer, hasKey) { if (!hasKey && !blocked) app.dm.requestKey(peer) }
     val listState = rememberLazyListState()
     LaunchedEffect(items.size, myPending.size) { val n = items.size + myPending.size; if (n > 0) listState.animateScrollToItem(n) }
     val title = personLabel(app, peer, rows.lastOrNull { !it.isMine && it.senderName.isNotBlank() }?.senderName.orEmpty())
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var callErr by remember { mutableStateOf<String?>(null) }
+    val callPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            startCall(app, nav, peer, r[android.Manifest.permission.CAMERA] == true) { callErr = it }
+        else callErr = tr("برای تماس، اجازهٔ میکروفون لازم است.", "يلزم إذن الميكروفون للاتصال.", "Calls need the microphone permission.")
+    }
+    fun call(video: Boolean) {
+        val need = buildList { add(android.Manifest.permission.RECORD_AUDIO); if (video) add(android.Manifest.permission.CAMERA) }
+            .filter { androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (need.isEmpty()) startCall(app, nav, peer, video) { callErr = it } else callPerm.launch(need.toTypedArray())
+    }
     ScreenScaffold(title, onBack, Modifier.sharedContainer("dm-$peer"), actions = {
+        if (!blocked) {
+            Icon3D(R.drawable.ic3d_telephone_receiver, 30.dp, Modifier.clip(CircleShape).pressable({ call(false) }, CircleShape).padding(3.dp))
+            Icon3D(R.drawable.ic3d_camera, 30.dp, Modifier.clip(CircleShape).pressable({ call(true) }, CircleShape).padding(3.dp))
+            Icon3D(R.drawable.ic3d_bust_in_silhouette, 30.dp, Modifier.clip(CircleShape).pressable({ nav.go(Route.ContactProfile(peer)) }, CircleShape).padding(3.dp))
+        }
         Text(if (showSafety) tr("پیام‌ها", "الرسائل", "Messages") else tr("امنیت", "الأمان", "Safety"), color = Ash.GoldLight, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable({ showSafety = !showSafety }, RoundedCornerShape(10.dp)).padding(8.dp))
     }) {
@@ -164,12 +184,15 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
                             app.mesh.media?.let { MediaContent(ref, it, m.isMine, if (m.isMine) handed ?: 0 else null) }
                         }
                         if (m.text.isNotBlank()) EmojiAwareText(m.text, color = Ash.Cream, style = MaterialTheme.typography.bodyLarge)
-                        val status = if (!m.isMine) "" else " • " + when (m.stage) {
-                            DeliveryStage.QUEUED -> tr("در صف", "في الطابور", "Queued")
-                            DeliveryStage.SENT_TO_NETWORK -> tr("ارسال شد به شبکه", "أُرسلت إلى الشبكة", "Sent to the network")
-                            DeliveryStage.DELIVERED -> tr("رسید ✓✓", "وصلت ✓✓", "Delivered ✓✓")
+                        // v1.20 delivery states: sent (on this phone) → relayed (handed to the network) → delivered → read
+                        val st = ir.ashganharam.app.core.contacts.Messaging.stage(m.stage, m.messageId in readMine)
+                        val status = if (!m.isMine) "" else " • " + when (st) {
+                            ir.ashganharam.app.core.contacts.Messaging.Stage.SENT -> tr("ارسال شد ✓", "أُرسلت ✓", "Sent ✓")
+                            ir.ashganharam.app.core.contacts.Messaging.Stage.RELAYED -> tr("در راه، دست‌به‌دست ✓", "في الطريق عبر الشبكة ✓", "Relayed ✓")
+                            ir.ashganharam.app.core.contacts.Messaging.Stage.DELIVERED -> tr("رسید ✓✓", "وصلت ✓✓", "Delivered ✓✓")
+                            ir.ashganharam.app.core.contacts.Messaging.Stage.READ -> tr("خوانده شد ✓✓", "قُرئت ✓✓", "Read ✓✓")
                         }
-                        Text(timeFa(m.createdAtMs) + status, color = if (m.isMine && m.stage == DeliveryStage.DELIVERED) Ash.Green else Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(timeFa(m.createdAtMs) + status, color = if (st == ir.ashganharam.app.core.contacts.Messaging.Stage.READ) Ash.GoldLight else if (st == ir.ashganharam.app.core.contacts.Messaging.Stage.DELIVERED) Ash.Green else Ash.Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -184,6 +207,7 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
             }
         }
         notice?.let { Text(it, color = Ash.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
+        callErr?.let { Text(it, color = Ash.Red, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
         if (!blocked) ChatComposer(
             tr("پیام خصوصی رمزنگاری‌شده...", "رسالة خاصة مشفّرة...", "Encrypted private message..."), 800,
             onSendText = { t -> scope.launch {
@@ -200,6 +224,7 @@ fun PrivateChatScreen(app: AshganApplication, peer: String, nav: Navigator, onBa
                     DmService.SendResult.Blocked -> tr("مسدود است.", "محظور.", "Blocked.")
                 }
             } },
+            allowFiles = true,
         )
     }
 }

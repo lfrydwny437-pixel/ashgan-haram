@@ -132,6 +132,7 @@ fun MediaContent(ref: MediaRef, store: MediaStore, isMine: Boolean, sentHanded: 
     when (meta.kind) {
         MediaKind.PHOTO -> PhotoContent(meta, store, ready)
         MediaKind.VOICE -> VoiceContent(meta, store, ready)
+        MediaKind.FILE -> FileContent(meta, store, ready)
     }
     val status = when {
         isMine && sentHanded != null -> if (sentHanded > 0) tr("فایل کامل به شبکه رسید", "وصل الملف كاملًا إلى الشبكة", "File fully handed to the network")
@@ -233,6 +234,8 @@ fun ChatComposer(
     maxLen: Int,
     onSendText: (String) -> Unit,
     onSendMedia: (PreparedMedia, String) -> Unit,
+    /** v1.20: private chats may also send a small file (document or music, ≤ 360 KB). */
+    allowFiles: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -276,6 +279,15 @@ fun ChatComposer(
         }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) preparePhoto(uri) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = tr("آماده‌سازی فایل...", "تجهيز الملف...", "Preparing file...")
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { ir.ashganharam.app.core.media.FilePrep.prepare(context, uri) }.getOrNull() }
+            if (r == ir.ashganharam.app.core.media.FilePrep.TOO_BIG) { busy = null; notice = tr("فایل بزرگ‌تر از ۳۶۰ کیلوبایت است؛ شبکهٔ آفلاین فایل‌های کوچک را می‌برد.", "الملف أكبر من ٣٦٠ ك.ب؛ الشبكة دون إنترنت تنقل الملفات الصغيرة فقط.", "The file is larger than 360 KB; the offline network carries small files only.") }
+            else deliver(r)
+        }
+    }
     var camFile by remember { mutableStateOf<File?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val f = camFile ?: return@rememberLauncherForActivityResult
@@ -365,6 +377,9 @@ fun ChatComposer(
                                                 DropdownMenuItem({ Text(tr("گالری", "المعرض", "Gallery")) }, {
                                                     menu = false; runCatching { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                                                 }, leadingIcon = { Icon3D(R.drawable.ic3d_framed_picture, 24.dp) })
+                                                if (allowFiles) DropdownMenuItem({ Text(tr("فایل یا موسیقی (تا ۳۶۰ ک.ب)", "ملف أو موسيقى (حتى ٣٦٠ ك.ب)", "File or music (up to 360 KB)")) }, {
+                                                    menu = false; runCatching { filePicker.launch(arrayOf("*/*")) }
+                                                }, leadingIcon = { Icon3D(R.drawable.ic3d_paperclip, 24.dp) })
                                             }
                                         }
                                     }
@@ -451,6 +466,31 @@ fun ChatComposer(
                     }
                 }
             }
+        }
+    }
+}
+
+/** v1.20: a file in a private chat; music plays in place, anything else opens with the phone's own app. */
+@Composable
+private fun FileContent(meta: ir.ashganharam.app.core.media.MediaMeta, store: ir.ashganharam.app.mesh.MediaStore, ready: Boolean) {
+    val context = LocalContext.current
+    val music = ir.ashganharam.app.core.media.MediaFiles.isMusic(meta)
+    val st by VoicePlayer.state.collectAsState()
+    val playing = st.id == meta.id && st.playing
+    Row(Modifier.widthIn(min = 200.dp).clip(RoundedCornerShape(14.dp)).background(Ash.Bg.copy(alpha = 0.4f))
+        .then(if (ready) Modifier.pressable({
+            if (music) VoicePlayer.toggle(meta.id, store.file(meta))
+            else runCatching {
+                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", store.file(meta))
+                context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, meta.mime)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { android.widget.Toast.makeText(context, tr("برنامه‌ای برای باز کردن این فایل نیست.", "لا يوجد تطبيق لفتح هذا الملف.", "No app can open this file."), android.widget.Toast.LENGTH_SHORT).show() }
+        }, RoundedCornerShape(14.dp)) else Modifier).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon3D(if (music) (if (playing) R.drawable.ic3d_pause_button else R.drawable.ic3d_play_button) else R.drawable.ic3d_paperclip, 34.dp)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(meta.fileName ?: "file", color = Ash.Cream, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+            Text(Geo.faDigits(ir.ashganharam.app.core.contacts.Messaging.sizeLabel(meta.size)) + (if (music) tr(" • موسیقی", " • موسيقى", " • music") else ""), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }

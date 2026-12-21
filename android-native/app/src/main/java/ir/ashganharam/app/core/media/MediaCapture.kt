@@ -199,3 +199,27 @@ object VoicePlayer {
         _state.value = State(speed = _state.value.speed)
     }
 }
+
+/** v1.20: a small file from the system picker (≤ [MediaPolicy.MAX_FILE_BYTES]); name and mime cleaned. */
+object FilePrep {
+    val TOO_BIG = PreparedMedia(MediaMeta("0".repeat(32), MediaKind.FILE, "application/octet-stream", 1, 1, "0".repeat(64), fileName = "x"), ByteArray(0))
+    fun prepare(c: Context, uri: Uri): PreparedMedia? {
+        val cr = c.contentResolver
+        var name = "file"; var size = -1L
+        cr.query(uri, null, null, null, null)?.use { cur ->
+            if (cur.moveToFirst()) {
+                cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = cur.getString(it) ?: name }
+                cur.getColumnIndex(android.provider.OpenableColumns.SIZE).takeIf { it >= 0 }?.let { if (!cur.isNull(it)) size = cur.getLong(it) }
+            }
+        }
+        if (size > MediaPolicy.MAX_FILE_BYTES) return TOO_BIG
+        val data = cr.openInputStream(uri)?.use { s -> val buf = java.io.ByteArrayOutputStream(); val b = ByteArray(16 * 1024)
+            while (true) { val n = s.read(b); if (n < 0) break; buf.write(b, 0, n); if (buf.size() > MediaPolicy.MAX_FILE_BYTES) return TOO_BIG }
+            buf.toByteArray() } ?: return null
+        if (data.isEmpty()) return null
+        val mime = (cr.getType(uri) ?: "application/octet-stream").lowercase().takeIf { MediaFiles.validMime(it) } ?: "application/octet-stream"
+        val clean = MediaFiles.cleanName(name).ifEmpty { "file" }
+        val meta = MediaMeta(MediaChunker.newId(), MediaKind.FILE, mime, data.size, MediaChunker.count(data.size), MediaChunker.sha256Hex(data), fileName = clean)
+        return PreparedMedia(meta, data)
+    }
+}

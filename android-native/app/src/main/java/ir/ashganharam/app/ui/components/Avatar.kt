@@ -40,7 +40,8 @@ fun Avatar(b64: String?, name: String, size: Dp = 40.dp, bitmap: ImageBitmap? = 
         contentAlignment = Alignment.Center,
     ) {
         if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(CircleShape))
-        else Text(name.trim().take(1).ifBlank { tr("؟", "؟", "?") }, color = Ash.GoldLight, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
+        else { val ini = ir.ashganharam.app.core.contacts.Messaging.initials(name.ifBlank { tr("؟", "؟", "?") })
+            Text(ini, color = Ash.GoldLight, fontWeight = FontWeight.Bold, fontSize = (size.value * (if (ini.length > 1) 0.34f else 0.42f)).sp) }
     }
 }
 

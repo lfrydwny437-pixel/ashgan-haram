@@ -276,6 +276,22 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         tracker.setSticky(MeshIdentity.fingerprintOf(senderKeyId), on)
         if (on) found.keys.filter { identityOf(it) == MeshIdentity.fingerprintOf(senderKeyId) }.forEach { maybeConnect(it) }
     }
+    /** v1.20: receives every call frame (CallManager routes, decrypts and plays it). */
+    var callFrames: ((ByteArray, String) -> Unit)? = null
+    /** Sends one call frame now on one link (no queue: late audio is useless). */
+    fun sendCallFrame(endpointId: String, bytes: ByteArray) {
+        if (!connected.containsKey(endpointId)) return
+        metrics.out(endpointId, bytes.size, true)
+        runCatching { client.sendPayload(endpointId, Payload.fromBytes(bytes)) }
+    }
+    /** Live links that can carry calls (v2 phones): endpoint → 4-byte phone fingerprint. */
+    fun callLinks(): Map<String, Int> = connected.keys.filter { protoOf(it) >= 2 }.associateWith { ir.ashganharam.app.core.call.CallFrame.fp(identityOf(it)) }
+    /** v1.20 honest reach: the most relays a message to me crossed in the last 30 minutes. */
+    @Volatile private var maxHopsSeen = 0
+    @Volatile private var maxHopsAt = 0L
+    fun recentMaxHops(now: Long = System.currentTimeMillis()): Int = if (now - maxHopsAt < 30 * 60_000) maxHopsSeen else 0
+    internal fun noteHops(h: Int) { val now = System.currentTimeMillis(); if (h >= maxHopsSeen || now - maxHopsAt > 30 * 60_000) { maxHopsSeen = h; maxHopsAt = now } }
+
     /** True when the phone with this signing key is directly linked right now. */
     fun isDirect(senderKeyId: String): Boolean = connected.keys.any { helloInfo[it]?.first == senderKeyId }
     /** Endpoint id of a direct link to this key (calls use it), or null. */
@@ -566,6 +582,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             val now = System.currentTimeMillis()
             lastEventMs = now; lastActivity[endpointId] = now; tracker.onAlive(endpointId, now)
             metrics.inbound(endpointId, bytes.size)
+            // v1.20 call frames (voice/video): handled at once, never stored or queued.
+            if (ir.ashganharam.app.core.call.CallFrame.isCallFrame(bytes)) { runCatching { callFrames?.invoke(bytes, endpointId) }; return }
             scope.launch { runCatching { onBytes(bytes, endpointId) }.onFailure { Log.w(TAG, "incoming", it) } }
         }
 
@@ -813,6 +831,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val payload = runCatching { JSONObject(String(env.payloadBytes(), Charsets.UTF_8)) }.getOrNull() ?: return
         val kind = payload.optString("kind")
         if (kind == HELLO) { onHello(env, payload, fromEndpoint); return }
+        runCatching { noteHops(env.hopCount + 1) }
         val known = kind == "chat" || kind in SOS_KINDS || kind == "mawkib" || kind in CARAVAN_KINDS || kind == REPORT_KIND || kind == MEDIA_CHUNK ||
             kind in DM_KINDS || kind == LOST_FOUND || kind == ANTI || kind in BOARD_KINDS
         if (!known) return

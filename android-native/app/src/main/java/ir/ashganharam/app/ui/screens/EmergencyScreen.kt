@@ -102,6 +102,8 @@ fun rememberSosCards(app: AshganApplication): Pair<List<SosCard>, Long> {
 fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
     LaunchedEffect(Unit) {
         ir.ashganharam.app.service.SosAlerter.start(app)
+        ir.ashganharam.app.service.CallManager.init(app)
+        var shownCall: String? = null
         while (true) {
             when (app.pendingIntentRoute) {
                 "sos" -> { app.pendingIntentRoute = null; nav.go(ir.ashganharam.app.ui.Route.Emergency) }
@@ -126,10 +128,15 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r == "food") nav.go(ir.ashganharam.app.ui.Route.FoodSafety)
                     else if (r == "coolwalk") nav.go(ir.ashganharam.app.ui.Route.CoolWalkR)
                     else if (r == "driver") nav.go(ir.ashganharam.app.ui.Route.DriverR)
+                    else if (r == "call") nav.go(ir.ashganharam.app.ui.Route.CallR)
                     // v1.14 QA fix: these two notification routes were never handled (the tap only opened Home).
                     else if (r == "prayer") nav.go(ir.ashganharam.app.ui.Route.Prayer)
                     else if (r == "fall") { /* the fall countdown overlay shows itself over any screen */ }
                 }
+            }
+            // v1.20: an incoming call opens the call screen while the app is on screen.
+            ir.ashganharam.app.service.CallManager.ui.value.let { c ->
+                if (c.phase == ir.ashganharam.app.core.call.CallMachine.Phase.INCOMING && c.callId != null && c.callId != shownCall) { shownCall = c.callId; nav.go(ir.ashganharam.app.ui.Route.CallR) }
             }
             delay(400)
         }

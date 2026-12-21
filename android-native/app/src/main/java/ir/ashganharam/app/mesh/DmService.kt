@@ -9,6 +9,7 @@ import ir.ashganharam.app.core.caravan.CaravanLedger
 import ir.ashganharam.app.core.caravan.CaravanRow
 import ir.ashganharam.app.core.dm.DmCrypto
 import ir.ashganharam.app.core.dm.KeyDirectory
+import ir.ashganharam.app.core.contacts.Messaging
 import ir.ashganharam.app.core.i18n.tr
 import ir.ashganharam.app.core.media.MediaMeta
 import ir.ashganharam.app.core.media.MediaPolicy
@@ -39,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Blocked people: their messages are not shown and do not notify; I cannot write to them until I unblock.
  */
 class DmService(private val context: Context, private val mesh: MeshManager, private val profile: ProfileStore, private val caravan: CaravanService,
-                private val isBlocked: (String) -> Boolean) {
+                private val isBlocked: (String) -> Boolean, private val contacts: ir.ashganharam.app.core.contacts.ContactStore? = null) {
     private val dao = mesh.dao
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -240,7 +241,14 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
         val plain = runCatching { JSONObject(String(plainBytes)) }.getOrNull() ?: return
         val y = plain.optString("y")
         val extra = JSONObject().put("y", y).put("dec", true)
-        val media = if (y == "p" || y == "v") MediaMeta.parse(plain.optJSONObject("m")) ?: return else null
+        if (y == "pc") { contacts?.learnProfile(e.senderKeyId, plain.optString("u"), plain.optString("b").takeIf { plain.has("b") }); dao.setDecrypted(e.messageId, "", plain.optString("n").take(40), null, extra.toString()); return }
+        if (y == "cl") {
+            dao.setDecrypted(e.messageId, "", plain.optString("n").take(40), null, extra.toString())
+            if (!isBlocked(e.senderKeyId) && System.currentTimeMillis() - e.createdAtMs < 3 * 60_000) runCatching { callSignal?.invoke(e.senderKeyId, plain) }
+            return
+        }
+        if (y == "rd") { extra.put("ids", plain.optJSONArray("ids") ?: JSONArray()); dao.setDecrypted(e.messageId, "", plain.optString("n").take(40), null, extra.toString()); return }
+        val media = if (y == "p" || y == "v" || y == "f") MediaMeta.parse(plain.optJSONObject("m")) ?: return else null
         if (media != null) {
             val k = runCatching { Base64.decode(plain.getString("k"), Base64.NO_WRAP) }.getOrNull()?.takeIf { it.size == 32 } ?: return
             saveMediaKey(media.id, k)
@@ -264,10 +272,10 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
         if (media != null) runCatching { mesh.media?.expect(media, DmCrypto.mediaGroup(media.id), 0) }
         if ((y == "t" || media != null) && !isBlocked(e.senderKeyId)) {
             scheduleAck(e.senderKeyId)
-            if (openPeer != e.senderKeyId) {
-                val shown = if (media == null) plain.optString("t") else (if (y == "p") tr("عکس ", "صورة ", "Photo ") else tr("پیام صوتی ", "رسالة صوتية ", "Voice message ")) + plain.optString("t")
+            if (openPeer != e.senderKeyId && contacts?.isMuted(e.senderKeyId) != true) {
+                val shown = if (media == null) plain.optString("t") else (when (y) { "p" -> tr("عکس ", "صورة ", "Photo "); "f" -> tr("فایل ", "ملف ", "File ") + (media.fileName ?: "") + " "; else -> tr("پیام صوتی ", "رسالة صوتية ", "Voice message ") }) + plain.optString("t")
                 ir.ashganharam.app.service.Notifications.privateMessage(context, name.ifBlank { tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(e.senderKeyId).take(4) }, shown, e.senderKeyId,
-                    icon = if (media == null) null else if (y == "p") ir.ashganharam.app.R.drawable.ic3d_camera else ir.ashganharam.app.R.drawable.ic3d_microphone)
+                    icon = if (media == null) null else when (y) { "p" -> ir.ashganharam.app.R.drawable.ic3d_camera; "f" -> ir.ashganharam.app.R.drawable.ic3d_paperclip; else -> ir.ashganharam.app.R.drawable.ic3d_microphone })
             }
         }
     }
@@ -289,10 +297,10 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
         if (!x.optBoolean("dec")) return@mapNotNull null
         val y = x.optString("y")
         val ids = x.optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-        val media = if (y == "p" || y == "v") x.optJSONObject("m")?.let { mm ->
+        val media = if (y == "p" || y == "v" || y == "f") x.optJSONObject("m")?.let { mm ->
             JSONObject().put("m", mm).put("_g", DmCrypto.mediaGroup(mm.optString("id"))).put("_ep", 0).toString() } else null
         CaravanRow(m.messageId, m.refId ?: "", m.senderKeyId, m.isMine, m.createdAtMs, m.handedToPeers,
-            if (y == "a") "ack" else if (y == "t" || media != null) "msg" else "other", ids,
+            if (y == "a") "ack" else if (y == "rd") "read" else if (y == "t" || media != null) "msg" else "other", ids,
             if (y == "t" || media != null) m.body else null, m.senderName.ifBlank { m.senderLabel }, media)
     }
 
@@ -307,9 +315,49 @@ class DmService(private val context: Context, private val mesh: MeshManager, pri
             val name = d?.name?.takeIf { it.isNotBlank() } ?: list.lastOrNull { !it.isMine && it.senderName.isNotBlank() }?.senderName
                 ?: (tr("زائر ", "زائر ", "Pilgrim ") + MeshIdentity.fingerprintOf(peer).take(4))
             val preview = when {
-                last.media != null -> if (last.media.contains("\"k\":\"p\"")) tr("عکس", "صورة", "Photo") else tr("پیام صوتی", "رسالة صوتية", "Voice message")
+                last.media != null -> if (last.media.contains("\"k\":\"p\"")) tr("عکس", "صورة", "Photo") else if (last.media.contains("\"k\":\"f\"")) tr("فایل", "ملف", "File") else tr("پیام صوتی", "رسالة صوتية", "Voice message")
                 else -> last.text.orEmpty()
             }
             Conversation(peer, name, d?.avatar, (if (last.isMine) tr("من: ", "أنا: ", "Me: ") else "") + preview, last.createdAtMs, !last.isMine)
         }.sortedByDescending { it.lastAtMs }
+
+    // ------------------------------------------------------------------ v1.20 messenger: read receipts, profile card, call signals
+    /** Set by CallService: a call signal ({y:"cl", op, cid, ...}) from [peer], already decrypted and verified. */
+    var callSignal: (suspend (peer: String, plain: JSONObject) -> Unit)? = null
+
+    /** Sends a call signal end-to-end encrypted over the mesh (short life: a call that waits minutes is over). */
+    suspend fun sendCallSignal(peer: String, plain: JSONObject): Boolean {
+        if (isBlocked(peer)) return false
+        if (!hasKey(peer)) { requestKey(peer); return false }
+        plain.put("y", "cl").put("n", profile.name)
+        sendSealed(peer, plain, "", JSONObject().put("y", "cl").put("dec", true), 2L * 60 * 1000)
+        return true
+    }
+
+    /** Ids of messages from [peer] that I reported as read, and the ids [peer] reported as read of mine. */
+    fun readState(list: List<MeshMessageEntity>, peer: String): Pair<Set<String>, Set<String>> {
+        val r = rows(list).filter { it.kind == "read" }
+        return r.filter { it.isMine }.flatMap { it.ackedIds }.toSet() to Messaging.readIds(r.filter { !it.isMine }.map { it.senderKey to it.ackedIds }, peer)
+    }
+
+    /** The chat is on screen: tell [peer] which of their messages I have now seen (if read receipts are on). */
+    suspend fun markRead(peer: String) {
+        if (contacts?.readReceipts == false || isBlocked(peer) || !hasKey(peer)) return
+        val list = dao.dmRowsNow(peer)
+        val (reported, _) = readState(list, peer)
+        val received = rows(list).filter { !it.isMine && it.kind == "msg" }.map { it.messageId }
+        val ids = Messaging.unreadToReport(received, reported)
+        if (ids.isEmpty()) return
+        sendSealed(peer, JSONObject().put("y", "rd").put("ids", JSONArray(ids)), "", JSONObject().put("y", "rd").put("dec", true).put("ids", JSONArray(ids)), ACK_TTL_MS)
+    }
+
+    /** My username and bio, sent once to each contact (and again when I change them). */
+    suspend fun sendProfileCardIfNeeded(peer: String) {
+        val c = contacts ?: return
+        if (!c.isContact(peer) || !hasKey(peer) || isBlocked(peer)) return
+        if (c.cardSentVersion(peer) == c.cardVersion) return
+        if (c.myUsername.isBlank() && c.myBio.isBlank()) return
+        sendSealed(peer, JSONObject().put("y", "pc").put("u", c.myUsername).put("b", c.myBio).put("n", profile.name), "", JSONObject().put("y", "pc").put("dec", true), KEY_TTL_MS)
+        c.markCardSent(peer, c.cardVersion)
+    }
 }

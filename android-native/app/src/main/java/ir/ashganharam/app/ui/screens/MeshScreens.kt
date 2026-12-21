@@ -213,6 +213,7 @@ fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: (() -> Unit
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             run { val sv by app.mesh.servant.collectAsState(); if (sv.total > 0) ServantCard(sv.today(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()))) }
             MeshControlCard(app)
+            ReachCard(app, state.connectedCount)
             InfoBanner(tr("شناسهٔ این گوشی: ", "معرّف هذا الهاتف: ", "This phone's ID: ") + MeshIdentity.fingerprint + tr(" — این کد را به همراهانتان بگویید تا پیام‌هایتان را بشناسند.", " — أخبر رفاقك بهذا الرمز ليتعرّفوا على رسائلك.", " — tell your companions this code so they recognise your messages."))
             InfoBanner(tr("برد هر اتصال محدود است (معمولاً ده‌ها متر) و پیام‌ها از گوشی‌ای به گوشی دیگر دست‌به‌دست می‌شوند؛ رسیدن پیام تضمین نمی‌شود. در پس‌زمینه فقط وقتی کار می‌کند که «کار در پس‌زمینه» را در تنظیمات روشن کنید.", "مدى كل اتصال محدود (عادةً عشرات الأمتار) والرسائل تنتقل من هاتف لآخر؛ وصول الرسالة غير مضمون. يعمل في الخلفية فقط إن شغّلت «العمل في الخلفية» في الإعدادات.", "Each connection has limited range (usually tens of metres) and messages hop from phone to phone; delivery is not guaranteed. It runs in the background only if you turn on «Run in the background» in Settings."))
             if (state.peers.isEmpty()) {
@@ -271,13 +272,13 @@ fun ChatScreen(app: AshganApplication, onBack: () -> Unit, onCaravans: () -> Uni
                     Spacer(Modifier.height(8.dp))
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Gold.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                            .pressable({ nav.go(Route.PrivateChats) }, RoundedCornerShape(18.dp)).padding(14.dp),
+                            .pressable({ nav.go(Route.Contacts) }, RoundedCornerShape(18.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon3D(R.drawable.ic3d_locked_with_key, 32.dp); Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(tr("پیام‌های خصوصی (دونفره، رمزنگاری‌شده)", "الرسائل الخاصة (ثنائية، مشفّرة)", "Private messages (one-to-one, encrypted)"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
-                            Text(tr("متن، عکس و صدا؛ فقط شما و طرف مقابل", "نص وصورة وصوت؛ لك وللطرف الآخر فقط", "Text, photo and voice; only you and the other person"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(tr("پیام‌رسان: مخاطبان، پیام خصوصی و تماس", "المراسلة: جهات الاتصال والرسائل والمكالمات", "Messenger: contacts, private messages & calls"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)
+                            Text(tr("متن، عکس، صدا، فایل، تماس صوتی و تصویری؛ رمزنگاری‌شده، بدون اینترنت", "نص وصورة وصوت وملف ومكالمات؛ مشفّرة دون إنترنت", "Text, photo, voice, files, voice & video calls; encrypted, no internet"), color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         Text("‹", color = Ash.Muted)
                     }
@@ -332,5 +333,38 @@ private fun ChatBubble(m: MeshMessageEntity, app: AshganApplication, nav: Naviga
             } else tr("از طریق ", "عبر ", "via ") + Geo.faDigits("${m.hopCount}") + tr(" واسطه", " وسيط", " relays")
             Text(timeFa(m.createdAtMs) + " • " + status, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
         }
+    }
+}
+
+/**
+ * v1.20 honest reach: one radio hop is tens of metres in a crowd; 2 km is reached only by many phones relaying in a
+ * chain (store-and-forward). Shows the estimate from the most relays a message to me crossed in the last 30 minutes.
+ */
+@Composable
+fun ReachCard(app: AshganApplication, linked: Int) {
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(10_000); tick++ } }
+    val hops = remember(tick, linked) { maxOf(app.mesh.recentMaxHops(), if (linked > 0) 1 else 0) }
+    val wifi = remember(tick) { app.mesh.radioStatus().wifiOn }
+    val r = ir.ashganharam.app.core.call.Reach.estimate(maxOf(hops, 1), wifi)
+    val need = ir.ashganharam.app.core.call.Reach.phonesFor(2000, wifi)
+    AshCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon3D(R.drawable.ic3d_antenna_bars, 34.dp); Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("برد تخمینی شبکه", "المدى التقديري للشبكة", "Estimated network reach"), color = Ash.Cream, style = MaterialTheme.typography.titleSmall)
+                Text(if (hops == 0) tr("هنوز گوشی‌ای وصل نیست", "لا هاتف متصل بعد", "No phone linked yet")
+                    else tr("حدود ", "حوالي ", "About ") + Geo.faDigits("${r.first}–${r.last}") + tr(" متر (", " متر (", " m (") + Geo.faDigits("$hops") + tr(" جهش)", " قفزة)", " hops)"),
+                    color = Ash.GoldLight, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(tr("هر جهش رادیویی در شلوغی حدود ", "كل قفزة لاسلكية في الزحام نحو ", "Each radio hop in a crowd is about ") +
+            Geo.faDigits(ir.ashganharam.app.core.call.Reach.perHop(wifi).let { "${it.first}–${it.last}" }) +
+            tr(" متر است. برای ۲ کیلومتر باید حدود ", " متر. لبلوغ ٢ كم يلزم نحو ", " m. Covering 2 km needs about ") + Geo.faDigits("${need.first}–${need.last}") +
+            tr(" گوشی با برنامه در زنجیره باشند؛ پیام‌ها تا ۲۳ ساعت نگه داشته و دست‌به‌دست می‌شوند. تماس صوتی تا ۳ گوشی واسطه و تماس تصویری فقط مستقیم. روشن بودن Wi‑Fi برد هر جهش را بیشتر می‌کند؛ «ایستگاه رله» در تنظیمات هم کمک می‌کند.",
+                " هاتفًا بالتطبيق في سلسلة؛ تُحفظ الرسائل حتى ٢٣ ساعة وتنتقل. الصوت حتى ٣ وسطاء والفيديو مباشر فقط. تشغيل الواي فاي يزيد المدى.",
+                " phones with the app in a chain; messages are kept up to 23 h and passed on. Voice calls cross up to 3 relays, video is direct only. Wi-Fi on gives each hop more range; «relay station» in Settings helps too."),
+            color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
     }
 }

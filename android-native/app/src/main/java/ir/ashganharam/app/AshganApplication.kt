@@ -41,7 +41,8 @@ class AshganApplication : Application() {
     val docs: ir.ashganharam.app.core.health.DocVault by lazy { ir.ashganharam.app.core.health.DocVault(this) }
     val caravan: CaravanService by lazy { CaravanService(this, mesh, profile) }
     /** Private 1:1 chat (end-to-end encrypted). Created after the caravan service (shares its X25519 identity). */
-    val dm: ir.ashganharam.app.mesh.DmService by lazy { ir.ashganharam.app.mesh.DmService(this, mesh, profile, caravan) { it in settings.blocked.value } }
+    val dm: ir.ashganharam.app.mesh.DmService by lazy { ir.ashganharam.app.mesh.DmService(this, mesh, profile, caravan, { it in settings.blocked.value }, contacts) }
+    val contacts: ir.ashganharam.app.core.contacts.ContactStore by lazy { ir.ashganharam.app.core.contacts.ContactStore(this) }
     val lostFound: ir.ashganharam.app.mesh.LostFoundService by lazy { ir.ashganharam.app.mesh.LostFoundService(this, mesh, profile) { runCatching { caravan.xPublicB64() }.getOrNull() } }
     val rescue: ir.ashganharam.app.mesh.RescueService by lazy { ir.ashganharam.app.mesh.RescueService(this, mesh) }
     /** Registers every mesh handler (caravan, private chat, lost & found, rescue boards) before any traffic arrives. */

@@ -153,6 +153,11 @@ sealed interface Route {
     data class BagFoundR(val raw: String) : Route
     data object ParkingR : Route
     data object DriverR : Route
+    // v1.20 messenger, contacts and offline calls
+    data object Contacts : Route
+    data class ContactProfile(val peer: String) : Route
+    data object MyContactCard : Route
+    data object CallR : Route
     // v1.16 roadmap §2.17–2.24
     data class CityR(val city: String) : Route
     data class ArrowR(val lat: Double, val lon: Double, val label: String) : Route
@@ -364,6 +369,10 @@ private fun RouteContent(route: Route, app: AshganApplication, nav: Navigator) {
         is Route.BagFoundR -> BagFoundScreen(app, route.raw, back)
         Route.ParkingR -> ParkingScreen(app, nav, back)
         Route.DriverR -> DriverScreen(app, back)
+        Route.Contacts -> ContactsScreen(app, nav, back)
+        is Route.ContactProfile -> ContactProfileScreen(app, nav, route.peer, back)
+        Route.MyContactCard -> MyContactCardScreen(app, back)
+        Route.CallR -> CallScreen(app, back)
         is Route.CityR -> CityCardScreen(app, route.city, nav, back)
         is Route.ArrowR -> CameraArrowScreen(route.lat, route.lon, route.label, back)
         Route.BorderTrip -> BorderTripScreen(app, back)

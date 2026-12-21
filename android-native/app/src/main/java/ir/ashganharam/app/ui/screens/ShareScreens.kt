@@ -131,6 +131,14 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
 
     fun onCode(raw: String) {
         if (handled) return
+        // v1.20: a contact card → add the person and open their profile.
+        ir.ashganharam.app.core.contacts.Messaging.parseCard(raw)?.let { card ->
+            if (card.key == ir.ashganharam.app.mesh.MeshIdentity.senderKeyId) return
+            handled = true
+            app.dm.learn(card.key, card.xpub, card.name, null, System.currentTimeMillis())
+            app.contacts.add(card.key, card.username, card.bio)
+            nav.go(ir.ashganharam.app.ui.Route.ContactProfile(card.key)); return
+        }
         // v1.19 N16: a luggage tag → tell its owner privately.
         if (ir.ashganharam.app.core.pilgrim.BagTag.parse(raw) != null) { handled = true; nav.go(ir.ashganharam.app.ui.Route.BagFoundR(raw.trim())); return }
         ir.ashganharam.app.core.safety.Dependent.parseQr(raw)?.let { d ->

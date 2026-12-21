@@ -64,6 +64,7 @@ class MeshForegroundService : Service() {
         app.mesh.ensureReannounce()
         SosAlerter.start(app)
         SafetyWatch.sync(this)
+        runCatching { CallManager.init(application as ir.ashganharam.app.AshganApplication) }
         WalkWatch.sync(this)
         LockCard.update(this)
         watch?.cancel()

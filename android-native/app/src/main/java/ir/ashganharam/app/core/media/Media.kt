@@ -17,7 +17,9 @@ import java.security.MessageDigest
  *  media-chunk             → {"mid","i","n","d":base64, ["gid","ep"]}  (caravan: d = AES-GCM(groupKey, chunk, aad))
  */
 enum class MediaKind(val wire: String) {
-    PHOTO("p"), VOICE("v");
+    PHOTO("p"), VOICE("v"),
+    /** v1.20: any small file in a private chat (documents, music); music = a file whose mime is audio/(star). */
+    FILE("f");
     companion object { fun of(s: String?) = entries.firstOrNull { it.wire == s } }
 }
 
@@ -33,12 +35,13 @@ data class MediaMeta(
     val height: Int = 0,
     val durationMs: Int = 0,     // voice
     val wave: String? = null,    // voice: 48 amplitude bars, base64 bytes 0..255
+    val fileName: String? = null,// file: the original name (cleaned, ≤ 60 chars)
 ) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("k", kind.wire).put("mt", mime).put("sz", size).put("n", chunks)
         .put("h", sha256).apply {
             thumbB64?.let { put("th", it) }
             if (width > 0) put("w", width); if (height > 0) put("hh", height)
-            if (durationMs > 0) put("du", durationMs); wave?.let { put("wv", it) }
+            if (durationMs > 0) put("du", durationMs); wave?.let { put("wv", it) }; fileName?.let { put("fn", it) }
         }
 
     companion object {
@@ -52,13 +55,15 @@ data class MediaMeta(
             val m = MediaMeta(
                 o.getString("id"), kind, o.optString("mt").take(40), o.getInt("sz"), o.getInt("n"), o.getString("h").lowercase(),
                 o.optString("th").takeIf { it.isNotEmpty() }, o.optInt("w"), o.optInt("hh"), o.optInt("du"), o.optString("wv").takeIf { it.isNotEmpty() },
+                MediaFiles.cleanName(o.optString("fn")).takeIf { kind == MediaKind.FILE && it.isNotEmpty() },
             )
             if (!HEX.matches(m.id) || !Regex("^[0-9a-f]{64}$").matches(m.sha256)) return null
             if (m.size !in 1..MediaPolicy.maxBytes(kind) || m.chunks != MediaChunker.count(m.size)) return null
             if (m.thumbB64 != null && (m.thumbB64.length > MediaPolicy.MAX_THUMB_B64 || !B64.matches(m.thumbB64))) return null
             if (m.wave != null && (m.wave.length > 200 || !B64.matches(m.wave))) return null
             if (kind == MediaKind.VOICE && m.durationMs !in 1..MediaPolicy.MAX_VOICE_MS + 2000) return null
-            if (m.mime !in setOf("image/webp", "image/jpeg", "audio/mp4", "audio/aac", "audio/ogg")) return null
+            if (kind == MediaKind.FILE) { if (!MediaFiles.validMime(m.mime) || m.fileName == null) return null }
+            else if (m.mime !in setOf("image/webp", "image/jpeg", "audio/mp4", "audio/aac", "audio/ogg")) return null
             m
         }.getOrNull()
     }
@@ -86,7 +91,10 @@ object MediaPolicy {
     /** Per sender, chunks accepted for relaying per hour (≈ 4 photos or 2 long voice notes). */
     const val SENDER_CHUNKS_PER_HOUR = 60
 
-    fun maxBytes(k: MediaKind) = if (k == MediaKind.PHOTO) MAX_PHOTO_BYTES else MAX_VOICE_BYTES
+    /** v1.20 files: small enough for the mesh (30 chunks of 12 KB; receivers accept ≤ 32). */
+    const val MAX_FILE_BYTES = 360 * 1024
+
+    fun maxBytes(k: MediaKind) = when (k) { MediaKind.PHOTO -> MAX_PHOTO_BYTES; MediaKind.VOICE -> MAX_VOICE_BYTES; MediaKind.FILE -> MAX_FILE_BYTES }
 
     /**
      * Whether this phone stores and forwards a chunk it received.
@@ -148,4 +156,18 @@ object MediaCrypto {
         CaravanCrypto.seal(groupKey, chunk, aad(gid, epoch, mediaId, index))
     fun open(groupKey: ByteArray, gid: String, epoch: Int, mediaId: String, index: Int, sealed: ByteArray) =
         CaravanCrypto.open(groupKey, sealed, aad(gid, epoch, mediaId, index))
+}
+
+/** v1.20 file sharing rules (pure; MessagingTest). */
+object MediaFiles {
+    private val MIME = Regex("^[a-z]+/[a-z0-9][a-z0-9.+-]{0,38}$")
+    fun validMime(m: String) = MIME.matches(m) && !m.startsWith("application/vnd.android.package-archive")
+    /** File name without path, control or bidi-override characters; keeps Persian/Arabic letters. */
+    fun cleanName(raw: String): String = raw.substringAfterLast('/').substringAfterLast('\\')
+        .replace(Regex("[\\p{Cntrl}\u202A-\u202E\u2066-\u2069]"), "").trim().trimStart('.').take(60)
+    fun isMusic(meta: MediaMeta) = meta.kind == MediaKind.FILE && meta.mime.startsWith("audio/")
+    fun extension(meta: MediaMeta): String = when (meta.kind) {
+        MediaKind.PHOTO -> ".webp"; MediaKind.VOICE -> ".m4a"
+        MediaKind.FILE -> meta.fileName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.matches(Regex("^[a-z0-9]{1,6}$")) }?.let { ".$it" } ?: ".bin"
+    }
 }

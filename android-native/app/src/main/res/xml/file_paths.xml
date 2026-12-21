@@ -3,6 +3,8 @@
     <!-- v1.14: optional screenshot attached to a feedback e-mail -->
     <files-path name="feedback" path="feedback/" />
     <cache-path name="exports" path="exports/" />
+    <!-- v1.20: received files and music in private chats, opened with the phone's own app -->
+    <files-path name="media" path="media/" />
     <cache-path name="share" path="share/" />
     <!-- camera captures for chat photos (deleted after compression) -->
     <cache-path name="camera" path="camera/" />
