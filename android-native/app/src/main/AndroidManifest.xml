@@ -52,11 +52,19 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
+    <!-- v1.19: Android 11+ hides text-to-speech engines from apps targeting API 30+ unless declared here; without this
+         TextToSpeech never bound and Arabic phrases were silent. -->
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" /></intent>
+        <intent><action android:name="android.speech.tts.engine.CHECK_TTS_DATA" /></intent>
+    </queries>
+
     <application
         android:name=".AshganApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.AshganHaram"

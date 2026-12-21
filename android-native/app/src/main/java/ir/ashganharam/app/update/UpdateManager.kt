@@ -270,7 +270,7 @@ object UpdateManager {
     private fun progress(c: Context, versionName: String, pct: Int) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         ensureChannel(c)
-        val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.mipmap.ic_launcher)
+        val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_mesh)
             .setContentTitle(tr("دریافت نسخهٔ ", "تنزيل الإصدار ", "Downloading version ") + versionName)
             .setContentText("$pct%").setProgress(100, pct, false).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).build()
         runCatching { NotificationManagerCompat.from(c).notify(NOTIF_PROGRESS_ID, n) }
@@ -377,7 +377,7 @@ object UpdateManager {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         ensureChannel(c)
         val launch = pi ?: c.packageManager.getLaunchIntentForPackage(c.packageName)?.let { PendingIntent.getActivity(c, 1, it, PendingIntent.FLAG_IMMUTABLE) }
-        val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(text)
+        val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_mesh).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(launch).build()
         runCatching { NotificationManagerCompat.from(c).notify(NOTIF_ID, n) }
     }

@@ -88,6 +88,7 @@ fun PhrasesScreen(onBack: () -> Unit, onPictureBoard: (() -> Unit)? = null) {
     var query by remember { mutableStateOf("") }
     var big by remember { mutableStateOf<Phrases.Phrase?>(null) }
     val list = remember(cat, query) { if (query.isBlank()) Phrases.of(cat) else Phrases.search(query) }
+    ArabicTtsLifecycle()
     Box(Modifier.fillMaxSize()) {
         ScreenScaffold(tr("عبارات عربی برای زائر", "عبارات عربية للزائر", "Arabic phrases for pilgrims"), onBack, actions = {
             if (onPictureBoard != null) Icon3D(R.drawable.ic3d_ear_with_hearing_aid, 40.dp, Modifier.clip(RoundedCornerShape(12.dp)).pressable(onPictureBoard, RoundedCornerShape(12.dp)).padding(6.dp))
@@ -107,7 +108,7 @@ fun PhrasesScreen(onBack: () -> Unit, onPictureBoard: (() -> Unit)? = null) {
                             Text(if (I18n.lang == AppLang.EN) p.en else p.fa, color = Ash.Muted, style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(p.ar, color = Ash.GoldLight, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                ArabicText(p.ar, Modifier.weight(1f), color = Ash.GoldLight, size = 22.sp)
                                 SpeakButton(p.ar)
                             }
                             Text(if (I18n.lang == AppLang.EN) p.latin else p.faPron, color = Ash.Cream, style = MaterialTheme.typography.bodyMedium)
@@ -127,8 +128,10 @@ fun PhrasesScreen(onBack: () -> Unit, onPictureBoard: (() -> Unit)? = null) {
             val p = big ?: return@AnimatedVisibility
             Column(Modifier.fillMaxSize().background(Ash.Bg.copy(alpha = 0.97f)).pressable({ big = null }, RoundedCornerShape(0.dp)).statusBarsPadding().padding(24.dp),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(p.ar, color = Ash.GoldLight, fontSize = 44.sp, lineHeight = 64.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(20.dp))
+                ArabicText(p.ar, color = Ash.GoldLight, size = 44.sp, center = true)
+                Spacer(Modifier.height(14.dp))
+                SpeakButton(p.ar)
+                Spacer(Modifier.height(14.dp))
                 Text(if (I18n.lang == AppLang.EN) p.latin else p.faPron, color = Ash.Cream, fontSize = 22.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 Text(if (I18n.lang == AppLang.EN) p.en else p.fa, color = Ash.Muted, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)

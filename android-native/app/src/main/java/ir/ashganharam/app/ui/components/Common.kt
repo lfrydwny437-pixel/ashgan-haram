@@ -144,7 +144,8 @@ fun ScreenScaffold(title: String, onBack: (() -> Unit)?, modifier: Modifier = Mo
 @Composable
 fun AshCard(modifier: Modifier = Modifier, borderColor: Color = Ash.Border, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = modifier, shape = RoundedCornerShape(22.dp), color = Ash.Surface,
+        // v1.19 motion: every card fades and rises in the first time it appears (off with reduce motion).
+        modifier = modifier.appearIn(), shape = RoundedCornerShape(22.dp), color = Ash.Surface,
         border = BorderStroke(1.dp, borderColor),
     ) { Column(Modifier.padding(16.dp), content = content) }
 }
@@ -160,7 +161,7 @@ fun Pill(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier) {
 @Composable
 fun InfoBanner(text: String, color: Color = Ash.Gold, modifier: Modifier = Modifier, icon: Int? = null) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.12f))
+        modifier.fillMaxWidth().appearIn(60).clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.12f))
             .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -172,8 +173,8 @@ fun InfoBanner(text: String, color: Color = Ash.Gold, modifier: Modifier = Modif
 
 @Composable
 fun EmptyState(icon: Int, title: String, body: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon3D(icon, 72.dp)
+    Column(modifier.fillMaxWidth().appearIn().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon3D(icon, 72.dp, Modifier.floating())
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ash.Cream, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = Ash.Muted, textAlign = TextAlign.Center)
     }

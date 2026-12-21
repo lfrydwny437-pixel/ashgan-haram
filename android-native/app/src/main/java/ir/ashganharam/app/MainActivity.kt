@@ -35,7 +35,10 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val perf by app.perfState.collectAsStateWithLifecycle()
             val scale by app.settings.textScale.collectAsStateWithLifecycle()
-            val reduce by app.settings.reduceMotion.collectAsStateWithLifecycle()
+            val reduceUser by app.settings.reduceMotion.collectAsStateWithLifecycle()
+            val sysOff by sysAnimOff.collectAsStateWithLifecycle()
+            // v1.19: Android's «remove animations» (animator scale 0) also turns the app's motion off.
+            val reduce = reduceUser || sysOff
             val amoled by app.settings.flag(Keys.THEME_AMOLED, false).collectAsStateWithLifecycle()
             val cmode by app.security.contrast.collectAsStateWithLifecycle()
             val sunny by sunState.collectAsStateWithLifecycle()
@@ -48,7 +51,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); ir.ashganharam.app.service.AppVisibility.foreground = true; lightOn() }
+    override fun onResume() { super.onResume(); ir.ashganharam.app.service.AppVisibility.foreground = true; lightOn(); sysAnimOff.value = systemAnimationsOff() }
+
+    private val sysAnimOff = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private fun systemAnimationsOff(): Boolean = runCatching {
+        android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }.getOrDefault(false)
     override fun onPause() { ir.ashganharam.app.service.AppVisibility.foreground = false; lightOff(); super.onPause() }
 
     // v1.18 §2.56: lock after the chosen time in the background

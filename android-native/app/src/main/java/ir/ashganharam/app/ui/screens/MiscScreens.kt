@@ -290,7 +290,7 @@ fun AboutScreen(onBack: () -> Unit, nav: Navigator) {
     ScreenScaffold(tr("دربارهٔ ما", "من نحن", "About us"), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.brand_logo), tr("عاشقان حرم", "عشّاق الحرم", "Ashgan Haram"), contentScale = ContentScale.Fit,
-                modifier = Modifier.size(168.dp).clip(RoundedCornerShape(36.dp)).border(1.dp, Ash.Border, RoundedCornerShape(36.dp)))
+                modifier = Modifier.size(220.dp).clip(RoundedCornerShape(36.dp)).border(1.dp, Ash.Border, RoundedCornerShape(36.dp)))
             Text(tr("همراه آفلاین زائران در سراسر عراق", "رفيق الزوار دون إنترنت في كل العراق", "The offline companion for pilgrims across Iraq"), color = Ash.Muted)
             AshCard(Modifier.fillMaxWidth()) {
                 Text("ASMAN STUDIO", color = Ash.Gold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,

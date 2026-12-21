@@ -50,6 +50,7 @@ object WalkWatch {
         val record = app.settings.isOn(Keys.TRACK_RECORD, false)
         if (record) startTrack(app) else stopTrack(app)
         if (record || app.settings.isOn(Keys.STEP_COUNT, false)) startSteps(app) else stopSteps(app)
+        DriveWatch.sync(app)
         if (loop?.isActive != true) loop = scope.launch {
             var n = 0
             while (isActive) {
@@ -65,7 +66,7 @@ object WalkWatch {
 
     fun stopAll(c: Context) {
         val app = c.applicationContext as? AshganApplication ?: return
-        stopTrack(app); stopSteps(app); loop?.cancel(); loop = null; runCatching { app.mesh.ble.stopPresence() }
+        stopTrack(app); stopSteps(app); DriveWatch.stop(app); loop?.cancel(); loop = null; runCatching { app.mesh.ble.stopPresence() }
     }
 
     @SuppressLint("MissingPermission")

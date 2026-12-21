@@ -58,6 +58,6 @@ object CrashFormat {
 /** §2.60 border-safe mode: which sections are hidden until the user unlocks again. */
 object BorderSafe {
     /** Route names (Route.toString() prefixes) that hold sensitive content. */
-    val SENSITIVE = listOf("Docs", "WomenHealth", "PrivateChats", "PrivateChat(", "Journal", "Expenses", "PhoneIds", "CaravanChat(", "Drafts", "Requests", "MedicalEdit", "BackupR")
+    val SENSITIVE = listOf("Docs", "WomenHealth", "PrivateChats", "PrivateChat(", "Journal", "Expenses", "PhoneIds", "CaravanChat(", "Drafts", "Requests", "MedicalEdit", "BackupR", "MyCaravanR", "ParkingR")
     fun hidden(on: Boolean, routeName: String) = on && SENSITIVE.any { s -> if (s.endsWith("(")) routeName.startsWith(s) else routeName == s }
 }

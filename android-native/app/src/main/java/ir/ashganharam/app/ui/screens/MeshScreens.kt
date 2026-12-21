@@ -69,6 +69,7 @@ import ir.ashganharam.app.ui.components.Icon3D
 import ir.ashganharam.app.ui.components.InfoBanner
 import ir.ashganharam.app.ui.components.ScreenScaffold
 import ir.ashganharam.app.ui.components.pressable
+import ir.ashganharam.app.ui.components.enterStagger
 import ir.ashganharam.app.ui.theme.Ash
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -95,9 +96,14 @@ fun MeshControlCard(app: AshganApplication) {
     val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { radio = app.mesh.radioStatus() }
     val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { radio = app.mesh.radioStatus() }
     LaunchedEffect(state.phase) { radio = app.mesh.radioStatus() }
+    val connecting by app.mesh.connecting.collectAsState()
+    val linkKind = ir.ashganharam.app.core.mesh2.LinkStatus.of(state.running, state.working, state.phase == MeshPhase.FAILED || state.phase == MeshPhase.WAITING_RADIO, connecting, state.connectedCount)
     AshCard(Modifier.fillMaxWidth().animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon3D(R.drawable.ic3d_satellite_antenna, 40.dp)
+            Box(contentAlignment = Alignment.Center) {
+                ir.ashganharam.app.ui.components.ConnectionRadar(linkKind, 56.dp)
+                Icon3D(R.drawable.ic3d_satellite_antenna, 26.dp)
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(tr("شبکهٔ آفلاین (بدون اینترنت)", "الشبكة دون إنترنت", "Offline network (no internet)"), color = Ash.Cream, style = MaterialTheme.typography.titleMedium)
@@ -114,6 +120,16 @@ fun MeshControlCard(app: AshganApplication) {
                     color = when (state.phase) { MeshPhase.ACTIVE -> Ash.Green; MeshPhase.OFF -> Ash.Muted; MeshPhase.FAILED -> Ash.Red; else -> Ash.Gold },
                     style = MaterialTheme.typography.labelLarge,
                 )
+                if (state.running) {
+                    Spacer(Modifier.height(4.dp))
+                    ir.ashganharam.app.ui.components.ConnectionChip(linkKind, when (linkKind) {
+                        ir.ashganharam.app.core.mesh2.LinkStatus.Kind.CONNECTED -> tr("متصل به ", "متصل بـ ", "Linked to ") + Geo.faDigits("${state.connectedCount}") + tr(" گوشی", " هاتف", " phones")
+                        ir.ashganharam.app.core.mesh2.LinkStatus.Kind.CONNECTING -> tr("در حال اتصال…", "جارٍ الاتصال…", "Connecting…")
+                        ir.ashganharam.app.core.mesh2.LinkStatus.Kind.SEARCHING -> tr("در حال جست‌وجو…", "جارٍ البحث…", "Searching…")
+                        ir.ashganharam.app.core.mesh2.LinkStatus.Kind.PROBLEM -> tr("مشکل اتصال", "مشكلة اتصال", "Connection problem")
+                        ir.ashganharam.app.core.mesh2.LinkStatus.Kind.OFF -> tr("خاموش", "متوقفة", "Off")
+                    })
+                }
             }
             Switch(
                 checked = state.running,
@@ -137,6 +153,12 @@ fun MeshControlCard(app: AshganApplication) {
         }
         if (denied) {
             Spacer(Modifier.height(8.dp))
+            when (app.mesh.permissionProblem()) {
+                ir.ashganharam.app.core.mesh2.MeshPermissions.Problem.PRECISE_LOCATION -> InfoBanner(tr("شما فقط «موقعیت تقریبی» داده‌اید؛ اندروید ۱۲ برای پیدا کردن گوشی‌های نزدیک «موقعیت دقیق» می‌خواهد. در تنظیمات برنامه ← مجوزها ← موقعیت، «استفاده از موقعیت دقیق» را روشن کنید.", "منحت «الموقع التقريبي» فقط؛ وأندرويد ١٢ يحتاج «الموقع الدقيق» للعثور على الهواتف القريبة. من إعدادات التطبيق ← الأذونات ← الموقع فعّل «استخدام الموقع الدقيق».", "You allowed only «approximate location»; Android 12 needs «precise location» to find nearby phones. In app settings → Permissions → Location, turn on «Use precise location»."), Ash.Red)
+                ir.ashganharam.app.core.mesh2.MeshPermissions.Problem.WIFI_DEVICES -> InfoBanner(tr("مجوز «دستگاه‌های Wi‑Fi نزدیک» داده نشده؛ بدون آن اتصال سریع گوشی‌به‌گوشی کار نمی‌کند.", "لم يُمنح إذن «أجهزة Wi‑Fi القريبة»؛ ودونه لا يعمل الاتصال السريع بين الهواتف.", "The «Nearby Wi-Fi devices» permission is missing; fast phone-to-phone links need it."), Ash.Red)
+                else -> {}
+            }
+            Spacer(Modifier.height(4.dp))
             InfoBanner(tr("بدون این مجوزها شبکهٔ آفلاین کار نمی‌کند. از تنظیمات اندروید ← برنامه‌ها ← عاشقان حرم ← مجوزها، «دستگاه‌های نزدیک» و «موقعیت» را روشن کنید.", "دون هذه الأذونات لا تعمل الشبكة دون إنترنت. من إعدادات أندرويد ← التطبيقات ← عشّاق الحرم ← الأذونات، فعّل «الأجهزة القريبة» و«الموقع».", "Without these permissions the offline network cannot work. In Android Settings → Apps → Ashgan Haram → Permissions, turn on «Nearby devices» and «Location»."), Ash.Red)
             Spacer(Modifier.height(6.dp))
             GoldButton(tr("باز کردن تنظیمات برنامه", "فتح إعدادات التطبيق", "Open app settings"), {
@@ -197,16 +219,18 @@ fun CompanionsScreen(app: AshganApplication, nav: Navigator, onBack: (() -> Unit
                 EmptyState(R.drawable.ic3d_busts_in_silhouette, if (state.running) tr("هنوز گوشی‌ای پیدا نشده", "لم يُعثر على أي هاتف بعد", "No phone found yet") else tr("شبکه خاموش است", "الشبكة متوقفة", "The network is off"),
                     tr("گوشی‌های نزدیکی که «عاشقان حرم» را باز و شبکهٔ آفلاین را روشن کرده‌اند اینجا نمایش داده می‌شوند.", "تظهر هنا الهواتف القريبة التي تفتح «عشّاق الحرم» وتشغّل الشبكة دون إنترنت.", "Nearby phones running Ashgan Haram with the offline network on appear here."))
             } else {
-                state.peers.forEach { p ->
+                state.peers.forEachIndexed { i, p ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp)).padding(14.dp),
+                        Modifier.fillMaxWidth().enterStagger(i).clip(RoundedCornerShape(18.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(18.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (p.key != null) Avatar(p.avatar, p.displayName.ifBlank { tr("ز", "ز", "P") }, 32.dp) else Icon3D(R.drawable.ic3d_bust_in_silhouette, 32.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(if (p.displayName.isNotBlank()) p.displayName + " • " + p.name.removePrefix("AH1-").take(4) else tr("زائر ", "زائر ", "Pilgrim ") + p.name.removePrefix("AH1-").take(4), color = Ash.Cream)
-                            Text(if (p.connected) tr("متصل", "متصل", "Connected") else tr("پیدا شد", "عُثر عليه", "Found"), color = if (p.connected) Ash.Green else Ash.Gold, style = MaterialTheme.typography.labelSmall)
+                            ir.ashganharam.app.ui.components.ConnectionChip(
+                                if (p.connected) ir.ashganharam.app.core.mesh2.LinkStatus.Kind.CONNECTED else ir.ashganharam.app.core.mesh2.LinkStatus.Kind.SEARCHING,
+                                if (p.connected) tr("متصل", "متصل", "Connected") else tr("پیدا شد", "عُثر عليه", "Found"))
                         }
                         if (p.key != null && p.connected && p.key !in app.settings.blocked.value) PrivateMessageButton(nav, p.key)
                     }

@@ -125,6 +125,7 @@ fun SosAlertEffect(app: AshganApplication, nav: Navigator) {
                     else if (r.startsWith("city:")) nav.go(ir.ashganharam.app.ui.Route.CityR(r.removePrefix("city:")))
                     else if (r == "food") nav.go(ir.ashganharam.app.ui.Route.FoodSafety)
                     else if (r == "coolwalk") nav.go(ir.ashganharam.app.ui.Route.CoolWalkR)
+                    else if (r == "driver") nav.go(ir.ashganharam.app.ui.Route.DriverR)
                     // v1.14 QA fix: these two notification routes were never handled (the tap only opened Home).
                     else if (r == "prayer") nav.go(ir.ashganharam.app.ui.Route.Prayer)
                     else if (r == "fall") { /* the fall countdown overlay shows itself over any screen */ }

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
-import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -250,29 +249,3 @@ fun BackupScreen(app: AshganApplication, onBack: () -> Unit) {
     }
 }
 
-/** Feature 39: speak an Arabic phrase with the phone's own TTS. Hidden when no Arabic voice is installed. */
-object ArabicTts {
-    private var tts: TextToSpeech? = null
-    private val _ready = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
-    val ready: kotlinx.coroutines.flow.StateFlow<Boolean?> = _ready
-    fun init(c: Context) {
-        if (tts != null) return
-        tts = TextToSpeech(c.applicationContext) { st ->
-            val ok = st == TextToSpeech.SUCCESS && (tts?.isLanguageAvailable(java.util.Locale("ar"))?.let { it >= TextToSpeech.LANG_AVAILABLE } == true)
-            if (ok) tts?.language = java.util.Locale("ar")
-            _ready.value = ok
-        }
-    }
-    @Suppress("DEPRECATION")
-    fun speak(text: String) { if (_ready.value == true) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null) }
-}
-
-@Composable
-fun SpeakButton(text: String) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { ArabicTts.init(context) }
-    val ready by ArabicTts.ready.collectAsState()
-    if (ready == true) Box(Modifier.size(40.dp).clip(CircleShape).background(Ash.Surface).pressable({ ArabicTts.speak(text) }, CircleShape), contentAlignment = Alignment.Center) {
-        Icon3D(R.drawable.ic3d_speaker_high_volume, 26.dp)
-    }
-}

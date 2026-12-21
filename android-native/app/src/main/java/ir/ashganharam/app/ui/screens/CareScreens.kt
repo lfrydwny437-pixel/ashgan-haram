@@ -99,6 +99,7 @@ private fun dayLabel(day: Long): String {
 
 @Composable
 fun WomenHealthScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
+    ArabicTtsLifecycle()
     var unlocked by remember { mutableStateOf(!app.care.hasPin()) }
     ScreenScaffold(tr("سلامت بانوان", "صحة المرأة", "Women's health"), onBack) {
         if (!unlocked) { PinGate(app) { unlocked = true }; return@ScreenScaffold }
@@ -182,7 +183,7 @@ fun WomenHealthScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit
                 ).forEach { (ar, fa) ->
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(ar, color = Ash.GoldLight, fontSize = 19.sp)
+                            ArabicText(ar, color = Ash.GoldLight, size = 19.sp)
                             if (fa.isNotBlank()) Text(fa, color = Ash.Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         SpeakButton(ar)
@@ -246,7 +247,10 @@ fun AacScreen(onBack: () -> Unit) {
     var group by remember { mutableStateOf(Aac.Group.PAIN) }
     var shown by remember { mutableStateOf<Aac.Card?>(null) }
     val context = LocalContext.current
-    LaunchedEffect(Unit) { ArabicTts.init(context) }
+    ArabicTtsLifecycle()
+    var ttsHelp by remember { mutableStateOf(false) }
+    val ttsStatus by ArabicTts.status.collectAsState()
+    if (ttsHelp) TtsHelpDialog(ttsStatus) { ttsHelp = false }
     ScreenScaffold(tr("تختهٔ ارتباط تصویری", "لوحة التواصل بالصور", "Picture board"), onBack) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
@@ -258,7 +262,7 @@ fun AacScreen(onBack: () -> Unit) {
                 LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(AacCards.of(group), key = { it.id }) { c ->
                         Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Ash.Surface).border(1.dp, Ash.Border, RoundedCornerShape(20.dp))
-                            .pressable({ shown = c; ArabicTts.speak(c.ar) }, RoundedCornerShape(20.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            .pressable({ shown = c; if (!sayArabic(context, c.ar)) ttsHelp = true }, RoundedCornerShape(20.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon3D(c.icon, 56.dp)
                             Spacer(Modifier.height(6.dp))
                             Text(tr(c.fa, c.ar, c.en), color = Ash.Cream, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
@@ -281,7 +285,7 @@ private fun AacOverlay(shown: Aac.Card?, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon3D(c.icon, 160.dp)
             Spacer(Modifier.height(20.dp))
-            Text(c.ar, color = Ash.GoldLight, fontSize = 40.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 52.sp)
+            ArabicText(c.ar, color = Ash.GoldLight, size = 40.sp, center = true)
             Spacer(Modifier.height(12.dp))
             Text(c.fa, color = Ash.Cream, fontSize = 28.sp, textAlign = TextAlign.Center, lineHeight = 38.sp)
             Spacer(Modifier.height(20.dp))

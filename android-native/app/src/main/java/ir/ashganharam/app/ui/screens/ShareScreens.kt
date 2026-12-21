@@ -131,6 +131,8 @@ fun QrScanScreen(app: AshganApplication, nav: Navigator, onBack: () -> Unit) {
 
     fun onCode(raw: String) {
         if (handled) return
+        // v1.19 N16: a luggage tag → tell its owner privately.
+        if (ir.ashganharam.app.core.pilgrim.BagTag.parse(raw) != null) { handled = true; nav.go(ir.ashganharam.app.ui.Route.BagFoundR(raw.trim())); return }
         ir.ashganharam.app.core.safety.Dependent.parseQr(raw)?.let { d ->
             handled = true
             result = (if (d.child) tr("کودک: ", "طفل: ", "Child: ") else tr("همراه سالمند: ", "مرافق مسن: ", "Elderly companion: ")) + d.name +
@@ -257,6 +259,10 @@ fun ShareAppScreen(app: AshganApplication, onBack: () -> Unit) {
             InfoBanner(tr("برنامه (حدود $sizeMb مگابایت با نقشهٔ کامل عراق) بدون اینترنت از گوشی به گوشی فرستاده می‌شود. گوشی گیرنده فقط فایلی را نصب می‌کند که امضا و اثر انگشتش با همین برنامه یکی باشد.",
                 "يُرسَل التطبيق (نحو $sizeMb ميغابايت مع خريطة العراق كاملة) من هاتف لهاتف دون إنترنت. لا يثبّت الهاتف المستقبِل إلا ملفًا يطابق توقيعه وبصمته هذا التطبيق.",
                 "The app (about $sizeMb MB with the full Iraq map) goes phone to phone without internet. The receiving phone only installs a file whose signature and fingerprint match this app."))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(ir.ashganharam.app.R.drawable.brand_logo), tr("عاشقان حرم", "عشّاق الحرم", "Asheghan Haram"),
+                    Modifier.size(170.dp).clip(RoundedCornerShape(28.dp)))
+            }
             // v1.14: QR of the release page, so a pilgrim with internet can scan and download directly.
             AshCard(Modifier.fillMaxWidth()) {
                 Text(tr("با اینترنت: این کد را اسکن کنید", "مع الإنترنت: امسح هذا الرمز", "With internet: scan this code"), color = Ash.GoldLight, style = MaterialTheme.typography.titleSmall)

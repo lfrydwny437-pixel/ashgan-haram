@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.size
+import ir.ashganharam.app.ui.components.appearIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,9 +53,11 @@ fun LoadingScreen(progress: Float, label: String, error: String?, onRetry: () ->
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(tr("عاشقان حرم", "عشّاق الحرم", "Ashgan Haram"), style = MaterialTheme.typography.headlineMedium, color = Ash.Cream, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(18.dp))
-        Box(Modifier.fillMaxWidth().aspectRatio(1.55f).clip(RoundedCornerShape(28.dp)).border(1.dp, Ash.Border, RoundedCornerShape(28.dp))) {
+        // v1.19: the official logo (dome, minarets and the «عاشقان حرم» calligraphy) opens the app.
+        Image(painterResource(R.drawable.brand_logo), tr("عاشقان حرم", "عشّاق الحرم", "Asheghan Haram"), contentScale = ContentScale.Fit,
+            modifier = Modifier.size(200.dp).appearIn())
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(2.2f).clip(RoundedCornerShape(28.dp)).border(1.dp, Ash.Border, RoundedCornerShape(28.dp))) {
             Image(painterResource(R.drawable.photo_shrine_husayn_dome), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Ash.Bg.copy(alpha = 0.7f)))))
             Text(tr("حرم امام حسین (ع) — کربلا", "مرقد الإمام الحسين (ع) — كربلاء", "Imam Husayn Shrine — Karbala"), color = Ash.Cream, style = MaterialTheme.typography.labelLarge,

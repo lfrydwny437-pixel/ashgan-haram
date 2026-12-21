@@ -68,7 +68,9 @@ import ir.ashganharam.app.core.mesh2.Prio
 import ir.ashganharam.app.core.mesh2.ServantCounts
 import ir.ashganharam.app.core.mesh2.WfqScheduler
 import ir.ashganharam.app.core.mesh2.WireEnvelope
-import ir.ashganharam.app.core.mesh2.Watchdog
+import ir.ashganharam.app.core.mesh2.LinkTracker
+import ir.ashganharam.app.core.mesh2.LinkWatchdog
+import ir.ashganharam.app.core.mesh2.MeshPermissions
 
 /** A nearby phone. [key]/[displayName]/[avatar] are filled once its signed "hello" arrived (v1.4+ phones). */
 data class MeshPeer(val endpointId: String, val name: String, val connected: Boolean, val key: String? = null, val displayName: String = "", val avatar: String? = null)
@@ -156,16 +158,8 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         private const val MAX_INFLIGHT = 3
         const val MAX_STORED_FOREIGN_RELAY = 3000
 
-        fun requiredPermissions(): Array<String> = buildList {
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_ADVERTISE)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.NEARBY_WIFI_DEVICES)
-        }.toTypedArray()
+        /** v1.19: what to ask for, per Android version (see core/mesh2/MeshPermissions). */
+        fun requiredPermissions(): Array<String> = MeshPermissions.request(Build.VERSION.SDK_INT).toTypedArray()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -263,13 +257,29 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     val sos by lazy { dao.sos() }
     val mawkibs by lazy { dao.mawkibs() }
 
-    fun hasPermissions(): Boolean = requiredPermissions().all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+    fun hasPermissions(): Boolean = MeshPermissions.missing(Build.VERSION.SDK_INT, ::granted).isEmpty()
+    fun missingPermissions(): List<String> = MeshPermissions.missing(Build.VERSION.SDK_INT, ::granted)
+    /** The one permission problem to explain first (Android 12 «approximate location only» has its own text). */
+    fun permissionProblem(): MeshPermissions.Problem = MeshPermissions.problem(Build.VERSION.SDK_INT, ::granted)
 
-    fun missingPermissions(): List<String> = requiredPermissions().filter {
-        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+    // ---- v1.19 connection state machine (core/mesh2/LinkTracker)
+    private val tracker = LinkTracker()
+    /** Endpoints we close on purpose (rotation, duplicate, stop): their disconnect is not "unexpected". */
+    private val closingOnPurpose = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val _connecting = MutableStateFlow(0)
+    /** Phones being connected right now (the animated status chip shows «در حال اتصال»). */
+    val connecting: StateFlow<Int> = _connecting
+    private fun publishConnecting() { _connecting.value = tracker.entries().count { it.state == LinkTracker.State.REQUESTING || it.state == LinkTracker.State.ACCEPTING } }
+    /** Keep a link to this phone (by its signing key) while the user chats or calls with it; never rotate it away. */
+    fun setSticky(senderKeyId: String, on: Boolean) {
+        tracker.setSticky(MeshIdentity.fingerprintOf(senderKeyId), on)
+        if (on) found.keys.filter { identityOf(it) == MeshIdentity.fingerprintOf(senderKeyId) }.forEach { maybeConnect(it) }
     }
+    /** True when the phone with this signing key is directly linked right now. */
+    fun isDirect(senderKeyId: String): Boolean = connected.keys.any { helloInfo[it]?.first == senderKeyId }
+    /** Endpoint id of a direct link to this key (calls use it), or null. */
+    fun endpointOf(senderKeyId: String): String? = connected.keys.firstOrNull { helloInfo[it]?.first == senderKeyId }
 
     fun radioStatus() = RadioCheck.status(context).also { r -> _state.update { it.copy(radio = r) } }
 
@@ -304,12 +314,13 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         stopRadios()
         runCatching { ble.stopAll() }
         links.values.forEach { it.close() }; links.clear(); outgoing.clear()
-        found.clear(); connected.clear(); pending.clear()
+        found.clear(); connected.clear(); pending.clear(); tracker.clear(); publishConnecting()
         _state.update { MeshState(phase = MeshPhase.OFF, playServicesOk = it.playServicesOk, radio = it.radio) }
     }
 
     private fun stopRadios() {
         links.values.forEach { it.close() }; links.clear(); outgoing.clear()
+        closingOnPurpose.clear(); tracker.clear(); pending.clear(); publishConnecting()
         runCatching { client.stopAdvertising() }
         runCatching { client.stopDiscovery() }
         runCatching { client.stopAllEndpoints() }
@@ -410,7 +421,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
             addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
         }
-        runCatching { ContextCompat.registerReceiver(context.applicationContext, radioReceiver, f, ContextCompat.RECEIVER_EXPORTED); receiverRegistered = true }
+        runCatching { ContextCompat.registerReceiver(context.applicationContext, radioReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED); receiverRegistered = true }
     }
 
     // ------------------------------------------------------------------ connections
@@ -421,6 +432,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             found[endpointId] = info.endpointName
             peerName[endpointId] = info.endpointName
             val now = System.currentTimeMillis()
+            tracker.onFound(endpointId, EndpointHeader.identity(info.endpointName), now)
             lastEventMs = now; metrics.discovered()
             synchronized(newPeerTimes) { newPeerTimes.add(now); newPeerTimes.removeAll { now - it > 5 * 60_000 } }
             publishPeers()
@@ -428,7 +440,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         }
 
         override fun onEndpointLost(endpointId: String) {
-            found.remove(endpointId); publishPeers()
+            found.remove(endpointId); tracker.onLost(endpointId); publishPeers()
         }
     }
 
@@ -446,9 +458,14 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         val name = found[endpointId] ?: return
         val id = EndpointHeader.identity(name)
         if (connected.keys.any { identityOf(it) == id } || pending.any { identityOf(it) == id }) return   // same phone, new advertisement
+        if (tracker.state(endpointId) == null) tracker.onFound(endpointId, id, System.currentTimeMillis())
+        if (!tracker.canRequest(endpointId)) return
         val now = System.currentTimeMillis()
         if (!backoff.allowed(id, now)) return
-        if (!ConnectPolicy.shouldConnect(EndpointHeader.parse(name), myDigest, mySosOpen, lastSync[id], now, connected.size + pending.size, maxLinks())) return
+        // v1.19: a phone that dropped unexpectedly, or that the user is chatting/calling with, is reconnected even if
+        // our queues look the same (before, nothing reconnected for up to 10 minutes).
+        val again = tracker.wantsReconnect(id, now)
+        if (!ConnectPolicy.shouldConnect(EndpointHeader.parse(name), myDigest, mySosOpen || again, if (again) null else lastSync[id], now, connected.size + pending.size, maxLinks())) return
         // Tie-break so that only one side initiates; the other side retries later if needed.
         if (EndpointHeader.iInitiate(localName, name) || _state.value.phase == MeshPhase.PARTIAL) requestConnection(endpointId)
         else scope.launch {
@@ -458,11 +475,15 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
     }
 
     private fun requestConnection(endpointId: String, tries: Int = 0) {
-        if (connected.containsKey(endpointId) || !pending.add(endpointId)) return
+        if (connected.containsKey(endpointId)) return
+        if (tracker.state(endpointId) == null) found[endpointId]?.let { tracker.onFound(endpointId, EndpointHeader.identity(it), System.currentTimeMillis()) }
+        if (!tracker.onRequest(endpointId, System.currentTimeMillis())) return
+        if (!pending.add(endpointId)) { tracker.onRequestFailed(endpointId); return }
+        publishConnecting()
         metrics.attempt(); connectStart[endpointId] = System.currentTimeMillis()
         client.requestConnection(localName, endpointId, lifecycle)
             .addOnFailureListener { e ->
-                pending.remove(endpointId)
+                pending.remove(endpointId); tracker.onRequestFailed(endpointId); publishConnecting()
                 val code = (e as? ApiException)?.statusCode
                 Log.d(TAG, "requestConnection failed $endpointId: $code")
                 if (code != ConnectionsStatusCodes.STATUS_ALREADY_CONNECTED_TO_ENDPOINT) {
@@ -482,13 +503,25 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             found[endpointId] = info.endpointName
             peerName[endpointId] = info.endpointName
             connectStart.putIfAbsent(endpointId, System.currentTimeMillis())
+            tracker.onInitiated(endpointId, EndpointHeader.identity(info.endpointName), System.currentTimeMillis()); publishConnecting()
             val urgent = mySosOpen || EndpointHeader.parse(info.endpointName)?.sosOpen == true
-            if (!urgent && connected.size >= maxLinks() + 1) { runCatching { client.rejectConnection(endpointId) }; return }
+            val sticky = tracker.isSticky(EndpointHeader.identity(info.endpointName))
+            if (!urgent && !sticky && connected.size >= maxLinks() + 1) { runCatching { client.rejectConnection(endpointId) }; return }
             client.acceptConnection(endpointId, payloads)
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
             pending.remove(endpointId)
+            val ident = identityOf(endpointId)
+            val ok = result.status.statusCode == ConnectionsStatusCodes.STATUS_OK
+            val res = tracker.onResult(endpointId, ok, ident, System.currentTimeMillis()); publishConnecting()
+            if (res is LinkTracker.Result.Duplicate) {
+                // Same phone under a second endpoint id: keep the older link, close this one quietly.
+                Log.d(TAG, "duplicate link to $ident, keeping ${res.keep}")
+                connectStart.remove(endpointId)
+                runCatching { client.disconnectFromEndpoint(endpointId) }
+                return
+            }
             when (result.status.statusCode) {
                 ConnectionsStatusCodes.STATUS_OK -> {
                     connected[endpointId] = found[endpointId] ?: endpointId
@@ -513,6 +546,14 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         }
 
         override fun onDisconnected(endpointId: String) {
+            val ident = identityOf(endpointId)
+            val reconnect = tracker.onDisconnected(endpointId, System.currentTimeMillis(), expected = closingOnPurpose.remove(endpointId))
+            pending.remove(endpointId); publishConnecting()
+            if (reconnect && _state.value.working) scope.launch {
+                // Unexpected drop (background, walked out of range for a moment): try again while the phone is still seen.
+                delay(1_500L + (0..1_500).random())
+                found.keys.filter { identityOf(it) == ident }.forEach { maybeConnect(it) }
+            }
             connected.remove(endpointId); helloInfo.remove(endpointId); lastActivity.remove(endpointId)
             links.remove(endpointId)?.close(); bloomWait.remove(endpointId)?.complete(null); metrics.disconnected(endpointId)
             publishPeers()
@@ -523,7 +564,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
             val bytes = payload.asBytes() ?: return
             val now = System.currentTimeMillis()
-            lastEventMs = now; lastActivity[endpointId] = now
+            lastEventMs = now; lastActivity[endpointId] = now; tracker.onAlive(endpointId, now)
             metrics.inbound(endpointId, bytes.size)
             scope.launch { runCatching { onBytes(bytes, endpointId) }.onFailure { Log.w(TAG, "incoming", it) } }
         }
@@ -1134,7 +1175,7 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                     _state.update { it.copy(survival = true) }
                 } else if (!survival && st.survival) {
                     _state.update { it.copy(survival = false) }
-                    start(); break
+                    powerJob = null; start(); break
                 }
 
                 // BLE side-channel: my open SOS is beaconed (any tier); scan in rendezvous windows.
@@ -1169,11 +1210,13 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
                     else if (!searchNow && !discoveryPaused) { runCatching { client.stopDiscovery() }; discoveryPaused = true }
                     // Connect to the best waiting neighbours; rotate an idle link when better ones wait.
                     connectCandidates(now)
-                    // Watchdog: silent for 5 minutes → restart Nearby.
-                    if (Watchdog.shouldRestart(true, lastEventMs, lastRestartMs, now) && !discoveryPaused) {
+                    // v1.19 link care: stuck requests time out, quiet links get a ping, dead links are closed (and reconnected).
+                    linkCare(now)
+                    // Watchdog: nothing connected and silent for 5 minutes → restart Nearby (never while links are up).
+                    if (LinkWatchdog.shouldRestart(true, connected.size, lastEventMs, lastRestartMs, now) && !discoveryPaused) {
                         lastRestartMs = now; lastEventMs = now; metrics.restart()
                         Log.i(TAG, "watchdog restart")
-                        start(); break
+                        powerJob = null; start(); break
                     }
                 }
                 val wait = if (plan.continuous) 5_000L else DutyCycle.msToNextChange(plan, shared).coerceIn(500, 5_000)
@@ -1201,14 +1244,32 @@ class MeshManager(private val context: Context, private val db: MeshDatabase, pr
             if (!ConnectPolicy.shouldConnect(bestH, myDigest, mySosOpen, lastSync[identityOf(best)], now, 0, max)) return
             val idle = connected.keys.associateWith { now - (lastActivity[it] ?: now) }
             val busy = links.filter { (_, l) -> l.pending().values.sum() > 0 }.keys
-            ConnectPolicy.linkToRotate(idle, connected.size, max, ranked.size, busy)?.let { ep ->
+            ConnectPolicy.linkToRotate(idle, connected.size, max, ranked.size, busy + tracker.protectedLinks())?.let { ep ->
                 Log.d(TAG, "rotating idle link $ep")
+                closingOnPurpose.add(ep)
                 runCatching { client.disconnectFromEndpoint(ep) }
                 lifecycle.onDisconnected(ep)
             }
             return
         }
         ranked.take(max - connected.size - pending.size).forEach { maybeConnect(it) }
+    }
+
+    private fun linkCare(now: Long) {
+        val pingable = { ep: String -> protoOf(ep) >= 2 }
+        tracker.expiredPending(now).forEach { ep ->
+            Log.d(TAG, "connection to $ep timed out")
+            pending.remove(ep); connectStart.remove(ep); metrics.failed()
+            backoff.onFailure(identityOf(ep), now)
+            if (!connected.containsKey(ep)) runCatching { client.disconnectFromEndpoint(ep) }
+        }
+        tracker.keepaliveDue(now, pingable).forEach { ep -> runCatching { sendRaw(ep, Frame.ping(now), emptyList(), true) } }
+        tracker.deadLinks(now, pingable).forEach { ep ->
+            Log.d(TAG, "link $ep silent after ping: closing")
+            runCatching { client.disconnectFromEndpoint(ep) }
+            lifecycle.onDisconnected(ep)
+        }
+        publishConnecting()
     }
 
     private fun refreshClockOffset(now: Long) = runCatching {
